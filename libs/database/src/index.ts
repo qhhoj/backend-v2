@@ -6,3 +6,5 @@ export * from './database.module';
 export * from './schemas';
 export * from './schemas/models';
 export * from './build-indexes';
+export * from './find-page';
+export * from './json-object';

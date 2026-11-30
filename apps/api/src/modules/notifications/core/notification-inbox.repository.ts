@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { isUuid, Notification } from '@libs/database';
+import { isUuid, Notification, findPage } from '@libs/database';
 import type { FilterQuery, Model } from 'mongoose';
 import { NOTIFICATIONS_PAGE_SIZE } from '@libs/community';
 import type { NotificationListQueryDto } from './dto/notification-list.dto';
@@ -32,16 +32,15 @@ export class NotificationInboxRepository {
     query: NotificationListQueryDto,
   ): Promise<{ rows: Notification[]; total: number }> {
     const filter = filterOf(userId, query);
-    const [rows, total] = await Promise.all([
+    const { items: rows, total } = await findPage(
       this.notifications
         .find(filter)
         .sort({ lastActivityAt: -1, _id: -1 })
-        .skip((query.page - 1) * NOTIFICATIONS_PAGE_SIZE)
-        .limit(NOTIFICATIONS_PAGE_SIZE)
-        .lean<Notification[]>()
-        .exec(),
-      this.notifications.countDocuments(filter).exec(),
-    ]);
+        .lean<Notification[]>(),
+      this.notifications.countDocuments(filter),
+      query.page,
+      NOTIFICATIONS_PAGE_SIZE,
+    );
     return { rows, total };
   }
 

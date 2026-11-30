@@ -18,6 +18,7 @@ import {
   CommentVote,
   isUuid,
   uuidStr,
+  findPage,
 } from '@libs/database';
 
 export type BlogPostDocument = HydratedDocument<BlogPost>;
@@ -75,17 +76,12 @@ export class BlogPostsRepository {
     page: number,
     pageSize: number,
   ): Promise<{ items: BlogPost[]; total: number }> {
-    const [items, total] = await Promise.all([
-      this.posts
-        .find(filter, LIST_PROJECTION)
-        .sort(sort)
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .lean<BlogPost[]>()
-        .exec(),
-      this.posts.countDocuments(filter).exec(),
-    ]);
-    return { items, total };
+    return findPage(
+      this.posts.find(filter, LIST_PROJECTION).sort(sort).lean<BlogPost[]>(),
+      this.posts.countDocuments(filter),
+      page,
+      pageSize,
+    );
   }
 
   create(fields: Partial<BlogPost>): Promise<BlogPostDocument> {

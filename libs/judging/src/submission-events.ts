@@ -1,4 +1,4 @@
-import { isUuid, SUBMISSION_STATUSES } from '@libs/database';
+import { isUuid, jsonObjectOf, SUBMISSION_STATUSES } from '@libs/database';
 import type { SubmissionStatus } from '@libs/database';
 import type { SubmissionGradedJob } from './jobs';
 
@@ -43,14 +43,9 @@ const isId = (value: unknown): value is string =>
 
 /** Checked before ids reach a query and rebuilt field by field, so nothing beyond the contract is ever forwarded; null = ignore. */
 export function parseSubmissionEvent(raw: string): SubmissionEvent | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (typeof value !== 'object' || value === null) return null;
-  const event = value as Record<string, unknown>;
+  const value = jsonObjectOf(raw);
+  if (!value) return null;
+  const event = value;
   const { submissionId, userId, problemId, type, status, currentTestcase } =
     event;
   return isId(submissionId) &&

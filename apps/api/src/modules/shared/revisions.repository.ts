@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Revision } from '@libs/database';
+import { Revision, findPage } from '@libs/database';
 import type { ClientSession, Model } from 'mongoose';
 
 @Injectable()
@@ -27,17 +27,15 @@ export class RevisionsRepository {
     pageSize: number,
   ): Promise<{ items: Revision[]; total: number }> {
     const filter = { entity, entityId };
-    const [items, total] = await Promise.all([
+    return findPage(
       this.revisions
         .find(filter)
         .sort({ createdAt: -1, _id: -1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .lean<Revision[]>()
-        .exec(),
-      this.revisions.countDocuments(filter).exec(),
-    ]);
-    return { items, total };
+        .lean<Revision[]>(),
+      this.revisions.countDocuments(filter),
+      page,
+      pageSize,
+    );
   }
 
   /** One page of an entity's rows with one of `actions`, newest first, through `{entity, entityId, createdAt, _id}`. */
@@ -63,17 +61,15 @@ export class RevisionsRepository {
     pageSize: number,
   ): Promise<{ items: Revision[]; total: number }> {
     const filter = { entity, action: 'delete' };
-    const [items, total] = await Promise.all([
+    return findPage(
       this.revisions
         .find(filter)
         .sort({ createdAt: -1, _id: -1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .lean<Revision[]>()
-        .exec(),
-      this.revisions.countDocuments(filter).exec(),
-    ]);
-    return { items, total };
+        .lean<Revision[]>(),
+      this.revisions.countDocuments(filter),
+      page,
+      pageSize,
+    );
   }
 
   /** Newest first, through `{entity, entityId, createdAt, _id}`. */

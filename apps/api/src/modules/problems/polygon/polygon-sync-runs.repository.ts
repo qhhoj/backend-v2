@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { PolygonSyncRun } from '@libs/database';
+import { PolygonSyncRun, findPage } from '@libs/database';
 import type { Model } from 'mongoose';
 
 /** Reads the Polygon sync history the worker writes. */
@@ -18,16 +18,11 @@ export class PolygonSyncRunsRepository {
     pageSize: number,
   ): Promise<{ items: PolygonSyncRun[]; total: number }> {
     const filter = problemId === undefined ? {} : { problem: problemId };
-    const [items, total] = await Promise.all([
-      this.runs
-        .find(filter)
-        .sort({ _id: -1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .lean<PolygonSyncRun[]>()
-        .exec(),
-      this.runs.countDocuments(filter).exec(),
-    ]);
-    return { items, total };
+    return findPage(
+      this.runs.find(filter).sort({ _id: -1 }).lean<PolygonSyncRun[]>(),
+      this.runs.countDocuments(filter),
+      page,
+      pageSize,
+    );
   }
 }

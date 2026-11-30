@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { CI, User } from '@libs/database';
+import { CI, User, findPage } from '@libs/database';
 import type { FilterQuery, Model } from 'mongoose';
 import { usernamePrefixFilter } from '../core/username-prefix';
 import type { StaffUserSort } from './dto/user-admin.dto';
@@ -75,16 +75,14 @@ export class UserAdminRepository {
       ...bannedFilter(banned),
     };
     const options = search ? { collation: CI } : {};
-    const [items, total] = await Promise.all([
+    return findPage(
       this.users
         .find(filter, PROJECTION, options)
         .sort(orderOf(criteria))
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .lean<StaffUserRow[]>()
-        .exec(),
-      this.users.countDocuments(filter, options).exec(),
-    ]);
-    return { items, total };
+        .lean<StaffUserRow[]>(),
+      this.users.countDocuments(filter, options),
+      page,
+      pageSize,
+    );
   }
 }

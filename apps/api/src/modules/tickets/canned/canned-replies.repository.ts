@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { TICKET_CANNED_REPLIES_PAGE_SIZE } from '@libs/community';
-import { isUuid, TicketCannedReply } from '@libs/database';
+import { isUuid, TicketCannedReply, findPage } from '@libs/database';
 import type { Model } from 'mongoose';
 
 type Fields = Pick<TicketCannedReply, 'title' | 'body' | 'order' | 'createdBy'>;
@@ -17,16 +17,15 @@ export class CannedRepliesRepository {
   async page(
     page: number,
   ): Promise<{ rows: TicketCannedReply[]; total: number }> {
-    const [rows, total] = await Promise.all([
+    const { items: rows, total } = await findPage(
       this.replies
         .find()
         .sort({ order: 1, _id: 1 })
-        .skip((page - 1) * TICKET_CANNED_REPLIES_PAGE_SIZE)
-        .limit(TICKET_CANNED_REPLIES_PAGE_SIZE)
-        .lean<TicketCannedReply[]>()
-        .exec(),
-      this.replies.countDocuments().exec(),
-    ]);
+        .lean<TicketCannedReply[]>(),
+      this.replies.countDocuments(),
+      page,
+      TICKET_CANNED_REPLIES_PAGE_SIZE,
+    );
     return { rows, total };
   }
 

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
-import { ContestAnnouncement } from '@libs/database';
+import { ContestAnnouncement, findPage } from '@libs/database';
 
 @Injectable()
 export class AnnouncementsRepository {
@@ -22,17 +22,15 @@ export class AnnouncementsRepository {
   /** Newest first (ids are time-ordered). */
   async list(contestId: string, page: number, pageSize: number) {
     const filter = { contest: contestId };
-    const [items, total] = await Promise.all([
+    return findPage(
       this.announcements
         .find(filter)
         .sort({ _id: -1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .lean<ContestAnnouncement[]>()
-        .exec(),
-      this.announcements.countDocuments(filter).exec(),
-    ]);
-    return { items, total };
+        .lean<ContestAnnouncement[]>(),
+      this.announcements.countDocuments(filter),
+      page,
+      pageSize,
+    );
   }
 
   findInContest(contestId: string, id: string) {

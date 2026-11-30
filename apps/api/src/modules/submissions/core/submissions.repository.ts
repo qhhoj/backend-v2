@@ -16,6 +16,7 @@ import {
   SubmissionSource,
   UNFINISHED_STATUSES,
   uuidStr,
+  findPage,
 } from '@libs/database';
 import {
   effectsDue,
@@ -158,16 +159,12 @@ export class SubmissionsRepository {
     page: number,
     pageSize: number,
   ): Promise<{ items: SubmissionDocument[]; total: number }> {
-    const [items, total] = await Promise.all([
-      this.submissions
-        .find(filter, { error: 0 })
-        .sort({ _id: -1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .exec(),
-      this.submissions.countDocuments(filter).exec(),
-    ]);
-    return { items, total };
+    return findPage(
+      this.submissions.find(filter, { error: 0 }).sort({ _id: -1 }),
+      this.submissions.countDocuments(filter),
+      page,
+      pageSize,
+    );
   }
 
   count(filter: FilterQuery<Submission>): Promise<number> {

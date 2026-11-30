@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { FilterQuery, HydratedDocument, Model } from 'mongoose';
-import { Share } from '@libs/database';
+import { Share, findPage } from '@libs/database';
 import type { ShareTakedown } from '@libs/database';
 
 export type ShareDocument = HydratedDocument<Share>;
@@ -43,17 +43,15 @@ export class SharesRepository {
     page: number,
     pageSize: number,
   ): Promise<{ items: Share[]; total: number }> {
-    const [items, total] = await Promise.all([
+    return findPage(
       this.shares
         .find(filter, LIST_PROJECTION)
         .sort({ _id: -1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .lean<Share[]>()
-        .exec(),
-      this.shares.countDocuments(filter).exec(),
-    ]);
-    return { items, total };
+        .lean<Share[]>(),
+      this.shares.countDocuments(filter),
+      page,
+      pageSize,
+    );
   }
 
   /** List rows of these shares (no source, no case rows); missing ones are skipped. */

@@ -1,4 +1,4 @@
-import { isUuid } from '@libs/database';
+import { isUuid, jsonObjectOf } from '@libs/database';
 
 /** Redis pub/sub, best effort: the api publishes, every api process fans out to ticket streams. Ids only; the page reads the content. */
 export const TICKET_EVENTS_CHANNEL = 'ticket-events';
@@ -23,14 +23,9 @@ const isId = (value: unknown): value is string =>
 
 /** Rebuilt field by field, so nothing beyond the contract is forwarded; null = ignore. */
 export function parseTicketEvent(raw: string): TicketEvent | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (typeof value !== 'object' || value === null) return null;
-  const { type, ticketId, messageId, open } = value as Record<string, unknown>;
+  const value = jsonObjectOf(raw);
+  if (!value) return null;
+  const { type, ticketId, messageId, open } = value;
   const typeKnown = TICKET_EVENT_TYPES.includes(type as TicketEventType);
   if (
     !typeKnown ||
