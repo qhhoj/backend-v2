@@ -1,15 +1,7 @@
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
+import { IntQuery } from '@libs/common';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsBoolean,
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Length,
-  Max,
-  Min,
-} from 'class-validator';
+import { IsBoolean, IsIn, IsOptional, IsString, Length } from 'class-validator';
 import { toBoolean, trim } from '../../../shared/dto/transforms';
 import { CREATION_KINDS } from '../organization-access';
 import type { CreationKind } from '../organization-access';
@@ -38,20 +30,10 @@ export class OrganizationListQueryDto {
   /** Only the organizations the viewer may create this for: the ones `POST /organizations/{slug}/problems` or `/contests` accept (an administrator, or every organization with `judge.edit_all_organization`, who holds `judge.create_organization_problem` or `judge.create_private_contest`). Needs a signed-in viewer (401 otherwise). */
   @IsOptional() @IsIn(CREATION_KINDS) canCreate?: CreationKind;
   /** 1-based page number. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
   /** Organizations per page, 1 to 100. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
+  @IntQuery(1, 100)
   pageSize: number = 100;
 }
 
@@ -68,19 +50,9 @@ export class MemberListQueryDto {
   @IsIn(MEMBER_SORTS)
   sort: MemberSort = 'performancePoints';
   /** 1-based page number. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
   /** Members per page, 1 to 100. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
+  @IntQuery(1, 100)
   pageSize: number = 100;
 }

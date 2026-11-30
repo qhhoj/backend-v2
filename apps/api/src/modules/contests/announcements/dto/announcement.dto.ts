@@ -1,18 +1,7 @@
-import { LowercaseUuid } from '@libs/common';
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IntQuery, LowercaseUuid } from '@libs/common';
 import { ANNOUNCEMENT_TITLE_MAX } from '@libs/database';
 import { MAX_MARKDOWN_LENGTH } from '../../../problems/core/dto/limits';
-import { Type } from 'class-transformer';
-import {
-  IsInt,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Length,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
+import { IsString, IsUUID, Length, MaxLength } from 'class-validator';
 
 export class CreateAnnouncementDto {
   /** Announcement title. */
@@ -33,20 +22,10 @@ export class AnnouncementPreviewResponse {
 
 export class AnnouncementListQueryDto {
   /** 1-based page number. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
   /** Announcements per page, 1 to 50. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(50)
+  @IntQuery(1, 50)
   pageSize: number = 20;
 }
 

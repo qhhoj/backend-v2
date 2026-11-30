@@ -1,7 +1,6 @@
-import { Type } from 'class-transformer';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
-import { PageMetaResponse, LowercaseUuid } from '@libs/common';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
+import { IntQuery, LowercaseUuid, PageMetaResponse } from '@libs/common';
 import { ContestKeyParamDto } from '../../core/dto/contest-params.dto';
 
 export const BALLOON_STATES = ['pending', 'delivered', 'all'] as const;
@@ -15,21 +14,11 @@ export class BalloonQueryDto {
   state: BalloonState = 'pending';
 
   /** 1-based page number. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
 
   /** Balloons per page, 1 to 100. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
+  @IntQuery(1, 100)
   pageSize: number = 50;
 }
 

@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { IntQuery } from '@libs/common';
 import { IsBoolean, IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 
 export const USAGE_SORTS = ['name', 'credits', 'judging'] as const;
@@ -15,20 +15,10 @@ export class UsageOverviewQueryDto {
   @IsIn(USAGE_SORTS)
   sort: UsageSort = 'name';
   /** 1-based page number. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
   /** Rows per page, 1 to 100. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
+  @IntQuery(1, 100)
   pageSize: number = 50;
 }
 

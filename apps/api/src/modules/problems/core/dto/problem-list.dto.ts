@@ -10,12 +10,10 @@ import {
   IsString,
   IsUUID,
   Matches,
-  Max,
   MaxLength,
-  Min,
 } from 'class-validator';
 import { PROBLEM_SORT_OPTIONS } from '../problem-search';
-import { toArray, LowercaseUuid } from '@libs/common';
+import { IntQuery, LowercaseUuid, toArray } from '@libs/common';
 import { toBoolean } from '../../../shared/dto/transforms';
 
 export const PROBLEM_VISIBILITIES = ['public', 'private', 'all'] as const;
@@ -83,20 +81,10 @@ export class ProblemFilterQueryDto {
 
 export class ProblemListQueryDto extends ProblemFilterQueryDto {
   /** Page number, from 1. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
   /** Items per page, 1 to 100. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
+  @IntQuery(1, 100)
   pageSize: number = 50;
   /** Sort field (`date`, `code`, `name`, `points`, `acRate`, `userCount`); a leading `-` sorts descending. */
   @ApiPropertyOptional({ enum: PROBLEM_SORT_OPTIONS, enumName: 'ProblemSort' })

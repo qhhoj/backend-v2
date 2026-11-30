@@ -4,6 +4,7 @@ import {
   OmitType,
   PartialType,
 } from '@nestjs/swagger';
+import { IntQuery } from '@libs/common';
 import { TAG_COLORS, CONTEST_TAG_PATTERN } from '@libs/database';
 import type { TagColor } from '@libs/database';
 import { Type } from 'class-transformer';
@@ -24,12 +25,7 @@ export const MAX_CONTEST_TAGS = 100;
 
 export class ContestTagListQueryDto {
   /** 1-based page number. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
 
   /** Tags per page, 1 to 100. */

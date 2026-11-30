@@ -1,16 +1,8 @@
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
+import { IntQuery } from '@libs/common';
 import { trim } from '../../../shared/dto/transforms';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Length,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
+import { IsIn, IsOptional, IsString, Length, MaxLength } from 'class-validator';
 import {
   ORGANIZATION_REQUEST_STATES,
   REQUEST_REASON_MAX_LENGTH,
@@ -37,12 +29,7 @@ export class OrganizationRequestListQueryDto {
   @IsIn(ORGANIZATION_REQUEST_STATES)
   state: OrganizationRequestState = 'P';
   /** 1-based page number; 50 requests per page. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
 }
 

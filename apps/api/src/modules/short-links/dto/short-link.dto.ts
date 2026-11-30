@@ -1,15 +1,12 @@
 import { CUSTOM_SHORT_CODE_PATTERN } from '@libs/database';
+import { IntQuery } from '@libs/common';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
 import {
   IsIn,
-  IsInt,
   IsOptional,
   IsString,
   Matches,
-  Max,
   MaxLength,
-  Min,
 } from 'class-validator';
 import { IsTimestamp } from '../../shared/dto/timestamp';
 import { MAX_SHORT_PATH_LENGTH } from '../short-target';
@@ -39,20 +36,10 @@ export class ShortLinkListQueryDto {
   @IsIn(SHORT_LINK_SCOPES)
   scope: ShortLinkScope = 'own';
   /** Page number, starting at 1. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
   /** Links per page, 1-100. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
+  @IntQuery(1, 100)
   pageSize: number = 50;
 }
 

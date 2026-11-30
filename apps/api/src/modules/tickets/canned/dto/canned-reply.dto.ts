@@ -1,5 +1,5 @@
-import { Transform, Type } from 'class-transformer';
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IntQuery } from '@libs/common';
 import { IsInt, IsOptional, IsString, Length, Max, Min } from 'class-validator';
 import {
   TICKET_CANNED_REPLY_BODY_MAX,
@@ -41,12 +41,7 @@ export class UpdateCannedReplyDto {
 
 export class CannedReplyPageQueryDto {
   /** 1-based page number. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
 }
 
