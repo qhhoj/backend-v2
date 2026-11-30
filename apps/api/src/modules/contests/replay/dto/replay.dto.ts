@@ -1,20 +1,14 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import type { ApiPropertyOptions } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsUUID, Max, Min } from 'class-validator';
-import { OPAQUE_JSON_OBJECT, LowercaseUuid } from '@libs/common';
+import { IsOptional, IsUUID } from 'class-validator';
+import { IntQuery, LowercaseUuid, OPAQUE_JSON_OBJECT } from '@libs/common';
 import { GHOST_GAPS } from '@libs/contests';
 import type { GhostGap, ReplayEvent } from '@libs/contests';
 
 /** R2: a property with an initializer is written with its type and `@ApiPropertyOptional()`, or the plugin documents `Object`. */
 export class ReplayQueryDto {
   /** Chunk index, 0 first (it also carries participants, problems and ghosts). */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(0)
-  @Max(100000)
+  @IntQuery(0, 100000)
   chunk: number = 0;
 
   /** The `buildId` chunk 0 returned; required for `chunk > 0`, so a reader never mixes builds. */

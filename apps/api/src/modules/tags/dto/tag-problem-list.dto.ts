@@ -1,34 +1,20 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsIn,
-  IsInt,
   IsOptional,
   IsString,
   Matches,
-  Max,
   MaxLength,
-  Min,
 } from 'class-validator';
-import { toArray } from '@libs/common';
+import { IntQuery, toArray } from '@libs/common';
 import { TAG_JUDGES } from '../tag-links';
 
 export class TagProblemListQueryDto {
   /** Page number, from 1. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
   /** Items per page, 1 to 100. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
+  @IntQuery(1, 100)
   pageSize: number = 50;
   /** Case-insensitive substring of the code or name (legacy `icontains`). */
   @IsOptional()

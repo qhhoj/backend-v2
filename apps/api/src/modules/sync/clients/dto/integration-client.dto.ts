@@ -1,19 +1,16 @@
 import { INTEGRATION_SCOPES } from '@libs/database';
+import { IntQuery } from '@libs/common';
 import type { IntegrationScope } from '@libs/database';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
 import {
   ArrayMaxSize,
   ArrayMinSize,
   ArrayUnique,
   IsArray,
   IsIn,
-  IsInt,
   IsOptional,
   IsString,
   Length,
-  Max,
-  Min,
 } from 'class-validator';
 import { IsTimestamp } from '../../../shared/dto/timestamp';
 
@@ -47,20 +44,10 @@ export class CreateIntegrationClientDto {
 
 export class IntegrationClientListQueryDto {
   /** Page number, starting at 1. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
   /** Clients per page, 1-100. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
+  @IntQuery(1, 100)
   pageSize: number = 50;
 }
 

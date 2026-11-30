@@ -1,4 +1,5 @@
 import { Type } from 'class-transformer';
+import { IntQuery } from '@libs/common';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
 import { LEADERBOARD_FIELDS } from '@libs/database';
@@ -17,12 +18,7 @@ export type UserSort = (typeof USER_SORTS)[number];
 
 export class ContributorListQueryDto {
   /** Page number, starting at 1. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
   /** Entries per page, 1-100. */
   @ApiPropertyOptional()

@@ -1,14 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import {
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
+import { IntQuery } from '@libs/common';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
 import { COMMENT_REPORT_STATUSES, SHARE_REPORT_REASONS } from '@libs/database';
 import type { CommentReportStatus, ShareReportReason } from '@libs/database';
 import { UserSummaryResponse } from '../../../shared/dto/user-summary.response';
@@ -35,12 +27,7 @@ export class ReportShareDto {
 
 export class ShareReportQueueQueryDto {
   /** 1-based page number. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
 
   /** `open` (the default) or `settled`. */

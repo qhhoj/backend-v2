@@ -72,6 +72,7 @@ export * from './openapi/api-file-response';
 export * from './openapi/opaque-json-object';
 export * from './openapi/api-file-upload';
 export * from './util/to-array';
+export * from './util/int-query';
 export * from './util/sleep';
 export * from './util/within-timeout';
 export * from './util/lowercase-uuid';

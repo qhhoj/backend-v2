@@ -1,17 +1,9 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
-import {
-  ArrayMaxSize,
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  Min,
-} from 'class-validator';
+import { Transform } from 'class-transformer';
+import { ArrayMaxSize, IsIn, IsOptional, IsString } from 'class-validator';
 import { NOTIFICATION_KINDS, NOTIFICATION_PRIORITIES } from '@libs/database';
 import type { NotificationKind, NotificationPriority } from '@libs/database';
-import { toArray } from '@libs/common';
+import { IntQuery, toArray } from '@libs/common';
 
 export const NOTIFICATION_STATES = ['all', 'unread', 'read'] as const;
 export type NotificationState = (typeof NOTIFICATION_STATES)[number];
@@ -48,12 +40,7 @@ export class NotificationListQueryDto {
   kind?: NotificationKind[];
 
   /** Page number, starting at 1; pages hold 20 rows. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
 }
 

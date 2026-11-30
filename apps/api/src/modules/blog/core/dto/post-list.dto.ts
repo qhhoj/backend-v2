@@ -1,5 +1,5 @@
-import { Type } from 'class-transformer';
-import { IsIn, IsInt, IsOptional, Max, Min } from 'class-validator';
+import { IsIn, IsOptional } from 'class-validator';
+import { IntQuery } from '@libs/common';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export const POST_FEEDS = ['global', 'all'] as const;
@@ -14,23 +14,13 @@ export class PostListQueryDto {
   feed: PostFeed = 'global';
 
   /** 1-based page number. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
 }
 
 /** The paged lists under `/posts`, `/admin/posts`, `/users/{username}/blog` and `/organizations/{slug}/posts`. */
 export class PostPageQueryDto {
   /** 1-based page number. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
 }

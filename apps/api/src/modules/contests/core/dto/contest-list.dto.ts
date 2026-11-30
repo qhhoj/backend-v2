@@ -1,20 +1,17 @@
-import { LowercaseUuid } from '@libs/common';
+import { IntQuery, LowercaseUuid } from '@libs/common';
 import { CONTEST_PHASES } from '@libs/contests';
 import type { ContestPhase } from '@libs/contests';
 import { CONTEST_TAG_PATTERN } from '@libs/database';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Transform } from 'class-transformer';
 import {
   IsBoolean,
   IsIn,
-  IsInt,
   IsOptional,
   IsString,
   IsUUID,
   Matches,
-  Max,
   MaxLength,
-  Min,
 } from 'class-validator';
 import { IsTimestamp } from '../../../shared/dto/timestamp';
 import { toBoolean } from '../../../shared/dto/transforms';
@@ -30,20 +27,10 @@ export type ContestListSort = (typeof CONTEST_LIST_SORTS)[number];
 
 export class ContestListQueryDto {
   /** 1-based page number. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
   /** Contests per page, 1 to 100. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
+  @IntQuery(1, 100)
   pageSize: number = 50;
   /** Only contests currently upcoming, running or ended. */
   @ApiPropertyOptional({ enum: CONTEST_PHASES, enumName: 'ContestPhase' })

@@ -1,16 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import {
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  IsUUID,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
-import { LowercaseUuid } from '@libs/common';
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator';
+import { IntQuery, LowercaseUuid } from '@libs/common';
 import { SHARE_TITLE_MAX_LENGTH } from '@libs/database';
 import { SHARE_EXPIRIES } from '../../core/share-expiry';
 import type { ShareExpiry } from '../../core/share-expiry';
@@ -29,21 +19,11 @@ export class ShareListQueryDto {
   @IsOptional() @LowercaseUuid() @IsUUID('7') submissionId?: string;
 
   /** Page number, starting at 1. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
 
   /** Shares per page, 1-100. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
+  @IntQuery(1, 100)
   pageSize: number = 50;
 }
 

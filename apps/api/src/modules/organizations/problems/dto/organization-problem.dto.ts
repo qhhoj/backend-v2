@@ -1,20 +1,17 @@
-import { LowercaseUuid } from '@libs/common';
+import { IntQuery, LowercaseUuid } from '@libs/common';
 import { ORGANIZATION_TAG_SLUG_PATTERN } from '@libs/database';
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Expose, Transform, Type } from 'class-transformer';
+import { Expose, Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
   IsIn,
-  IsInt,
   IsOptional,
   IsString,
   IsUUID,
   Length,
   Matches,
-  Max,
-  Min,
 } from 'class-validator';
 import { trim } from '../../../shared/dto/transforms';
 
@@ -41,20 +38,10 @@ export class OrganizationProblemListQueryDto {
   @Length(1, 50)
   search?: string;
   /** 1-based page number. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
   /** Problems per page, 1 to 100. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(100)
+  @IntQuery(1, 100)
   pageSize: number = 50;
 }
 

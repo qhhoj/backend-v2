@@ -1,13 +1,5 @@
-import { Type } from 'class-transformer';
-import {
-  IsIn,
-  IsInt,
-  IsOptional,
-  IsString,
-  Max,
-  MaxLength,
-  Min,
-} from 'class-validator';
+import { IsIn, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IntQuery } from '@libs/common';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { COMMENT_PAGE_TYPES } from '@libs/community';
 import type { CommentPageType } from '@libs/community';
@@ -45,12 +37,7 @@ export class AdminCommentQueryDto {
   pageType?: CommentPageType;
 
   /** 1-based page number. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(10000)
+  @IntQuery(1, 10000)
   page: number = 1;
 }
 

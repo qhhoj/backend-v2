@@ -1,4 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IntQuery } from '@libs/common';
 import { Type } from 'class-transformer';
 import {
   IsInt,
@@ -12,12 +13,7 @@ import { ACTIVITY_DAYS_DEFAULT, ACTIVITY_DAYS_MAX } from '@libs/community';
 
 export class ActivityPageQueryDto {
   /** Page number, 1-200. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(200)
+  @IntQuery(1, 200)
   page: number = 1;
 }
 
@@ -56,11 +52,6 @@ export class ActivityFilterDto extends ActivityDaysQueryDto {
 
 export class ActivityLogQueryDto extends ActivityFilterDto {
   /** Page number, 1-200. */
-  @ApiPropertyOptional()
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  @Max(200)
+  @IntQuery(1, 200)
   page: number = 1;
 }
