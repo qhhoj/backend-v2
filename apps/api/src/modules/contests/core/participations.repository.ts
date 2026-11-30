@@ -19,6 +19,7 @@ import {
   UNCOUNTED_ATTEMPT_STATUSES,
   User,
   uuidStr,
+  findPage,
 } from '@libs/database';
 import { VIRTUAL_JOIN_ATTEMPTS } from './rate-limits';
 import type { UserSummaryResponse } from '../../shared/dto/user-summary.response';
@@ -406,16 +407,12 @@ export class ParticipationsRepository {
     pageSize: number,
     order: Record<string, 1 | -1> = { virtual: 1, _id: 1 },
   ): Promise<{ items: ParticipationDocument[]; total: number }> {
-    const [items, total] = await Promise.all([
-      this.participations
-        .find(filter)
-        .sort(order)
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .exec(),
-      this.participations.countDocuments(filter).exec(),
-    ]);
-    return { items, total };
+    return findPage(
+      this.participations.find(filter).sort(order),
+      this.participations.countDocuments(filter),
+      page,
+      pageSize,
+    );
   }
 
   /** Live rows, plus virtual ones on request; spectators never (legacy `virtual__gt=SPECTATE`). Sorted by the caller. */

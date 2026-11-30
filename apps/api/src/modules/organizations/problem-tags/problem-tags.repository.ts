@@ -4,6 +4,7 @@ import {
   OrganizationProblem,
   OrganizationProblemTag,
   uuidStr,
+  findPage,
 } from '@libs/database';
 import type { Model } from 'mongoose';
 
@@ -22,16 +23,12 @@ export class ProblemTagsRepository {
     pageSize: number,
   ): Promise<{ items: OrganizationProblemTag[]; total: number }> {
     const filter = { organization: organizationId };
-    const [items, total] = await Promise.all([
-      this.tags
-        .find(filter)
-        .sort({ slug: 1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .exec(),
-      this.tags.countDocuments(filter).exec(),
-    ]);
-    return { items, total };
+    return findPage(
+      this.tags.find(filter).sort({ slug: 1 }),
+      this.tags.countDocuments(filter),
+      page,
+      pageSize,
+    );
   }
 
   findBySlug(organizationId: string, slug: string) {

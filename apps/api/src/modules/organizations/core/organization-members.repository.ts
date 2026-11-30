@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { escapeRegExp } from '@libs/common';
 import { ORGANIZATION_ADMIN_GROUP, strictlyAbove } from '@libs/community';
-import { CI, Group, uuidStr, User } from '@libs/database';
+import { CI, Group, uuidStr, User, findPage } from '@libs/database';
 import type { Model } from 'mongoose';
 
 export const MEMBER_SORTS = [
@@ -64,18 +64,16 @@ export class OrganizationMembersRepository {
     { sort, page, pageSize, search }: MemberPageQuery,
   ): Promise<{ items: MemberRow[]; total: number }> {
     const filter = listedMembers(organizationId, search);
-    const [items, total] = await Promise.all([
+    return findPage(
       this.users
         .find(filter, MEMBER_PROJECTION)
         .hint(MEMBERSHIP_INDEX)
         .sort({ [sort]: -1, _id: 1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .lean<MemberRow[]>()
-        .exec(),
-      this.users.countDocuments(filter).exec(),
-    ]);
-    return { items, total };
+        .lean<MemberRow[]>(),
+      this.users.countDocuments(filter),
+      page,
+      pageSize,
+    );
   }
 
   /** Listed members (matching `search`) ranked above `value`: the first row's rank minus one. */

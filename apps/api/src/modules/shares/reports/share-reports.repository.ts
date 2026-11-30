@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
-import { ShareReport } from '@libs/database';
+import { ShareReport, findPage } from '@libs/database';
 import type { CommentReportStatus } from '@libs/database';
 
 /** A queue tab and its report statuses. */
@@ -35,17 +35,12 @@ export class ShareReportsRepository {
     pageSize: number,
   ): Promise<{ items: ShareReport[]; total: number }> {
     const filter = { status: { $in: [...SHARE_REPORT_QUEUES[queue]] } };
-    const [items, total] = await Promise.all([
-      this.reports
-        .find(filter)
-        .sort({ _id: -1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .lean<ShareReport[]>()
-        .exec(),
-      this.reports.countDocuments(filter).exec(),
-    ]);
-    return { items, total };
+    return findPage(
+      this.reports.find(filter).sort({ _id: -1 }).lean<ShareReport[]>(),
+      this.reports.countDocuments(filter),
+      page,
+      pageSize,
+    );
   }
 
   /** Settles every open report of the code, whether its share still exists or not; returns how many. */

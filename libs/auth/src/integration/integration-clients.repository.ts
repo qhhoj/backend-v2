@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { IntegrationClient, isUuid } from '@libs/database';
+import { IntegrationClient, isUuid, findPage } from '@libs/database';
 import { MINUTE_MS } from '@libs/common';
 import type { HydratedDocument, Model } from 'mongoose';
 
@@ -35,16 +35,12 @@ export class IntegrationClientsRepository {
     page: number,
     pageSize: number,
   ): Promise<{ items: IntegrationClientDocument[]; total: number }> {
-    const [items, total] = await Promise.all([
-      this.clients
-        .find({})
-        .sort({ _id: -1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .exec(),
-      this.clients.countDocuments({}).exec(),
-    ]);
-    return { items, total };
+    return findPage(
+      this.clients.find({}).sort({ _id: -1 }),
+      this.clients.countDocuments({}),
+      page,
+      pageSize,
+    );
   }
 
   create(

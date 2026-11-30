@@ -8,6 +8,7 @@ import {
   SubmissionSource,
   User,
   uuidStr,
+  findPage,
 } from '@libs/database';
 
 export interface PairFilter {
@@ -53,16 +54,12 @@ export class SimilarityPairsRepository {
     if (filter.language) query.language = filter.language;
     if (filter.minSimilarity !== undefined)
       query.similarity = { $gte: filter.minSimilarity };
-    const [items, total] = await Promise.all([
-      this.pairs
-        .find(query)
-        .sort({ similarity: -1, _id: 1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .exec(),
-      this.pairs.countDocuments(query).exec(),
-    ]);
-    return { items, total };
+    return findPage(
+      this.pairs.find(query).sort({ similarity: -1, _id: 1 }),
+      this.pairs.countDocuments(query),
+      page,
+      pageSize,
+    );
   }
 
   /** The problems the run has pairs on. */

@@ -7,6 +7,7 @@ import {
   Problem,
   toUuid,
   uuidStr,
+  findPage,
 } from '@libs/database';
 import type {
   CheckedSourceKind,
@@ -378,16 +379,14 @@ export class ProblemsRepository {
     pageSize: number,
   ): Promise<{ items: ProblemDocument[]; total: number }> {
     const where = { ...filter, ...DELETED };
-    const [items, total] = await Promise.all([
+    return findPage(
       this.problems
         .find(where, LIST_PROJECTION)
-        .sort({ deletedAt: -1, _id: -1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .exec(),
-      this.problems.countDocuments(where).exec(),
-    ]);
-    return { items, total };
+        .sort({ deletedAt: -1, _id: -1 }),
+      this.problems.countDocuments(where),
+      page,
+      pageSize,
+    );
   }
 
   /** Every deleted problem's id (tombstones included), used to scope submission lists. One `distinct` over the sparse `deletedAt` index per list call, not cached: a cache would keep a just-deleted problem's submissions in other users' lists until it expired. The set grows by one id per purged problem; revisit with a short cache plus event invalidation if lists get slow. */

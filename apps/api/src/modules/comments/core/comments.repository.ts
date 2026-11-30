@@ -20,6 +20,7 @@ import {
   isUuid,
   toUuid,
   uuidStr,
+  findPage,
 } from '@libs/database';
 
 /** A moderator's search never holds the database longer than this. */
@@ -98,16 +99,12 @@ export class CommentsRepository {
       ...hiddenFilter(includeHidden),
       parentId: null,
     };
-    const [roots, total] = await Promise.all([
-      this.comments
-        .find(filter)
-        .sort({ _id: -1 })
-        .skip((pageNumber - 1) * pageSize)
-        .limit(pageSize)
-        .lean<Comment[]>()
-        .exec(),
-      this.comments.countDocuments(filter).exec(),
-    ]);
+    const { items: roots, total } = await findPage(
+      this.comments.find(filter).sort({ _id: -1 }).lean<Comment[]>(),
+      this.comments.countDocuments(filter),
+      pageNumber,
+      pageSize,
+    );
     return { roots, total };
   }
 
@@ -175,21 +172,16 @@ export class CommentsRepository {
     pageNumber: number,
     pageSize: number,
   ): Promise<{ items: Comment[]; total: number }> {
-    const [items, total] = await Promise.all([
+    return findPage(
       this.comments
         .find(filter)
         .sort({ _id: -1 })
-        .skip((pageNumber - 1) * pageSize)
-        .limit(pageSize)
         .maxTimeMS(SEARCH_TIME_LIMIT_MS)
-        .lean<Comment[]>()
-        .exec(),
-      this.comments
-        .countDocuments(filter)
-        .maxTimeMS(SEARCH_TIME_LIMIT_MS)
-        .exec(),
-    ]);
-    return { items, total };
+        .lean<Comment[]>(),
+      this.comments.countDocuments(filter).maxTimeMS(SEARCH_TIME_LIMIT_MS),
+      pageNumber,
+      pageSize,
+    );
   }
 
   /** Compare-and-set on the edit count: a concurrent edit makes this return false (409). */

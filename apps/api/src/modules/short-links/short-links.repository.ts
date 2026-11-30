@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { ShortLink } from '@libs/database';
+import { ShortLink, findPage } from '@libs/database';
 import type { FilterQuery, Model } from 'mongoose';
 
 @Injectable()
@@ -26,16 +26,12 @@ export class ShortLinksRepository {
     page: number,
     pageSize: number,
   ): Promise<{ items: ShortLink[]; total: number }> {
-    const [items, total] = await Promise.all([
-      this.links
-        .find(filter)
-        .sort({ _id: -1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .exec(),
-      this.links.countDocuments(filter).exec(),
-    ]);
-    return { items, total };
+    return findPage(
+      this.links.find(filter).sort({ _id: -1 }),
+      this.links.countDocuments(filter),
+      page,
+      pageSize,
+    );
   }
 
   async remove(code: string): Promise<ShortLink | null> {

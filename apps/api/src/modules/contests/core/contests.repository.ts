@@ -11,6 +11,7 @@ import {
   Submission,
   toUuid,
   uuidStr,
+  findPage,
 } from '@libs/database';
 import { JUDGEABLE_PENDING } from '@libs/judging';
 
@@ -138,17 +139,12 @@ export class ContestsRepository {
     page: number,
     pageSize: number,
   ): Promise<{ items: Contest[]; total: number }> {
-    const [items, total] = await Promise.all([
-      this.contests
-        .find(filter, LIST_PROJECTION)
-        .sort(sort)
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .lean<Contest[]>()
-        .exec(),
-      this.contests.countDocuments(filter).exec(),
-    ]);
-    return { items, total };
+    return findPage(
+      this.contests.find(filter, LIST_PROJECTION).sort(sort).lean<Contest[]>(),
+      this.contests.countDocuments(filter),
+      page,
+      pageSize,
+    );
   }
 
   async create(fields: Partial<Contest>): Promise<ContestDocument> {

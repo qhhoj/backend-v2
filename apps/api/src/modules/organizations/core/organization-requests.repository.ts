@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { isUuid, OrganizationRequest, uuidStr } from '@libs/database';
+import { isUuid, OrganizationRequest, uuidStr, findPage } from '@libs/database';
 import type { OrganizationRequestState } from '@libs/database';
 import type { FilterQuery, HydratedDocument, Model } from 'mongoose';
 
@@ -94,17 +94,15 @@ export class OrganizationRequestsRepository {
     page: number,
     pageSize: number,
   ): Promise<{ items: OrganizationRequest[]; total: number }> {
-    const [items, total] = await Promise.all([
+    return findPage(
       this.requests
         .find(filter)
         .sort({ _id: -1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .lean<OrganizationRequest[]>()
-        .exec(),
-      this.requests.countDocuments(filter).exec(),
-    ]);
-    return { items, total };
+        .lean<OrganizationRequest[]>(),
+      this.requests.countDocuments(filter),
+      page,
+      pageSize,
+    );
   }
 
   /** Compare-and-set from pending: false when it was decided meanwhile. */

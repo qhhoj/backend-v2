@@ -1,4 +1,4 @@
-import { isUuid, JUDGE_NAME_PATTERN } from '@libs/database';
+import { isUuid, jsonObjectOf, JUDGE_NAME_PATTERN } from '@libs/database';
 
 /** API → bridge, fire-and-forget (`XADD`); the bridge reads it with `XREAD BLOCK`. */
 export const BRIDGE_COMMANDS_STREAM = 'bridge:commands';
@@ -30,14 +30,9 @@ const isIdList = (value: unknown, maxLength: number): value is string[] =>
 /** Stream entries come from our own api but are still checked before the bridge casts ids into queries; null = ignore. */
 // eslint-disable-next-line complexity -- essential: one switch over the bridge commands, each validated in place
 export function parseBridgeCommand(raw: string): BridgeCommand | null {
-  let value: unknown;
-  try {
-    value = JSON.parse(raw);
-  } catch {
-    return null;
-  }
-  if (typeof value !== 'object' || value === null) return null;
-  const command = value as Record<string, unknown>;
+  const value = jsonObjectOf(raw);
+  if (!value) return null;
+  const command = value;
   switch (command.type) {
     case 'judge':
       return isIdList(command.submissionIds, JUDGE_COMMAND_BATCH) &&

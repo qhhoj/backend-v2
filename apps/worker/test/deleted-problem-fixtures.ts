@@ -12,20 +12,6 @@ export const softDeleteWorker = (
     { $set: { deletedAt: new Date(Date.now() - 1000), ...extra } },
   );
 
-/** What the purge leaves: code and name stay, the statement and every asset are gone. */
-export const tombstoneWorker = (worker: WorkerTest, problemId: string) =>
-  softDeleteWorker(worker, problemId, {
-    purgeStartedAt: new Date(),
-    purgedAt: new Date(),
-    description: '',
-    descriptionHtml: '',
-    summary: '',
-    translations: [],
-    solution: null,
-    pdfStatementUrl: null,
-    materialUrl: null,
-  });
-
 /** Back to live, as the restore route leaves it. */
 export const undeleteWorker = (worker: WorkerTest, problemId: string) =>
   worker.problems.updateOne(

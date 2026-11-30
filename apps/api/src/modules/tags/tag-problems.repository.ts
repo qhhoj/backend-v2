@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { CI, isUuid, Revision, TagProblem, uuidStr } from '@libs/database';
+import {
+  CI,
+  isUuid,
+  Revision,
+  TagProblem,
+  uuidStr,
+  findPage,
+} from '@libs/database';
 import type { TagAssignment } from '@libs/database';
 import type { FilterQuery, HydratedDocument, Model } from 'mongoose';
 
@@ -42,17 +49,12 @@ export class TagProblemsRepository {
     page: number,
     pageSize: number,
   ): Promise<{ items: TagProblemDocument[]; total: number }> {
-    const [items, total] = await Promise.all([
-      this.tagProblems
-        .find(filter)
-        .collation(CI)
-        .sort({ code: 1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .exec(),
-      this.tagProblems.countDocuments(filter).collation(CI).exec(),
-    ]);
-    return { items, total };
+    return findPage(
+      this.tagProblems.find(filter).collation(CI).sort({ code: 1 }),
+      this.tagProblems.countDocuments(filter).collation(CI),
+      page,
+      pageSize,
+    );
   }
 
   create(fields: Partial<TagProblem>): Promise<TagProblemDocument> {

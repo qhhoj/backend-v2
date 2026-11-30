@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { escapeRegExp } from '@libs/common';
-import { CI, Organization, uuidStr } from '@libs/database';
+import { CI, Organization, uuidStr, findPage } from '@libs/database';
 import type { FilterQuery, HydratedDocument, Model } from 'mongoose';
 
 export type OrganizationDocument = HydratedDocument<Organization>;
@@ -64,17 +64,15 @@ export class OrganizationsRepository {
     page: number,
     pageSize: number,
   ): Promise<{ items: Organization[]; total: number }> {
-    const [items, total] = await Promise.all([
+    return findPage(
       this.organizations
         .find({ $and: [filter, LIVE] }, { about: 0 })
         .sort({ name: 1, _id: 1 })
-        .skip((page - 1) * pageSize)
-        .limit(pageSize)
-        .lean<Organization[]>()
-        .exec(),
-      this.organizations.countDocuments({ $and: [filter, LIVE] }).exec(),
-    ]);
-    return { items, total };
+        .lean<Organization[]>(),
+      this.organizations.countDocuments({ $and: [filter, LIVE] }),
+      page,
+      pageSize,
+    );
   }
 
   /** Ids of the organizations `organizationSearchFilter` matches; a staff search over a small collection. */
