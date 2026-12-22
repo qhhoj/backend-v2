@@ -12,5 +12,7 @@ module.exports = {
       '<rootDir>/libs/$1/src$2',
   },
   testTimeout: 30000,
-  transformIgnorePatterns: ['/node_modules/(?!@scalar/|github-slugger/)'],
+  transformIgnorePatterns: [
+    '/node_modules/(?!@scalar/|github-slugger/|htmlparser2/|dom-serializer/|domelementtype/|domhandler/|domutils/|entities/)',
+  ],
 };

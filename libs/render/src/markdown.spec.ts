@@ -458,8 +458,8 @@ describe('renderMarkdown', () => {
       expect(() => full('a '.repeat(1100000))).toThrow(RenderLimitError);
     });
     const nestings: Array<[string, (count: number) => string]> = [
-      ['a', (count) => '<a>'.repeat(count)],
-      ['self-closed a', (count) => '<a/>'.repeat(count)],
+      ['b', (count) => '<b>'.repeat(count)],
+      ['self-closed b', (count) => '<b/>'.repeat(count)],
       [
         'div and stray p',
         (count) => '<div>'.repeat(count) + '</p>'.repeat(count * 1.25),
@@ -478,28 +478,66 @@ describe('renderMarkdown', () => {
     );
     it.each([
       ['mtext in math', '<math><mtext>'],
-      ['stray mi closer in svg', '<svg></mi>'],
       ['desc in svg', '<svg><desc>'],
       ['foreignObject in svg', '<svg><foreignObject>'],
       ['mi in math', '<math><mi>'],
       ['annotation-xml in math', '<math><annotation-xml>'],
-      ['stray title closer in svg', '<svg></title>'],
       ['">" inside an attribute value', '<b title="x><svg>">'],
       ['comment', '<!--<svg>-->'],
       ['processing instruction', '<?<svg>?>'],
     ])('rejects a self-closing flood hidden behind %s', (_name, prefix) => {
       const started = performance.now();
-      const html = `${prefix}${'<a/>'.repeat(49990)}`;
+      const html = `${prefix}${'<b/>'.repeat(49990)}`;
       expect(() => full(html)).toThrow(RenderLimitError);
       expect(() => renderMarkdown(html, 'problem')).toThrow(RenderLimitError);
       expect(performance.now() - started).toBeLessThan(CATASTROPHIC_MS);
     });
+    it.each(['<svg></mi>', '<svg></title>'])(
+      'keeps a self-closing flood after %s flat and fast',
+      (prefix) => {
+        const started = performance.now();
+        const html = renderMarkdown(
+          `${prefix}${'<b/>'.repeat(49990)}`,
+          'problem',
+        );
+        expect(html).toContain('<b></b><b></b>');
+        expect(performance.now() - started).toBeLessThan(CATASTROPHIC_MS);
+      },
+    );
     it('keeps a flood after a bogus declaration fast (markdown-it leaves a real svg open, so "/>" is legitimate)', () => {
       expectLinear(
-        (count) => renderMarkdown(`<!<svg>>${'<a/>'.repeat(count)}`, 'problem'),
+        (count) => renderMarkdown(`<!<svg>>${'<b/>'.repeat(count)}`, 'problem'),
         8000,
       );
     });
+    /** About the longest post that may be saved. */
+    const LONGEST_POST = 200_000;
+    const attributes: [string, string][] = [
+      ['source', 'srcset'],
+      ['source', 'src'],
+      ['a', 'href'],
+      ['img', 'src'],
+      ['span', 'style'],
+      ['span', 'class'],
+    ];
+    const fillers = [',', ' ', '<!---->', '/', 'a, '];
+    it.each(
+      attributes.flatMap(([tag, name]) =>
+        fillers.map((filler) => ({ tag, name, filler })),
+      ),
+    )(
+      'cleans a long $tag $name of "$filler" without stalling',
+      ({ tag, name, filler }) => {
+        const value = filler
+          .repeat(Math.ceil(LONGEST_POST / filler.length))
+          .slice(0, LONGEST_POST);
+        const post = `<p><${tag} ${name}="x${value}x${filler}"></${tag}></p>`;
+        for (const style of ['blog', 'problem'] as const)
+          expect(timeOf(() => renderMarkdown(post, style))).toBeLessThan(
+            CATASTROPHIC_MS,
+          );
+      },
+    );
     it('renders formula-only statements without hitting the tag cap', () => {
       const letters = 'x'.repeat(999);
       const html = full(`$${letters}$ `.repeat(121));

@@ -16,6 +16,7 @@ module.exports = {
   },
   testRegex: '.*\\.openapi-spec\\.ts$',
   transform: {
+    '^.+\\.js$': shared.transform['^.+\\.(t|j)s$'],
     '^.+\\.ts$': [
       'ts-jest',
       {

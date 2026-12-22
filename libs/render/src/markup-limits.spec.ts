@@ -25,9 +25,9 @@ describe('isMarkupWithinLimits', () => {
     ).toBe(true);
   });
   it('honours "/>" on any tag in xml mode only', () => {
-    expect(isMarkupWithinLimits('<a/>'.repeat(5), limits)).toBe(true);
-    expect(isMarkupWithinLimits('<a/>'.repeat(5), htmlLimits)).toBe(false);
-    expect(isMarkupWithinLimits('<a />'.repeat(5), htmlLimits)).toBe(false);
+    expect(isMarkupWithinLimits('<b/>'.repeat(5), limits)).toBe(true);
+    expect(isMarkupWithinLimits('<b/>'.repeat(5), htmlLimits)).toBe(false);
+    expect(isMarkupWithinLimits('<b />'.repeat(5), htmlLimits)).toBe(false);
   });
   it('honours "/>" inside svg and math in html mode', () => {
     expect(
@@ -37,7 +37,7 @@ describe('isMarkupWithinLimits', () => {
       ),
     ).toBe(true);
     expect(
-      isMarkupWithinLimits('<svg></svg><a/><a/><a/><a/>', htmlLimits),
+      isMarkupWithinLimits('<svg></svg><b/><b/><b/><b/>', htmlLimits),
     ).toBe(false);
   });
   it('does not treat "/>" inside an attribute value as self-closing in html mode', () => {
@@ -48,6 +48,14 @@ describe('isMarkupWithinLimits', () => {
       ),
     ).toBe(false);
   });
+  it.each(['<svg><textarea>', '<textarea></textarea/>'])(
+    'counts the tags that follow %s',
+    (start) => {
+      expect(
+        isMarkupWithinLimits(`${start}${'<b>'.repeat(4)}`, htmlLimits),
+      ).toBe(false);
+    },
+  );
   it('parses shallow markup in linear time and aborts deep markup early', () => {
     const run = (markup: string) => {
       const started = performance.now();
@@ -65,6 +73,6 @@ describe('isMarkupWithinLimits', () => {
     expect(ratio).toBeLessThan(15);
     // Same byte size: without the early abort at depth 500 the two take equally long.
     const flat = '<p>x</p>'.repeat(250000);
-    expect(run(`${'<a>'.repeat(501)}${flat}`)).toBeLessThan(run(flat) / 2);
+    expect(run(`${'<b>'.repeat(501)}${flat}`)).toBeLessThan(run(flat) / 2);
   });
 });
