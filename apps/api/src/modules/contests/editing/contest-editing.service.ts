@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type Redis from 'ioredis';
 import type { FilterQuery } from 'mongoose';
 import type { Principal } from '@libs/auth';
@@ -6,6 +7,7 @@ import {
   AppError,
   InjectJob,
   invalidField,
+  MINUTE_MS,
   REDIS,
   sameJson,
   unique,
@@ -51,6 +53,9 @@ import { QuotaService } from '../../organizations/quota/quota.service';
 
 /** `GET /contests/current` shadows a contest with this key. */
 export const RESERVED_CONTEST_KEYS: readonly string[] = ['current'];
+
+/** Longer than a save takes; a finished save starts its rescore at once. */
+const RESCORE_SAVE_DELAY_MS = MINUTE_MS;
 
 const finalJudgeTarget = (contest: Contest): FinalJudgeTarget => ({
   id: uuidStr(contest._id),
@@ -114,27 +119,38 @@ const VISIBILITY_FLAGS = [
   'isOrganizationPrivate',
 ] as const;
 
+/** The times `assertWindow` checks against each other. */
+const WINDOW_FIELDS = [
+  'startTime',
+  'endTime',
+  'registrationStart',
+  'registrationEnd',
+] as const;
+
 /**
- * Stored flags the save must still find, so two concurrent edits can neither both charge (a charged edit saves only
- * while the contest is still unscoped) nor combine into a publish the gate refused each alone (an edit of a
- * visibility flag saves only while all three are as the gate read them, e.g. `isVisible` on a private contest and
- * `isPrivate: false` on a hidden one). The loser gets a 409 and its charge is refunded.
+ * Stored values the save must still find, because the edit was checked against them: the visibility flags, the contest
+ * window, and for a charged edit that the contest is still unscoped. Of two concurrent edits the loser gets a 409 and
+ * its charge is refunded.
  */
-function pinnedFlags(
+function pinnedFields(
   contest: Contest,
   fields: Partial<Contest>,
   isCharged: boolean,
 ): FilterQuery<Contest> {
-  const pinned = VISIBILITY_FLAGS.some((flag) => fields[flag] !== undefined)
-    ? VISIBILITY_FLAGS
-    : isCharged
-      ? ['isOrganizationPrivate' as const]
-      : [];
-  return Object.fromEntries(pinned.map((flag) => [flag, contest[flag]]));
+  const touches = (group: readonly (keyof Contest)[]) =>
+    group.some((field) => fields[field] !== undefined);
+  const pinned: (keyof Contest)[] = [
+    ...(touches(VISIBILITY_FLAGS) ? VISIBILITY_FLAGS : []),
+    ...(touches(WINDOW_FIELDS) ? WINDOW_FIELDS : []),
+    ...(isCharged ? ['isOrganizationPrivate' as const] : []),
+  ];
+  return Object.fromEntries(pinned.map((field) => [field, contest[field]]));
 }
 
 @Injectable()
 export class ContestEditingService {
+  private readonly logger = new Logger(ContestEditingService.name);
+
   constructor(
     private readonly contests: ContestsRepository,
     private readonly contestsService: ContestsService,
@@ -261,10 +277,13 @@ export class ContestEditingService {
     fields: Partial<Contest>,
     guard: FilterQuery<Contest> = {},
   ): Promise<void> {
-    await this.assertFormatChangeAllowed(contest, fields);
+    const { lockedAfter, ...saved } = fields;
+    const refusal = await this.pendingRefusal(contest, fields);
+    if (refusal) throw refusal;
+    const rescoreId = await this.rescoreAfterSave(contest, saved);
     const charged = newlyChargedOrganization(principal, contest, fields);
     const saveGuard = {
-      ...pinnedFlags(contest, fields, charged !== null),
+      ...pinnedFields(contest, fields, charged !== null),
       ...guard,
     };
     // The re-check runs inside the charged work, so a save it undoes is refunded like any failed save.
@@ -272,23 +291,62 @@ export class ContestEditingService {
       charged,
       { kind: 'contest', userId: principal.userId, ref: contest.key },
       async () => {
-        const saved = await this.save(contest, fields, saveGuard);
-        await this.undoIfProblemDeleted(contest, fields);
-        return saved;
+        const stored = await this.save(contest, saved, saveGuard);
+        await this.undoIfRefused(contest, saved);
+        return stored;
       },
     );
-    await this.clearDroppedSpectators(contest, updated);
     // Cached boards embed the contest's problems, labels and timeout, not only standings.
-    await purgeRankingCache(this.redis, contest._id);
+    await this.purgeBoards(contest._id);
+    if (rescoreId)
+      await this.rescores.bestEffort(
+        `Rescore of contest ${contest._id} not brought forward`,
+        async () => (await this.rescores.job(rescoreId))?.promote(),
+      );
+    await this.clearDroppedSpectators(contest, updated);
     await this.rescheduleEndJobs({ previous: contest, next: updated });
-    // `endTime` is part of the scoring: the rescore's follow-up re-rates a contest that has ratings.
-    if (scoringKeyOf(updated) !== scoringKeyOf(contest))
-      void this.rescores.enqueue({ contestId: contest._id });
     if (
-      fields.lockedAfter !== undefined &&
-      !sameJson(fields.lockedAfter, contest.lockedAfter)
+      lockedAfter !== undefined &&
+      !sameJson(lockedAfter, contest.lockedAfter)
     )
-      await this.contests.propagateLock(contest._id, fields.lockedAfter);
+      await this.saveLock(contest._id, lockedAfter);
+  }
+
+  /**
+   * Queued before the save, so no stored scoring edit is left without its rescore; a rescore after a refused save
+   * changes nothing. `endTime` is part of the scoring: the rescore's follow-up re-rates a contest that has ratings.
+   */
+  private async rescoreAfterSave(
+    contest: ContestDocument,
+    fields: Partial<Contest>,
+  ): Promise<string | null> {
+    const next = { ...contest.toObject(), ...fields } as Contest;
+    if (scoringKeyOf(next) === scoringKeyOf(contest)) return null;
+    const jobId = randomUUID();
+    await this.rescores.add(
+      { contestId: contest._id },
+      { jobId, delay: RESCORE_SAVE_DELAY_MS },
+    );
+    return jobId;
+  }
+
+  /** The contest shows the lock last, so the next save repeats a copy that failed; the second copy reaches submissions sent during the first. */
+  private async saveLock(
+    contestId: string,
+    lockedAfter: Date | null,
+  ): Promise<void> {
+    await this.contests.propagateLock(contestId, lockedAfter);
+    await this.contests.update(contestId, { lockedAfter });
+    await this.contests.propagateLock(contestId, lockedAfter);
+  }
+
+  /** Logged only: the edit is stored, and a board left behind expires. */
+  private async purgeBoards(contestId: string): Promise<void> {
+    await purgeRankingCache(this.redis, contestId).catch((error: Error) =>
+      this.logger.error(
+        `Boards of contest ${contestId} not purged: ${error.message}`,
+      ),
+    );
   }
 
   /** A user no longer an author, curator or tester leaves the spectator row that role gave them (the pointer is compare-and-set, so a contestant row it points at stays). */
@@ -317,39 +375,50 @@ export class ContestEditingService {
     }
   }
 
-  /** The problems were resolved live before the write, but a delete can land between that check and the write (the delete's own re-check covers the other order): check again and put every saved field back, so the edit is refused as if the delete had come first. A save landing between the write and the revert is overwritten (last write wins, as between two editors). */
-  private async undoIfProblemDeleted(
+  /** A problem delete or a pending submission can land between its check and the write: check again and put every saved field back, so the edit is refused as if the other had come first. A save landing between the write and the revert is overwritten (last write wins, as between two editors). */
+  private async undoIfRefused(
     contest: ContestDocument,
     fields: Partial<Contest>,
   ): Promise<void> {
-    if (fields.problems === undefined) return;
-    const ids = fields.problems.map((entry) => uuidStr(entry.problem));
-    if ((await this.problems.findByIds(ids)).length === ids.length) return;
+    const refusal =
+      (await this.deletedProblemRefusal(fields)) ??
+      (await this.pendingRefusal(contest, fields));
+    if (!refusal) return;
     await this.contests.revert(
       contest,
       Object.keys(fields) as (keyof Contest)[],
     );
-    // A board built while the saved problems were live must not outlive the revert.
-    await purgeRankingCache(this.redis, contest._id);
-    throw invalidField('problems', 'Unknown problem.');
+    // A board built from the saved fields must not outlive the revert.
+    await this.purgeBoards(contest._id);
+    throw refusal;
+  }
+
+  private async deletedProblemRefusal(
+    fields: Partial<Contest>,
+  ): Promise<AppError | null> {
+    if (fields.problems === undefined) return null;
+    const ids = fields.problems.map((entry) => uuidStr(entry.problem));
+    return (await this.problems.findByIds(ids)).length === ids.length
+      ? null
+      : invalidField('problems', 'Unknown problem.');
   }
 
   /** Pending final submissions would never be judged once the contest leaves `final_submission`. */
-  private async assertFormatChangeAllowed(
+  private async pendingRefusal(
     contest: ContestDocument,
     fields: Partial<Contest>,
-  ): Promise<void> {
-    if (
+  ): Promise<AppError | null> {
+    const isLeaving =
       contest.formatName === 'final_submission' &&
-      fields.formatName &&
-      fields.formatName !== contest.formatName &&
-      (await this.contests.hasPendingSubmissions(contest._id))
-    )
-      throw new AppError(
-        'conflict',
-        409,
-        'Judge the pending submissions before leaving final_submission',
-      );
+      fields.formatName !== undefined &&
+      fields.formatName !== contest.formatName;
+    return isLeaving && (await this.contests.hasPendingSubmissions(contest._id))
+      ? new AppError(
+          'conflict',
+          409,
+          'Judge the pending submissions before leaving final_submission',
+        )
+      : null;
   }
 
   /** Changed rules raise the revision inside the same update; a concurrent change of the rules, or of the state `guard` names, is a conflict. */
