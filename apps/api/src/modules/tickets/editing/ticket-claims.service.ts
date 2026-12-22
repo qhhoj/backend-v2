@@ -77,7 +77,7 @@ export class TicketClaimsService {
         409,
         'The ticket changed while you were editing it; reload and try again',
       );
-    return this.detail(principal, ticketId);
+    return this.responses.freshDetail(principal, ticketId);
   }
 
   /** False when another write changed the assignees between the read and this write. */
@@ -132,21 +132,6 @@ export class TicketClaimsService {
       changes,
     });
     return true;
-  }
-
-  private async detail(
-    principal: Principal,
-    ticketId: string,
-  ): Promise<TicketDetailResponse> {
-    const fresh = await this.tickets.findById(ticketId, {
-      withMessages: true,
-    });
-    if (!fresh) throw new AppError('not_found', 404, 'No such ticket');
-    return this.responses.detail(
-      principal,
-      fresh,
-      await this.context.accessView(fresh),
-    );
   }
 }
 
