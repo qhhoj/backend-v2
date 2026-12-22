@@ -3,9 +3,11 @@ import { getModelToken } from '@nestjs/mongoose';
 import { DelayedError, UnrecoverableError } from 'bullmq';
 import type { Job, Queue } from 'bullmq';
 import { readFile, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { parse } from 'yaml';
 import type { Model } from 'mongoose';
-import { waitUntil } from '@libs/common/testing';
+import Redis from 'ioredis';
+import { TEST_REDIS_URL, waitUntil } from '@libs/common/testing';
 import { DiscordWebhooksService } from '@libs/community';
 import {
   newId,
@@ -15,6 +17,7 @@ import {
   SYNCED_SETTINGS,
 } from '@libs/database';
 import {
+  problemDataLockKey,
   syncJobId,
   ProblemDataFilesService,
   QuotaLedger,
@@ -99,6 +102,7 @@ describe('Polygon link, sync and auto-sync', () => {
     data: PolygonImportJob,
     attempts = { attemptsMade: 0, opts: { attempts: 1 } },
     timestamp = Date.now(),
+    id = newId(),
   ) => {
     const progress: ImportProgress[] = [];
     const delayedTo: number[] = [];
@@ -107,7 +111,7 @@ describe('Polygon link, sync and auto-sync', () => {
         delayedTo.push(until);
         return Promise.resolve();
       },
-      id: newId(),
+      id,
       timestamp,
       data,
       ...attempts,
@@ -205,6 +209,34 @@ describe('Polygon link, sync and auto-sync', () => {
     return (await worker.problems.findOne({ code }))!.toObject({
       getters: true,
     });
+  };
+
+  const dataFile = (code: string, name: string) =>
+    readFile(join(worker.problemDataRoot, code, name), 'utf8');
+  /** Runs `data` twice under one job id: the first worker stops between the commit and the file
+   * writes, and its lock expires; `between` runs before the queue hands the job out again. */
+  const runKilledThenAgain = async (
+    data: PolygonImportJob,
+    between: () => Promise<unknown> = () => Promise.resolve(),
+  ) => {
+    const files = worker.module.get(ProblemDataFilesService);
+    const queuedAt = Date.now();
+    const id = newId();
+    const commitUpload = jest.spyOn(files, 'commitUpload');
+    const stopped = new Promise<void>((resolve) => {
+      commitUpload.mockImplementationOnce(() => {
+        resolve();
+        return new Promise(() => undefined);
+      });
+    });
+    void runJob({ ...data }, undefined, queuedAt, id);
+    await stopped;
+    commitUpload.mockRestore();
+    const redis = new Redis(TEST_REDIS_URL);
+    await redis.del(problemDataLockKey(data.code));
+    await redis.quit();
+    await between();
+    return runJob({ ...data }, undefined, queuedAt, id);
   };
 
   beforeAll(async () => {
@@ -309,6 +341,55 @@ describe('Polygon link, sync and auto-sync', () => {
     expect(String((await runs.findOne({ jobId }).lean())!.problem)).toBe(
       String(problem._id),
     );
+  });
+
+  describe('a sync whose worker stopped after the commit', () => {
+    const withChecker = { checker: { path: 'files/check.cpp' } };
+    const syncedCopy = async (code: string) => {
+      polygon.reply('problem.package', {
+        zip: buildPolygonPackage(fixtureNamed('Sum', 1000, withChecker)),
+      });
+      expect((await runJob(linkJob(code, 10))).error).toBeNull();
+      await writeFile(
+        join(worker.problemDataRoot, code, 'checker.cpp'),
+        '// local',
+      );
+      polygon.reply('problem.package', {
+        zip: buildPolygonPackage(fixtureNamed('Sum2', 2000, withChecker)),
+      });
+      return syncJob(code, { packageId: 11, revision: 4 }, 1);
+    };
+
+    it('is finished by the next delivery, which keeps the same local edits', async () => {
+      const { error, result } = await runKilledThenAgain(
+        await syncedCopy('sync_killed'),
+      );
+      expect(error).toBeNull();
+      expect(result).not.toHaveProperty('attention');
+      expect(result!.localEdits).toEqual({
+        kept: ['checker'],
+        updated: ['timeLimit'],
+      });
+      expect(
+        await worker.problems.findOne({ code: 'sync_killed' }),
+      ).toMatchObject({ name: 'Sum2', timeLimit: 2, dataVersion: 2 });
+      expect(await dataFile('sync_killed', '.data-version')).toBe('2\n');
+      expect(await dataFile('sync_killed', 'checker.cpp')).toBe('// local');
+    });
+
+    it('leaves the files of a later save alone and asks for attention', async () => {
+      const { error, result } = await runKilledThenAgain(
+        await syncedCopy('sync_overtaken'),
+        () =>
+          worker.problems.updateOne(
+            { code: 'sync_overtaken' },
+            { $inc: { dataVersion: 1 } },
+          ),
+      );
+      expect(error).toBeNull();
+      expect(result!.attention!.code).toBe('imported_needs_attention');
+      expect(await dataFile('sync_overtaken', '.data-version')).toBe('1\n');
+    });
   });
 
   it('imports the same Polygon problem again once the problem that held it is deleted and purged', async () => {
@@ -1361,6 +1442,34 @@ describe('Polygon link, sync and auto-sync', () => {
         { dataBytes: 10_000_000 },
       );
       expect((await sync()).error).toBeNull();
+    });
+
+    it('finishes a create whose worker stopped after the commit: the data is gradable and the credits stay spent', async () => {
+      await worker.organizations.updateOne(
+        { _id: organizationId },
+        { quotaStorageBytes: null },
+      );
+      polygon.reply('problem.package', {
+        zip: buildPolygonPackage(fixtureNamed('Sum')),
+      });
+      const { error, result, jobId } = await runKilledThenAgain(
+        await chargedJob('org_killed'),
+      );
+      expect(error).toBeNull();
+      expect(result).toMatchObject({ code: 'org_killed' });
+      expect(result).not.toHaveProperty('attention');
+      expect(await dataFile('org_killed', '.data-version')).toBe('1\n');
+      expect(parse(await dataFile('org_killed', 'init.yml'))).toMatchObject({
+        archive: 'tests.zip',
+      });
+      expect(await worker.problems.countDocuments({ code: 'org_killed' })).toBe(
+        1,
+      );
+      expect(await creditsUsed()).toBe(10);
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(await runs.find({ jobId }).lean()).toEqual([
+        expect.objectContaining({ result: 'ok' }),
+      ]);
     });
 
     it('gives the credits of one job back once, and none after the write committed', async () => {

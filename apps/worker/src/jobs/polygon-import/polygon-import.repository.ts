@@ -20,6 +20,7 @@ import {
   uuidStr,
 } from '@libs/database';
 import type {
+  ImportRunRecord,
   ProblemData,
   ProblemTranslation,
   SyncedSettingFingerprints,
@@ -88,6 +89,19 @@ export interface AppliedImport {
   dataVersion: number;
 }
 
+/** The queued job's id and when it was queued. */
+export interface ImportRun {
+  id: string;
+  queuedAt: Date;
+}
+
+/** An import that an earlier delivery of the same job committed, with the settings it stored. */
+export interface CommittedImport {
+  applied: AppliedImport;
+  values: SyncedValues;
+  localEdits: LocalEdits | null;
+}
+
 const FULL_MARKUP_PERMISSION: Permission = 'judge.problem_full_markup';
 
 /** A sync runs as the requester (auto-sync: the user who switched it on, long after), so the api's rule is read again on every run: active, `judge.sync_polygon_problem`, and still allowed to edit the problem (`ProblemAccess.canEdit`, the lib rule the api's test data routes use). A refusal is recorded on the link like any failed sync. */
@@ -105,6 +119,13 @@ function assertSyncRequester(
       'requester_forbidden',
     );
 }
+
+const valuesOf = (problem: Problem): SyncedValues => ({
+  timeLimit: problem.timeLimit,
+  memoryLimit: problem.memoryLimit,
+  partial: problem.partial,
+  data: problem.data ?? emptyProblemData(),
+});
 
 const definedOnly = <Fields extends object>(fields: Fields): Fields =>
   Object.fromEntries(
@@ -145,6 +166,12 @@ interface ProblemUpdate {
   before: Problem;
   statement: StatementFields;
   otherPaths: Record<string, unknown>;
+  target: ImportTarget;
+}
+
+interface ApplyInput {
+  jobId: string;
+  imported: ImportedProblem;
   target: ImportTarget;
 }
 
@@ -321,12 +348,7 @@ export class PolygonImportRepository {
   ): Promise<TargetSettings> {
     const imported = problem.polygonLink?.importedSettings ?? null;
     return {
-      values: {
-        timeLimit: problem.timeLimit,
-        memoryLimit: problem.memoryLimit,
-        partial: problem.partial,
-        data: problem.data ?? emptyProblemData(),
-      },
+      values: valuesOf(problem),
       imported,
       revisedFields: imported
         ? []
@@ -356,7 +378,7 @@ export class PolygonImportRepository {
     return later.flatMap(({ changes }) => Object.keys(changes ?? {}));
   }
 
-  /** A sync queued while another sync of the same package was pending finds that one finished ok after it was queued (its history row): it has nothing to do. The problem's id then, else null. A rerun of a sync that stopped before it finished (a worker restart) finds no such row and runs, failing visibly on the moved data version instead of reporting ok. */
+  /** A sync queued while another sync of the same package was pending finds that one finished ok after it was queued (its history row): it has nothing to do. The problem's id then, else null. */
   async syncedMeanwhile(
     job: PolygonImportJob,
     queuedAt: Date,
@@ -384,6 +406,50 @@ export class PolygonImportRepository {
       })
       .exec();
     return landed ? uuidStr(problem._id) : null;
+  }
+
+  /** What an earlier delivery of this job committed; null when none did. Automatic syncs reuse job
+   * ids, so an older run under the same id does not count. */
+  async committedBy(
+    run: ImportRun,
+    job: PolygonImportJob,
+  ): Promise<CommittedImport | null> {
+    const revision = await this.revisions
+      .findOne({
+        userId: job.requesterId,
+        entity: 'problem',
+        action: 'import',
+        'importRun.jobId': run.id,
+        createdAt: { $gte: run.queuedAt },
+      })
+      .exec();
+    if (!revision?.importRun) return null;
+    const problem = await this.problems
+      .findById(revision.entityId)
+      .select('+data')
+      .exec();
+    if (!problem) return null;
+    const { dataVersion, previousFiles, localEdits } = revision.importRun;
+    return {
+      applied: { problemId: problem._id, dataVersion, previousFiles },
+      values: valuesOf(problem.toObject()),
+      localEdits,
+    };
+  }
+
+  /** A later save, rename or deletion owns the data directory: the import must not write over it. */
+  async assertUnchangedSince(
+    { problemId, dataVersion }: AppliedImport,
+    code: string,
+  ): Promise<void> {
+    const unchanged = await this.problems
+      .exists({ _id: problemId, code, dataVersion, deletedAt: null })
+      .exec();
+    if (!unchanged)
+      throw new PolygonImportError(
+        'the problem changed before its data files were written',
+        'problem_changed',
+      );
   }
 
   /** The requester as the api would see them now; null when gone or deactivated. */
@@ -434,12 +500,11 @@ export class PolygonImportRepository {
   /** One transaction: statement, translations, editorial and data are replaced, `dataVersion` is bumped with the editor's compare-and-set, and a `revisions` row records the change. Files are the caller's: nothing here touches a volume, because Mongoose may run this callback again on a transient error. */
   async apply(
     job: PolygonImportJob,
-    imported: ImportedProblem,
-    target: ImportTarget,
+    input: ApplyInput,
   ): Promise<AppliedImport> {
     try {
       return await this.connection.transaction((session) =>
-        this.writeImportedProblem(job, imported, target, session),
+        this.writeImportedProblem(job, input, session),
       );
     } catch (error) {
       if (isDuplicateKey(error, 'code')) throw codeTaken(job);
@@ -453,8 +518,7 @@ export class PolygonImportRepository {
 
   private async writeImportedProblem(
     job: PolygonImportJob,
-    imported: ImportedProblem,
-    target: ImportTarget,
+    { jobId, imported, target }: ApplyInput,
     session: ClientSession,
   ): Promise<AppliedImport> {
     const existing = await this.problems
@@ -476,16 +540,16 @@ export class PolygonImportRepository {
       { problemId: existing?._id, before, imported, target },
       session,
     );
+    const { problemId, dataVersion } = written;
+    const previousFiles = before?.data ? dataFileNamesOf(before.data) : [];
+    const { localEdits } = imported;
+    const importRun = { jobId, dataVersion, previousFiles, localEdits };
     await this.appendImportRevision(
       job,
-      { before, written, imported },
+      { before, written, imported, importRun },
       session,
     );
-    return {
-      problemId: written.problemId,
-      dataVersion: written.dataVersion,
-      previousFiles: before?.data ? dataFileNamesOf(before.data) : [],
-    };
+    return { problemId, dataVersion, previousFiles };
   }
 
   /** Updates the problem as found (`before`), or creates it; the link records the package's own settings. */
@@ -601,10 +665,12 @@ export class PolygonImportRepository {
       before,
       written,
       imported,
+      importRun,
     }: {
       before: Problem | undefined;
       written: WrittenProblem;
       imported: ImportedProblem;
+      importRun: ImportRunRecord;
     },
     session: ClientSession,
   ): Promise<void> {
@@ -630,6 +696,7 @@ export class PolygonImportRepository {
             }),
           },
           comment: importComment(job, imported.localEdits?.kept),
+          importRun,
         },
       ],
       { session },
