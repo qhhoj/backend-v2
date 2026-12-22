@@ -66,7 +66,7 @@ export class GraceRegistry {
     return entryOf(entry);
   }
 
-  /** The row went back to QU (a rejudge): a held run of generation ≤ `generation` is void. */
+  /** Drops a held run of `generation` or older: the row is queued again, or a newer claim took it. */
   discard(submissionId: string, generation: number): void {
     const entry = this.held.get(submissionId);
     if (entry && entry.ref.generation <= generation) this.remove(submissionId);
