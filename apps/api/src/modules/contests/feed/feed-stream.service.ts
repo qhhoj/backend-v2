@@ -143,6 +143,7 @@ export class FeedStreamService implements OnModuleDestroy {
     const response = reply.raw;
     response.writeHead(200, STREAM_HEADERS);
     this.responses.add(response);
+    response.on('error', () => response.destroy());
     response.write(this.feeds.ndjson(first));
     subscriber.keepAlive = setInterval(
       () => response.write('\n'),
@@ -201,11 +202,15 @@ export class FeedStreamService implements OnModuleDestroy {
       const fresh = await this.auth.reauthorize(contest._id, feedKey.id, now);
       const events = unsentOf(subscriber, await room.build(fresh, now));
       subscriber.failedTicks = 0;
-      if (events.length) response.write(this.feeds.ndjson(events));
+      // Measured before the write: what is left of earlier ticks is a client that does not read.
       if (response.writableLength > this.limits.maxBufferedBytes)
         response.destroy();
+      else if (events.length) response.write(this.feeds.ndjson(events));
     } catch (error) {
       if (this.isRetryable(subscriber, error)) return;
+      // A client that does not read delays 'close', and a write after `end` is an error.
+      clearInterval(subscriber.keepAlive);
+      room.subscribers.delete(subscriber);
       response.end();
     }
   }
