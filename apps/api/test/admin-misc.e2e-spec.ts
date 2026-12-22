@@ -1762,6 +1762,33 @@ const afterTargetRead = (change: () => PromiseLike<unknown>) => {
       }).expect(200);
     });
 
+    it('reads and saves a role that holds a codename outside the catalogue', async () => {
+      const role = await api.groups.create({
+        name: 'Imported',
+        permissions: ['judge.retired_perm'],
+      });
+      await createUserWith(api, 'imported', { groups: [role._id] });
+
+      const read = await authed(
+        api.http().get(access('imported')),
+        root,
+      ).expect(200);
+      expect(dataOf<UserAccessResponse>(read).effective).toMatchObject([
+        { codename: 'judge.retired_perm', viaGroups: ['Imported'] },
+      ]);
+
+      const saved = await authed(
+        api.http().patch(`${ADMIN}/groups/${role._id}`),
+        root,
+      )
+        .send({ addPermissions: ['judge.ban_user'] })
+        .expect(200);
+      expect([...dataOf<GroupResponse>(saved).permissions].sort()).toEqual([
+        'judge.ban_user',
+        'judge.retired_perm',
+      ]);
+    });
+
     it('leaves one of two superusers active when they demote or deactivate each other at once', async () => {
       const [alpha, beta] = await Promise.all(
         ['alpha', 'beta'].map(async (name) => {

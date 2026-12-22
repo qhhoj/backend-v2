@@ -129,10 +129,6 @@ export const PERMISSION_CATALOG = {
     category: 'contests',
     label: 'Show or hide contests',
   },
-  'judge.contest_problem_label': {
-    category: 'contests',
-    label: 'Set contest problem labels',
-  },
   'judge.lock_contest': { category: 'contests', label: 'Lock contests' },
   'judge.change_contest_tag': {
     category: 'contests',
@@ -166,10 +162,6 @@ export const PERMISSION_CATALOG = {
     category: 'submissions',
     label: 'See every submission',
   },
-  'judge.resubmit_other': {
-    category: 'submissions',
-    label: "Resubmit others' code",
-  },
   'judge.lock_submission': {
     category: 'submissions',
     label: 'Lock submissions',
@@ -178,17 +170,9 @@ export const PERMISSION_CATALOG = {
     category: 'submissions',
     label: 'Override submission scores',
   },
-  'judge.organization_admin': {
-    category: 'organizations',
-    label: 'Administer organizations',
-  },
   'judge.edit_all_organization': {
     category: 'organizations',
     label: 'Edit every organization',
-  },
-  'judge.change_open_organization': {
-    category: 'organizations',
-    label: 'Open or close organizations',
   },
   'judge.spam_organization': {
     category: 'organizations',
@@ -209,7 +193,6 @@ export const PERMISSION_CATALOG = {
     label: 'Change e-mails, passwords and account status',
   },
   'auth.add_user': { category: 'users', label: 'Create user accounts' },
-  'judge.totp': { category: 'users', label: 'Manage two-factor settings' },
   'judge.can_upload_image': { category: 'community', label: 'Upload images' },
   'judge.view_all_user_comment': {
     category: 'community',
@@ -233,10 +216,6 @@ export const PERMISSION_CATALOG = {
     label: 'Show posts site-wide',
   },
   'judge.pin_post': { category: 'community', label: 'Pin posts' },
-  'judge.change_blogpost': {
-    category: 'community',
-    label: 'Change blog posts',
-  },
   'judge.delete_blogpost': {
     category: 'community',
     label: 'Delete blog posts',
@@ -250,10 +229,6 @@ export const PERMISSION_CATALOG = {
     category: 'site',
     label: 'Edit announcements and site snippets',
   },
-  'judge.change_navigationbar': {
-    category: 'site',
-    label: 'Navigation bar (retired)',
-  },
   'flatpages.add_flatpage': { category: 'site', label: 'Create pages' },
   'flatpages.change_flatpage': { category: 'site', label: 'Edit pages' },
   'flatpages.delete_flatpage': { category: 'site', label: 'Delete pages' },
@@ -266,7 +241,6 @@ export const PERMISSION_CATALOG = {
     category: 'site',
     label: 'Manage integration clients',
   },
-  'judge.test_site': { category: 'site', label: 'Use test features' },
   'judge.change_judge': { category: 'judging', label: 'Manage judges' },
   'judge.add_language': { category: 'judging', label: 'Add languages' },
   'judge.change_language': { category: 'judging', label: 'Edit languages' },

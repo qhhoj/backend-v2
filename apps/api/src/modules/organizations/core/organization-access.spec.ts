@@ -64,8 +64,8 @@ describe('OrganizationAccess', () => {
     ['an admin', admin, administered, true],
     ['edit_all_organization', editsAll, listed, true],
     [
-      'organization_admin alone',
-      principal({ permissions: new Set(['judge.organization_admin']) }),
+      'spam_organization alone',
+      principal({ permissions: new Set(['judge.spam_organization']) }),
       listed,
       false,
     ],
