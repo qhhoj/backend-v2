@@ -10,6 +10,7 @@ import {
   MAX_UPLOAD_BYTES,
   RateLimitService,
   REDIS,
+  sameJson,
   StorageService,
   SUBMISSION_FILE_DIR,
   validationPipe,
@@ -29,6 +30,7 @@ import {
 } from '@libs/judging';
 import { ProblemDataFilesService } from '@libs/problems';
 import { ContestAccess } from '../../contests/core/contest-access';
+import { ContestsRepository } from '../../contests/core/contests.repository';
 import { ParticipationsRepository } from '../../contests/core/participations.repository';
 import { CurrentContestService } from '../../contests/core/current-contest.service';
 import type { CurrentParticipation } from '../../contests/core/current-contest.service';
@@ -63,6 +65,8 @@ interface ContestPlan {
   maxSubmissions: number | null;
   /** A running FSO contest: stored PD, judged at its end; these skip the unfinished limit (PD rows are not unfinished) and are capped per participation and problem instead. */
   finalOnly: boolean;
+  /** Live rows copy the contest's lock. */
+  takesLock: boolean;
 }
 
 /** Typed text, or an upload that is saved to media just before its row is written and removed again if the row is not. */
@@ -121,6 +125,7 @@ export class SubmissionCreateService {
     private readonly events: SubmissionEventsService,
     private readonly rateLimit: RateLimitService,
     private readonly currentContest: CurrentContestService,
+    private readonly contests: ContestsRepository,
     private readonly participations: ParticipationsRepository,
     private readonly storage: StorageService,
     private readonly dataFiles: ProblemDataFilesService,
@@ -212,8 +217,26 @@ export class SubmissionCreateService {
       now,
     );
     const id = await this.insertWithinLimits(principal, { draft, plan, now });
-    if (!plan?.finalOnly) await this.announceQueued(id, principal, draft);
+    const isWaiting = plan !== null && (await this.followContest(id, plan));
+    if (!isWaiting) await this.announceQueued(id, principal, draft);
     return { id };
+  }
+
+  /** An edit of the contest saved since it was read missed this row, so the lock and the wait for final judging are read again; true while the row waits. */
+  private async followContest(id: string, plan: ContestPlan): Promise<boolean> {
+    const contest = await this.contests.findById(plan.entry.contest);
+    if (!contest) return plan.finalOnly;
+    if (
+      plan.takesLock &&
+      !sameJson(contest.lockedAfter, plan.fields.lockedAfter)
+    )
+      await this.submissions.setLockedAfter(id, contest.lockedAfter);
+    if (!plan.finalOnly || contest.formatName === 'final_submission')
+      return plan.finalOnly;
+    return !(await this.submissions.queuePending(
+      id,
+      SUBMISSION_PRIORITY.contest,
+    ));
   }
 
   /** A judge-graded problem without an `init.yml` or without a data-version stamp (a mirror's data is its root's) has no saved test cases, so every run would end in an internal error. Gated on the files, not on `data.cases`: some working problems keep an `init.yml` with no cases in Mongo. */
@@ -384,6 +407,7 @@ export class SubmissionCreateService {
         );
       return null;
     }
+    const takesLock = participation.virtual === LIVE;
     const isPretest = contest.runPretestsOnly && entry.isPretested;
     const finalOnly =
       contest.formatName === 'final_submission' &&
@@ -392,8 +416,7 @@ export class SubmissionCreateService {
       fields: {
         priority: SUBMISSION_PRIORITY.contest,
         contest: contest._id,
-        lockedAfter:
-          participation.virtual === LIVE ? contest.lockedAfter : null,
+        lockedAfter: takesLock ? contest.lockedAfter : null,
         isPretested: isPretest,
         status: finalOnly ? 'PD' : 'QU',
       },
@@ -405,6 +428,7 @@ export class SubmissionCreateService {
       },
       maxSubmissions: entry.maxSubmissions,
       finalOnly,
+      takesLock,
     };
   }
 
