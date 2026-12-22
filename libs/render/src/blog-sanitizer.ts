@@ -63,9 +63,6 @@ const cappedStyle = (style: string): string =>
     ? style
     : style.slice(0, style.lastIndexOf(';', MAX_STYLE_ATTRIBUTE_LENGTH) + 1);
 
-/** Attribute of the placeholder element `renderMarkdown` leaves for each formula (see `sanitizer.ts`). */
-export { MATH_SLOT_ATTRIBUTE };
-
 /** Author HTML only: no MathML (`mpadded`/`mspace` position without CSS; KaTeX's own MathML is spliced in), no svg, no `id` (it would clobber page elements), no `aria-hidden` (KaTeX's is spliced in). Raw-text tags are dropped whole so a formula slot inside never survives as escaped text. */
 const BLOG_OPTIONS: sanitizeHtml.IOptions = {
   ...STATEMENT_OPTIONS,
