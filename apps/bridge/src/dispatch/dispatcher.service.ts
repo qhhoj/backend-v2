@@ -559,9 +559,9 @@ export class DispatcherService {
   }
 
   /**
-   * A QU row voids held runs of its generation or older. A run whose Final is
-   * being stored is kept, because a resync can read the row that a RETRY just
-   * requeued.
+   * Ends the held runs of `generation` or older: the row is queued at it, or a
+   * claim moved the row past it. A run whose Final is being stored is kept,
+   * because a resync can read the row that a RETRY just requeued.
    */
   private voidOlderRuns(submission: QueuedSubmission): void {
     this.grace.discard(submission.id, submission.generation);
@@ -825,6 +825,12 @@ export class DispatcherService {
       judge.inFlight.delete(submission.id);
       throw error;
     }
+    // another judge may have resumed an older run while this one was claimed
+    if (claimed)
+      this.voidOlderRuns({
+        ...submission,
+        generation: claimed.request.ref.generation - 1,
+      });
     if (judge.isClosed || this.judges.get(judge.name) !== judge)
       return this.giveBack(judge, submission, claimed);
     if (!claimed) return void judge.inFlight.delete(submission.id);
