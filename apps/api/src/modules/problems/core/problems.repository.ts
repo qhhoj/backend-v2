@@ -89,6 +89,15 @@ export class ProblemsRepository {
       .exec();
   }
 
+  /** The stored row as the package builder reads it, without schema defaults, so both sides compute one key. */
+  findForPackage(code: string): Promise<Problem | null> {
+    return this.problems
+      .findOne({ code, ...LIVE })
+      .select('+data')
+      .lean<Problem>()
+      .exec();
+  }
+
   /** Only the two grader fields of the embedded (`select: false`) data: the statement page shows the I/O mode, never the cases or checker. */
   async gradingIo(
     problemId: string,

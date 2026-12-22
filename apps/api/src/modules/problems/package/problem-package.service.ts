@@ -104,8 +104,7 @@ export class ProblemPackageService {
     code: string,
   ): Promise<PackageTarget> {
     const visible = await this.policy.editableProblem(principal, code);
-    const full =
-      (await this.problems.findByCodeWithData(visible.code)) ?? visible;
+    const full = (await this.problems.findForPackage(visible.code)) ?? visible;
     return {
       code: full.code,
       key: packageKey(full, await this.pdfCache.listing(full.code)),
