@@ -6,16 +6,23 @@ function isSetAndInside(child: string | null, parent: string | null): boolean {
   return !!child && !!parent && isInsideReal(parent, child);
 }
 
-/** MEDIA_ROOT is served publicly: the contest and user data zips must live outside it and apart from each other. */
+/** nginx serves MEDIA_ROOT to everyone: every other root lies outside it. */
 export function checkDataRoots({
   mediaRoot,
+  problemDataRoot,
+  pdfCacheRoot,
   contestDataRoot,
   userDataRoot,
-}: Pick<
-  DataRootsConfig,
-  'mediaRoot' | 'contestDataRoot' | 'userDataRoot'
->): string[] {
+}: DataRootsConfig): string[] {
   const rules: [violated: boolean, problem: string][] = [
+    [
+      isSetAndInside(problemDataRoot, mediaRoot),
+      'PROBLEM_DATA_ROOT must not be inside MEDIA_ROOT',
+    ],
+    [
+      isSetAndInside(pdfCacheRoot, mediaRoot),
+      'PDF_CACHE_ROOT must not be inside MEDIA_ROOT',
+    ],
     [
       isSetAndInside(contestDataRoot, mediaRoot),
       'CONTEST_DATA_ROOT must not be inside MEDIA_ROOT',
