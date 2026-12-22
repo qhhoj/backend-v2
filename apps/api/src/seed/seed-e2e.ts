@@ -163,7 +163,10 @@ const MAX_PROBLEM: ProblemSpec = {
   archive: 'tests.zip',
 };
 
-/** J8's output-only problem: the same case as e2e_sum, hidden from the problem list, OUTPUT zips only. */
+/**
+ * An output-only problem with the case of e2e_sum. Hidden from the problem
+ * list, and it takes OUTPUT zips only.
+ */
 const OUTPUT_PROBLEM: ProblemSpec = {
   code: 'e2e_output',
   name: 'A plus B (output only)',
@@ -172,7 +175,10 @@ const OUTPUT_PROBLEM: ProblemSpec = {
   isPublic: false,
 };
 
-/** The file-only language J8 submits; never a default for new problems. */
+/**
+ * The file-only language of the output-only problem. Never a default for new
+ * problems.
+ */
 async function seedOutputLanguage(connection: Connection) {
   return ensure(
     connection.model<Language>(Language.name, LanguageSchema),

@@ -92,7 +92,10 @@ export class SyncContestsService {
     return SyncContestResponse.from(contest);
   }
 
-  /** New contests are hidden and private, owned by the client and authored by the acting user; `insert` and `applyFields` run the same follow-ups as an editor's save (final-judge schedule, ranking cache, rescore). */
+  /**
+   * New contests are hidden, private and owned by the client. The writes run
+   * the same follow-ups as an editor's save.
+   */
   private async write(
     client: ServiceClientPrincipal,
     acting: Principal,
@@ -123,7 +126,11 @@ export class SyncContestsService {
     );
   }
 
-  /** Problem codes to ids; an unknown code is the same 400 as a problem the acting user cannot see (`toFields`' check), so codes of hidden problems cannot be probed. */
+  /**
+   * Problem codes to ids; an unknown code is the same 400 as a problem the
+   * acting user cannot see (`toFields`' check), so codes of hidden problems
+   * cannot be probed.
+   */
   private async problemIds(codes: string[]): Promise<Map<string, string>> {
     const found = await this.problems.findPage(
       { code: { $in: codes } },

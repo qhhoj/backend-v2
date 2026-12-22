@@ -11,9 +11,8 @@ export interface RunKey {
 }
 
 /**
- * What a judge-driven write did. `applied`: stored and `judgeSeq` advanced. `duplicate`: that seq is already stored (re-ack it).
- * `stale`: another judge or generation, or the run has ended (ignore it; the session aborts the run). `gap` (the seq skips one),
- * `full` (the case cap) and `order` (the next seq, but the message does not fit the run's status) are protocol errors.
+ * `duplicate` is acked again and `stale` makes the session abort the run.
+ * `gap`, `full` and `order` are protocol errors.
  */
 export type WriteOutcome =
   'applied' | 'duplicate' | 'stale' | 'gap' | 'full' | 'order';
@@ -40,7 +39,10 @@ export interface WriteExpectation {
   addsCases: number;
 }
 
-/** The row went back to QU on this run's own `Final{RETRY}` (a refusal or deferral included), which kept the run's generation and seq (`judgedOn` is cleared): a seq up to it is that Final or an earlier message, replayed. A rejudge resets `retryCount`, `refusedBy` and `deferral`, and every other requeue resets `judgeSeq`. */
+/**
+ * A RETRY requeue keeps the generation and seq, so a seq up to it is a replay.
+ * Every other requeue resets one of the fields checked here.
+ */
 const isRetriedRun = (key: RunKey, stored: StoredRun): boolean =>
   stored.judgedOn === null &&
   stored.status === 'QU' &&
@@ -48,7 +50,11 @@ const isRetriedRun = (key: RunKey, stored: StoredRun): boolean =>
   stored.judgeGeneration === key.ref.generation &&
   key.seq <= stored.judgeSeq;
 
-/** Why a write filtered on `{judgedOn, judgeGeneration, judgeSeq: seq - 1, status}` matched nothing, from one read of the row (null: the row is gone). */
+/**
+ * Why a write filtered on
+ * `{judgedOn, judgeGeneration, judgeSeq: seq - 1, status}` matched nothing,
+ * from one read of the row (null: the row is gone).
+ */
 export function classifyMiss(
   key: RunKey,
   stored: StoredRun | null,
@@ -71,7 +77,10 @@ export function classifyMiss(
   return 'stale';
 }
 
-/** A Final GRADED whose stored cases are not exactly the positions 1..n that Started announced: no verdict is stored, and the session ends the run as a Final that could not be stored (`JudgeSession.finalNotStored`), never retried in the session. */
+/**
+ * No verdict is stored. The session treats it as a Final that could not be
+ * stored and does not retry.
+ */
 export class IncompleteRunError extends Error {
   override readonly name = 'IncompleteRunError';
 }

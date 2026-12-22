@@ -21,14 +21,21 @@ interface UserStream extends OpenStream {
   userId: string;
 }
 
-/** The `data` of a `notification` frame: the row id, never the owner. The documented `NotificationFrame` is pinned to this result. */
+/**
+ * The `data` of a `notification` frame: the row id, never the owner. The
+ * documented `NotificationFrame` is pinned to this result.
+ */
 export function notificationFrameData(
   event: NotificationEvent,
 ): NotificationEventResponse {
   return { id: event.id };
 }
 
-/** The `notification-events` channel: a `notification` frame (the row id only) to every open `user` stream of the row's owner. Contest announcements send no nudge (the contest stream already shows them). */
+/**
+ * The `notification-events` channel: a `notification` frame (the row id only)
+ * to every open `user` stream of the row's owner. Contest announcements send no
+ * nudge (the contest stream already shows them).
+ */
 @Injectable()
 export class UserStreamsService implements EventChannel {
   readonly name = 'user';
@@ -43,7 +50,10 @@ export class UserStreamsService implements EventChannel {
     hub.register(this);
   }
 
-  /** The `userTotal` cap first, then IP/user/total; nothing is sent until an event (the page fetches the count itself). */
+  /**
+   * The `userTotal` cap first, then IP/user/total; nothing is sent until an
+   * event (the page fetches the count itself).
+   */
   openUser(
     auth: AuthContext,
     request: FastifyRequest,
@@ -84,7 +94,10 @@ export class UserStreamsService implements EventChannel {
     this.open -= 1;
   }
 
-  /** The hub only re-checks a stream whose channel has this hook; it then closes the stream itself when the session is gone, the user inactive or an API token regenerated. A user stream has no other access rule. */
+  /**
+   * The hub re-checks only channels that have this hook, and closes the stream
+   * itself when the session is no longer valid. There is no other access rule.
+   */
   recheck(): Promise<void> {
     return Promise.resolve();
   }

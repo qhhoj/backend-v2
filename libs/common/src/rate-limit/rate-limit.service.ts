@@ -6,9 +6,9 @@ import { execOrThrow } from '../redis/redis-exec';
 
 const rateKey = (key: string) => `rate:${key}`;
 /**
- * KEYS: the rate keys; ARGV[1]: the window, ARGV[1 + i]: KEYS[i]'s limit. Returns the 1-based indexes of the keys
- * already at their limit and then counts nothing (a refusal never touches a window, so it cannot give back a hit of a
- * later one); otherwise counts one hit on every key, starting a window where none runs.
+ * Returns the 1-based indexes of the keys at their limit and then counts
+ * nothing. Otherwise it counts one hit on every key. ARGV is the window, then
+ * each limit.
  */
 const CLAIM_SCRIPT = `
 local over = {}
@@ -43,9 +43,9 @@ export class RateLimitService {
   }
 
   /**
-   * Hits every key before the guarded work, each against its own limit, in one atomic step; over any limit throws and
-   * counts nothing, else returns a release that gives the hits back. Unlike `reserve`, a refusal costs nothing, so
-   * callers can claim a budget that only finished work keeps.
+   * Claims one hit on every budget in one atomic step and returns a release. A
+   * refusal counts nothing, so a caller can claim a budget that only finished
+   * work keeps.
    */
   async claim(
     budgets: ReadonlyArray<{ key: string; limit: number }>,
@@ -64,7 +64,10 @@ export class RateLimitService {
     return () => this.releaseAll(keys);
   }
 
-  /** Hits every key before the guarded work; over the limit throws (hits stay counted), else returns a release that gives the attempt back. */
+  /**
+   * Hits every key before the guarded work; over the limit throws (hits stay
+   * counted), else returns a release that gives the attempt back.
+   */
   async reserve(
     keys: string[],
     limit: number,
@@ -76,7 +79,10 @@ export class RateLimitService {
     return () => this.releaseAll(keys);
   }
 
-  /** Hits every key; when one hit fails, gives back the ones that were counted and rethrows, so a Redis error leaves no stray hits. */
+  /**
+   * Hits every key; when one hit fails, gives back the ones that were counted
+   * and rethrows, so a Redis error leaves no stray hits.
+   */
   private async hitAll(
     keys: readonly string[],
     windowSeconds: number,

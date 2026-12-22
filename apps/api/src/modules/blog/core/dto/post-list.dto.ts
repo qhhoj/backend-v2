@@ -5,7 +5,10 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 export const POST_FEEDS = ['global', 'all'] as const;
 export type PostFeed = (typeof POST_FEEDS)[number];
 
-/** Legacy `PostList`: the newsfeed (global posts, sticky first) or every personal post. */
+/**
+ * Query of the post list: the newsfeed (global posts, sticky first) or every
+ * personal post.
+ */
 export class PostListQueryDto {
   /** global for the newsfeed, all for every published personal post. */
   @ApiPropertyOptional({ enum: POST_FEEDS, enumName: 'PostFeed' })

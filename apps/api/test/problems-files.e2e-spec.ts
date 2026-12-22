@@ -54,7 +54,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from problems-imports.e2e-spec.ts
 {
   const IMPORTS = '/api/internal/problems/imports';
   const UNKNOWN_ID = '0192b0e0-0000-7000-8000-000000000000';
@@ -632,7 +631,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from problems-uploads.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
   const urlOf = ({ body }: { body: unknown }) =>
@@ -1242,7 +1240,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from problems-pdf.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
 
@@ -1535,7 +1532,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from problems-data-files.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
   const dataOf = ({ body }: { body: unknown }) =>

@@ -17,7 +17,10 @@ export type SubmissionFilters = Pick<
   'user' | 'problem' | 'language'
 > & { result?: readonly string[]; status?: readonly string[] };
 
-/** What a list is narrowed to beyond the viewer's filters: one contest's submissions, or those of a set of users (an organization's members). */
+/**
+ * What a list is narrowed to beyond the viewer's filters: one contest's
+ * submissions, or those of a set of users (an organization's members).
+ */
 export interface ListScope {
   contestId?: string;
   userIds?: readonly string[];
@@ -43,7 +46,11 @@ export class SubmissionFiltersService {
     private readonly viewers: ContestViewerService,
   ) {}
 
-  /** Null when nothing can match (unknown user, invisible problem); other users' submissions of contests whose list the viewer may not see (a freeze, which outlives the contest) are left out (legacy `get_visible_problems`). */
+  /**
+   * Null when nothing can match. Other users' contest submissions are left out
+   * while the viewer may not see that contest's list, for example during a
+   * freeze.
+   */
   async filterFor(
     principal: Principal | null,
     filters: SubmissionFilters,
@@ -70,7 +77,10 @@ export class SubmissionFiltersService {
     return clauses.length ? { $and: clauses } : {};
   }
 
-  /** The named problem (null when unknown or, outside a contest, invisible; only the current contest's rows and the viewer's own when seen only through that contest), else outside a contest the viewer's visible problems. */
+  /**
+   * Null when the named problem is unknown or, outside a contest scope,
+   * invisible. With no name, limits to the problems the viewer can see.
+   */
   private async problemClauses(
     principal: Principal | null,
     problemCode: string | undefined,
@@ -100,7 +110,10 @@ export class SubmissionFiltersService {
         ];
   }
 
-  /** The viewer's visible live problems (those seen only through the current contest with only that contest's rows and the viewer's own, `listRowsOf`), plus the history of deleted problems they may read (their own submissions, or every one for `judge.view_all_submission`). A viewer who sees every live problem still must not see deleted ones that are not theirs. */
+  /**
+   * Deleted problems keep history only for the owner and
+   * `judge.view_all_submission`, even for a viewer who sees every live problem.
+   */
   private async visibleProblemClauses(
     principal: Principal | null,
     scope: ContestScope | null,
@@ -156,7 +169,11 @@ export class SubmissionFiltersService {
     return user ? [{ user: user._id }] : null;
   }
 
-  /** One submission against `hiddenContestClauses`: whether the lists leave it out for this viewer because of its contest (problem visibility is the caller's). */
+  /**
+   * One submission against `hiddenContestClauses`: whether the lists leave it
+   * out for this viewer because of its contest (problem visibility is the
+   * caller's).
+   */
   async hiddenByContest(
     principal: Principal | null,
     { contestId, userId }: { contestId: string | null; userId: string },

@@ -16,13 +16,19 @@ import {
 const POLL_MS = SECOND_MS;
 /** A row nobody takes for this long, with no capable judge online, will not run. */
 const NO_JUDGE_AFTER_MS = 2 * MINUTE_MS;
-/** The worker waits the plan's deadline plus the bridge's own grace. */
+/**
+ * Seconds waited past the plan's deadline. Longer than the bridge's own grace,
+ * so the bridge fails a late generation first.
+ */
 const WAIT_GRACE_S = 120;
 
 export const NO_JUDGE_TEXT =
   'no judge can generate tests (needs judge-v2 with test generation); build a full package on Polygon';
 
-/** How a generation ended: done (result uploaded), failed on the judge, removed, past its deadline, or never taken because no capable judge is online. */
+/**
+ * How a generation ended: done (result uploaded), failed on the judge, removed,
+ * past its deadline, or never taken because no capable judge is online.
+ */
 export type GenerationEnd =
   | { kind: 'done' }
   | { kind: 'failed'; failure: TestGenerationFailure }
@@ -30,7 +36,6 @@ export type GenerationEnd =
   | { kind: 'timeout' }
   | { kind: 'no-judge' };
 
-/** Asks the judges to generate the tests of a plan and waits for the result zip. */
 @Injectable()
 export class TestGenerationService {
   constructor(
@@ -39,9 +44,8 @@ export class TestGenerationService {
   ) {}
 
   /**
-   * Queues the plan with its bundle, polls the row until a judge finished it, and writes the result zip to
-   * `destination`. The `generate` command wakes the bridge; its resync picks up a lost command. Row and files are always
-   * removed. Every failure is a `PolygonImportError` the requester can read.
+   * The `generate` command wakes the bridge, and its resync picks up a lost
+   * command. Every failure is a `PolygonImportError` the requester can read.
    */
   async generate(
     plan: GenerationPlan,
@@ -56,8 +60,8 @@ export class TestGenerationService {
   }
 
   /**
-   * Queues the plan with its bundle and polls the row until it ends; `onDone` reads the result before the row and its
-   * files are removed (always, whatever the end).
+   * `onDone` must read the result there, because the row and its files are
+   * always removed afterwards.
    */
   async run(
     plan: GenerationPlan,

@@ -36,7 +36,10 @@ export class MembershipService {
     private readonly history: OrganizationRevisionsService,
   ) {}
 
-  /** Legacy `JoinOrganization`: open organizations only, at most three open ones per user (private ones do not count). The `slots` count and the write share the organization's member lock, so parallel joins cannot overfill it. */
+  /**
+   * Only open organizations can be joined directly, and a user has a limit on
+   * how many. The member lock stops parallel joins from overfilling `slots`.
+   */
   async join(principal: Principal, slug: string): Promise<void> {
     assertNotLockedByOfficialMode(this.settings, principal);
     const organization = await this.organizationsService.bySlug(slug);
@@ -128,7 +131,7 @@ export class MembershipService {
     });
   }
 
-  /** Legacy `KickUserWidgetView`: administrators remove members, never admins. */
+  /** Administrators remove members, never other admins. */
   async kick(
     principal: Principal,
     slug: string,

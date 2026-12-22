@@ -30,9 +30,9 @@ export class SettingsService {
   }
 
   /**
-   * Combines `patch` with the stored value, validates, seals, upserts and writes the redacted revision in one transaction (a write conflict retries the callback), so parallel patches of one setting cannot lose a field.
-   * A URL that moves to another origin resets its `originBoundSecrets` in the same transaction.
-   * Throws `SettingError` for an invalid result; nothing is written then.
+   * Merges `patch`, validates and writes the revision in one transaction, so
+   * parallel patches lose no field. Throws `SettingError` and writes nothing
+   * when invalid.
    */
   async set(
     key: SettingKey,

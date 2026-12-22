@@ -26,7 +26,10 @@ export class OrganizationsRepository {
     private readonly organizations: Model<Organization>,
   ) {}
 
-  /** Organization delete only: a deleted organization keeps its slug, so the delete can be repeated to finish an interrupted unlink. */
+  /**
+   * Organization delete only: a deleted organization keeps its slug, so the
+   * delete can be repeated to finish an interrupted unlink.
+   */
   findBySlugIncludingDeleted(
     slug: string,
   ): Promise<OrganizationDocument | null> {
@@ -124,7 +127,11 @@ export class OrganizationsRepository {
       .exec();
   }
 
-  /** Drops `userId` from the administrators only while another one remains, in one write (two last admins leaving at once cannot both go). False when nothing changed. */
+  /**
+   * Drops `userId` from the administrators only while another one remains, in
+   * one write (two last admins leaving at once cannot both go). False when
+   * nothing changed.
+   */
   async removeAdminUnlessLast(id: string, userId: string): Promise<boolean> {
     const { modifiedCount } = await this.organizations
       .updateOne(

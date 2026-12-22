@@ -73,7 +73,11 @@ const publishTarget = (contest: Contest): PublishTarget => ({
 
 const uuidStrs = (values: readonly string[]) => values.map(uuidStr);
 
-/** A clone's stored fields: `copied` settings, hidden and unrated, without the source's counters, jobs, staff and per-user lists (the cloner becomes the only author in `insert`). */
+/**
+ * A clone's stored fields: `copied` settings, hidden and unrated, without the
+ * source's counters, jobs, staff and per-user lists (the cloner becomes the
+ * only author in `insert`).
+ */
 function clonedFields(copied: Contest): Partial<Contest> {
   return {
     ...copied,
@@ -129,9 +133,9 @@ const WINDOW_FIELDS = [
 ] as const;
 
 /**
- * Stored values the save must still find, because the edit was checked against them: the visibility flags, the contest
- * window, and for a charged edit that the contest is still unscoped. Of two concurrent edits the loser gets a 409 and
- * its charge is refunded.
+ * Stored values that the edit was checked against, so the save must still find
+ * them. Of two concurrent edits, the loser gets a 409 and its charge is
+ * refunded.
  */
 function pinnedFields(
   contest: Contest,
@@ -169,7 +173,6 @@ export class ContestEditingService {
     private readonly quota: QuotaService,
   ) {}
 
-  /** Legacy `CreateContest`: the creator becomes an author. */
   async create(
     principal: Principal,
     dto: CreateContestDto,
@@ -183,7 +186,11 @@ export class ContestEditingService {
     return this.contestsService.detail(principal, contest.key);
   }
 
-  /** Legacy `ContestClone`: settings and problems are copied, the cloner is the only author, and per-contest collections stay with the source. A `startTime` moves the copy's whole window there. The copy starts hidden and unrated, a gated setting the cloner may not set is reset (`withUngrantedGatesReset`), its window passes the create rules (`assertWindow`), and each problem must be one the cloner may add to the copy's scope (`assertProblemsAdmitted`). */
+  /**
+   * Copies settings and problems, but not participations or other contest data.
+   * The copy starts hidden and unrated, and must pass the same organization,
+   * window and problem checks as a new contest.
+   */
   async clone(
     principal: Principal,
     key: string,
@@ -221,7 +228,11 @@ export class ContestEditingService {
     return this.contestsService.detail(principal, contest.key);
   }
 
-  /** The caller becomes an author; FSO judging is scheduled for the new end. Shared with the sync API, which validates through `ContestEditFieldsService` itself. An organization-private contest is charged to its first listed organization, refunded when the create fails. */
+  /**
+   * Also used by the sync API, which validates first. An organization-private
+   * contest is charged to its first organization and refunded if the create
+   * fails.
+   */
   async insert(
     principal: Principal,
     fields: Partial<Contest>,
@@ -263,7 +274,8 @@ export class ContestEditingService {
   ): Promise<ContestDetailResponse> {
     const contest = await this.viewers.editableContest(principal, key);
     const fields = await this.editFields.toFields(principal, dto, contest);
-    // The organization rights were checked against these stored values, so the save holds only while they are unchanged.
+    // The organization rights were checked against these stored values, so the
+    // save holds only while they are unchanged.
     const touchesOrganizations =
       fields.organizations !== undefined ||
       fields.isOrganizationPrivate !== undefined;
@@ -272,7 +284,11 @@ export class ContestEditingService {
     return this.contestsService.detail(principal, key);
   }
 
-  /** Writes already-validated fields and runs every follow-up of an edit. Shared with the sync API, which validates through `ContestEditFieldsService` itself. An edit that makes a contest organization-scoped (see `newlyChargedOrganization`) is charged to its first listed organization like a create, refunded when the save fails. */
+  /**
+   * Takes fields that are already validated, also from the sync API. An edit
+   * that makes a contest organization-scoped is charged like a create and
+   * refunded if the save fails.
+   */
   async applyFields(
     principal: Principal,
     contest: ContestDocument,
@@ -315,8 +331,8 @@ export class ContestEditingService {
   }
 
   /**
-   * Queued before the save, so no stored scoring edit is left without its rescore; a rescore after a refused save
-   * changes nothing. `endTime` is part of the scoring: the rescore's follow-up re-rates a contest that has ratings.
+   * Queued before the save, so that no saved scoring edit lacks its rescore. A
+   * rescore after a refused save changes nothing.
    */
   private async rescoreAfterSave(
     contest: ContestDocument,
@@ -332,7 +348,10 @@ export class ContestEditingService {
     return jobId;
   }
 
-  /** The contest shows the lock last, so the next save repeats a copy that failed; the second copy reaches submissions sent during the first. */
+  /**
+   * The contest shows the lock last, so the next save repeats a copy that
+   * failed; the second copy reaches submissions sent during the first.
+   */
   private async saveLock(
     contestId: string,
     lockedAfter: Date | null,
@@ -351,7 +370,10 @@ export class ContestEditingService {
     );
   }
 
-  /** A user no longer an author, curator or tester leaves the spectator row that role gave them (the pointer is compare-and-set, so a contestant row it points at stays). */
+  /**
+   * Removed staff leave the spectator row that the role gave them. The clear is
+   * compare-and-set, so a pointer to a contestant row stays.
+   */
   private async clearDroppedSpectators(
     previous: Contest,
     next: Contest,
@@ -377,7 +399,11 @@ export class ContestEditingService {
     }
   }
 
-  /** A problem delete or a pending submission can land between its check and the write: check again and put every saved field back, so the edit is refused as if the other had come first. A save landing between the write and the revert is overwritten (last write wins, as between two editors). */
+  /**
+   * A problem delete or a pending submission can land between the check and the
+   * write. Check again and revert, so that the edit is refused as if the other
+   * came first.
+   */
   private async undoIfRefused(
     contest: ContestDocument,
     fields: Partial<Contest>,
@@ -423,7 +449,10 @@ export class ContestEditingService {
       : null;
   }
 
-  /** Changed rules raise the revision inside the same update; a concurrent change of the rules, or of the state `guard` names, is a conflict. */
+  /**
+   * Changed rules raise the revision inside the same update; a concurrent
+   * change of the rules, or of the state `guard` names, is a conflict.
+   */
   private async save(
     contest: ContestDocument,
     fields: Partial<Contest>,
@@ -447,14 +476,15 @@ export class ContestEditingService {
     return updated;
   }
 
-  /** An editor's manual rescore (legacy admin action). */
   async rescore(principal: Principal, key: string): Promise<QueuedResponse> {
     const contest = await this.viewers.editableContest(principal, key);
     await this.rescores.add({ contestId: contest._id });
     return { queued: true };
   }
 
-  /** Legacy admin "judge final submissions" for an FSO contest that has started: like the old admin (which only warned), a running contest may be judged early, and what is submitted later waits for the end. */
+  /**
+   * A running contest may be judged early. Later submissions wait for the end.
+   */
   async judgeFinal(
     principal: Principal,
     key: string,

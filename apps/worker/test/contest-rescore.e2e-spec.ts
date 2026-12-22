@@ -73,7 +73,10 @@ describe('contest rescore', () => {
     );
     return { problem, contest, participation, quarter, full };
   };
-  /** Rows through the driver: `count` graded submissions with their contest rows, one participation each when `participations` is set. */
+  /**
+   * Rows through the driver: `count` graded submissions with their contest
+   * rows, one participation each when `participations` is set.
+   */
   const insertContestRows = async (
     contestId: string,
     problemId: string,
@@ -270,7 +273,9 @@ describe('contest rescore', () => {
     expect(
       reads.every(({ planSummary }) => !planSummary.includes('COLLSCAN')),
     ).toBe(true);
-    // The other contest's 1200 rows are never read: apart from the participation recompute's aggregate (its own index), each collection examines at most this contest's 2502 rows.
+    // The other contest's 1200 rows are never read: apart from the
+    // participation recompute's aggregate (its own index), each collection
+    // examines at most this contest's 2502 rows.
     for (const name of [
       worker.contestSubmissions.collection.name,
       worker.submissions.collection.name,

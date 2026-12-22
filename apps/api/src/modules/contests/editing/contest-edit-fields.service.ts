@@ -143,7 +143,11 @@ function renderField(field: 'description' | 'rules', text: string): string {
   }
 }
 
-/** The trimmed text and its HTML (revision 1 on create); on an edit the revision is raised by the update itself (`ContestsRepository.updateRules`), so concurrent saves cannot write the same one. Nothing but the text when it is unchanged. */
+/**
+ * Sets revision 1 on create. On an edit, `ContestsRepository.updateRules`
+ * raises it in the update itself, so concurrent saves cannot get the same
+ * number.
+ */
 function rulesFields(
   dto: UpdateContestDto,
   current: ContestDocument | null,
@@ -158,7 +162,11 @@ function rulesFields(
   };
 }
 
-/** Who switched auto-publishing on is re-checked when the job runs, so the switch itself needs no extra permission; sending the current value changes nothing. */
+/**
+ * Who switched auto-publishing on is re-checked when the job runs, so the
+ * switch itself needs no extra permission; sending the current value changes
+ * nothing.
+ */
 function publishFields(
   principal: Principal,
   dto: UpdateContestDto,
@@ -211,9 +219,9 @@ function organizationChange(
 }
 
 /**
- * A contest shows its problems to every participant, so seeing a problem is not enough to add one: the editor must
- * edit it, or it must already be public to everyone; `judge.edit_all_contest` adds any. Members-only organization
- * problems have one more way in (`ContestEditFieldsService.usableAsMembersOnly`).
+ * A contest shows its problems to every participant, so seeing a problem is not
+ * enough to add it. The editor must be able to edit it, or it must be public to
+ * everyone.
  */
 function usableInContest(principal: Principal, problem: Problem): boolean {
   const view = ProblemAccess.accessView(problem);
@@ -256,7 +264,8 @@ export class ContestEditFieldsService {
     this.assertTags(dto, current);
     const isFormatEdited =
       dto.formatConfig !== undefined || dto.formatName !== undefined;
-    // Relies on the schema's `formatConfig` default only for the no-format create; any edit of the format resolves it here.
+    // Relies on the schema's `formatConfig` default only for the no-format
+    // create; any edit of the format resolves it here.
     if (!current || isFormatEdited)
       fields.formatConfig = resolveFormatConfig(dto, current);
     const merged = { ...(current?.toObject() ?? {}), ...fields } as Contest;
@@ -272,7 +281,10 @@ export class ContestEditFieldsService {
     return fields;
   }
 
-  /** Only slugs added to the stored set need a catalogue entry: an old contest with a legacy slug still saves, and a legacy slug can always be removed. */
+  /**
+   * Only new tags need a catalogue entry, so a contest with an unknown stored
+   * tag can still be saved and the tag removed.
+   */
   private assertTags(
     dto: UpdateContestDto,
     current: ContestDocument | null,
@@ -286,12 +298,9 @@ export class ContestEditFieldsService {
   }
 
   /**
-   * Without `judge.edit_all_contest`, an editor adds, removes or flips only organizations they may create contests for
-   * (the organization creation rule, as for problems), site contest creators included (owner decision Q1: a contest is
-   * scoped to, and charged to, only organizations its editor administers). A site creator's contest that stays public
-   * only lists organizations (no scope, no charge), so it may name any, as in legacy. Moving a contest out of every
-   * organization onto the site also needs `judge.add_contest`. `current` is null for a new contest (create and clone).
-   * 403 with an issue code on `organizations` otherwise.
+   * An editor may change only organizations they can create contests for,
+   * because the contest is scoped and charged to them. A public contest of a
+   * `judge.add_contest` holder only lists them, so it may name any.
    */
   async assertOrganizationRights(
     principal: Principal,
@@ -340,9 +349,9 @@ export class ContestEditFieldsService {
   }
 
   /**
-   * A problem public only to its organizations' members, in a contest private to organizations that all list it and
-   * that the editor administers: an organization's admins build its contests from its problems, and its members could
-   * already read them.
+   * Lets an organization admin use a members-only problem in a contest private
+   * to organizations that all list it. Its members can already read the
+   * problem.
    */
   private async usableAsMembersOnly(
     principal: Principal,
@@ -358,7 +367,10 @@ export class ContestEditFieldsService {
     return this.rights.administersEach(principal, scope.organizations);
   }
 
-  /** A scope edit re-checks the members-only problems the contest keeps against the new scope: they were admitted for the old one (`usableAsMembersOnly`). 400 on `organizations` otherwise. */
+  /**
+   * Members-only problems were admitted for the old organizations, so a change
+   * of organizations checks the kept ones again.
+   */
   private async assertKeptProblemsFitScope(
     principal: Principal,
     fields: Partial<Contest>,
@@ -404,7 +416,10 @@ export class ContestEditFieldsService {
     }));
   }
 
-  /** Each problem exists, and one not yet in the contest (`current`, null for create and clone) is one the editor may put in it under `scope` (`usableInContest`, `usableAsMembersOnly`). 400 on `problems` otherwise. */
+  /**
+   * Every problem must exist, and a newly added one must be usable by this
+   * editor under `scope`.
+   */
   async assertProblemsAdmitted(
     principal: Principal,
     ids: string[],

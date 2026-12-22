@@ -27,7 +27,7 @@ const plan = (overrides: Partial<TestPlan> = {}): TestPlan =>
   }) as TestPlan;
 const rows = (...types: Array<'C' | 'S' | 'E'>) =>
   types.map((type) => ({ type }) as ProblemTestCase);
-/** What the import wrote: the plan's limits and the package's checker unless a test says otherwise. */
+/** Defaults to the plan's limits and the package's checker. */
 const stored = (
   cases: ProblemTestCase[],
   {
@@ -109,7 +109,8 @@ describe('importSummaryOf', () => {
       polygonChecker: 'std::wcmp.cpp',
       checkerIgnored: false,
     });
-    // A sync that kept a legacy interactor-only grader.
+    // A sync that kept an interactor-only grader from rows imported from the
+    // old site.
     expect(
       importSummaryOf(
         interactiveAssets,

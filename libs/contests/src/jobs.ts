@@ -12,11 +12,17 @@ import type { JobProducer } from '@libs/common';
 import { Submission } from '@libs/database';
 import type { SubmissionResult } from '@libs/database';
 
-/** Recompute every contest submission's points and every participation of the contest. Enqueued by contest edits that change scoring (format, config, start and end times, whether a time limit is set, freeze, precision, problems), disqualifications and problem rescores. An editor may narrow it to one problem or one participation (`ContestRescoreScope`). */
+/**
+ * Recomputes submission points and participations. Edits that change scoring,
+ * disqualifications and problem rescores queue it, and an editor may narrow it.
+ */
 export interface ContestRescoreJob extends ContestRescoreScope {
   contestId: string;
 }
-/** At most one of the two: only that problem's submissions and the participations that sent one, or only that participation. */
+/**
+ * At most one of the two: only that problem's submissions and the
+ * participations that sent one, or only that participation.
+ */
 export interface ContestRescoreScope {
   problemId?: string;
   participationId?: string;
@@ -28,7 +34,10 @@ export interface ContestFinalJudgeJob {
   manual: boolean;
 }
 
-/** Delete every rating from the contest's end on, then rate every rated, ended contest from there in end-time order (legacy `Contest.rate`). */
+/**
+ * Deletes every rating from the contest's end on, then rates each later rated,
+ * ended contest again in end-time order.
+ */
 export interface ContestRatingJob {
   contestId: string;
 }
@@ -45,7 +54,7 @@ export interface ContestReplayJob {
 
 export interface ContestDataJob {
   contestId: string;
-  /** Legacy `submission_problem_glob`, checked by the api (`*` and `?` over problem codes). */
+  /** A problem code glob with `*` and `?`, which the api has checked. */
   problemGlob: string;
   /** Empty: every result. */
   results: SubmissionResult[];
@@ -61,9 +70,17 @@ export const contestDataJobId = (contestId: string): string =>
 export const contestExportJobId = (contestId: string): string =>
   `export-${contestId}`;
 
-/** The contests' jobs. The rescore, rating and replay reads hint to a submissions index, as do the final judge's; each consumer starts once those indexes exist. */
+/**
+ * The contests' jobs. The rescore, rating and replay reads hint to a
+ * submissions index, as do the final judge's; each consumer starts once those
+ * indexes exist.
+ */
 export const contestJobs = {
-  /** No job id: an edit during a running rescore must queue another. One at a time across worker processes, oldest first, so the run queued by the last edit settles the contest (like the problem rescore). */
+  /**
+   * No job id: an edit during a running rescore must queue another. One at a
+   * time across worker processes, oldest first, so the run queued by the last
+   * edit settles the contest (like the problem rescore).
+   */
   rescore: defineJob<ContestRescoreJob>({
     queue: 'contest-rescore',
     name: 'rescore',
@@ -73,7 +90,10 @@ export const contestJobs = {
     oneAtATime: true,
     needsIndexes: [Submission],
   }),
-  /** The automatic job at the end has an id per contest and end time (`finalJudgeJobId`); an editor's request has none. */
+  /**
+   * The automatic job at the end has an id per contest and end time
+   * (`finalJudgeJobId`); an editor's request has none.
+   */
   finalJudge: defineJob<ContestFinalJudgeJob>({
     queue: 'contest-final-judge',
     name: 'judge-final',
@@ -90,7 +110,11 @@ export const contestJobs = {
     describe: () => 'Final judging sweep',
     schedule: { id: 'contest-final-judge-every-minute', every: MINUTE_MS },
   }),
-  /** No job id, like the rescore: a request during a run queues another. One at a time across worker processes: two interleaved chains would rate against each other's half-deleted histories; every run starts by deleting, so retries are safe. */
+  /**
+   * No job id, so a request during a run queues another. One run at a time,
+   * because two would rate against each other's half-deleted histories. A retry
+   * is safe.
+   */
   rating: defineJob<ContestRatingJob>({
     queue: 'contest-rating',
     name: 'rate',
@@ -106,7 +130,10 @@ export const contestJobs = {
     options: { ...JOB_RETRY, ...JOB_RETENTION },
     describe: ({ contestId }) => `Publish of contest ${contestId}`,
   }),
-  /** Publishes any ended contest whose job was lost; overlapping sweeps are harmless, each contest's run is serialised. */
+  /**
+   * Publishes any ended contest whose job was lost; overlapping sweeps are
+   * harmless, each contest's run is serialised.
+   */
   publishSweep: defineJob<void>({
     queue: 'contest-publish',
     name: 'sweep',
@@ -149,10 +176,17 @@ export const contestJobs = {
   }),
 };
 
-/** How long a re-rate after a verdict change waits for the next one: each request in that time moves the not-yet-started run back, so a bulk rejudge of an ended contest ends in one re-rate. */
+/**
+ * How long a re-rate after a verdict change waits for the next one: each
+ * request in that time moves the not-yet-started run back, so a bulk rejudge of
+ * an ended contest ends in one re-rate.
+ */
 export const RERATE_DEBOUNCE_MS = MINUTE_MS;
 
-/** The re-rate a verdict change after the end requests (rejudge, reject, score override). Debounced per contest (BullMQ deduplication): a delayed run is replaced by a later request, and a request while one runs keeps one more run for after it, which reads the newer standings. Awaited and thrown. */
+/**
+ * Re-rates after a verdict change that comes after the end. It is debounced per
+ * contest, and a request during a run queues one more run.
+ */
 export const requestContestRerate = (
   ratings: JobProducer<ContestRatingJob>,
   contestId: string,
@@ -177,7 +211,11 @@ export const WAITING_JOB_TYPES: JobType[] = [
   'delayed',
 ];
 
-/** Whether an editor's request for this contest waits in the queue, or runs now. Rescore and rating jobs carry no per-contest id, so the live jobs are scanned; a failed one reads as idle. */
+/**
+ * Whether an editor's request for this contest waits in the queue, or runs now.
+ * Rescore and rating jobs carry no per-contest id, so the live jobs are
+ * scanned; a failed one reads as idle.
+ */
 export async function contestActionState<Data extends { contestId: string }>(
   jobs: JobProducer<Data>,
   contestId: string,

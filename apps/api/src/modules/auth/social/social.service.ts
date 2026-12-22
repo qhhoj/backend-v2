@@ -35,7 +35,10 @@ interface PendingLogin {
   email: string;
 }
 
-/** Where to send the browser; `sessionId` is set when the login succeeded, `pendingToken` when signup must be completed. */
+/**
+ * Where to send the browser; `sessionId` is set when the login succeeded,
+ * `pendingToken` when signup must be completed.
+ */
 interface CallbackResult {
   location: string;
   sessionId?: string;
@@ -181,7 +184,8 @@ export class SocialService {
           },
           ip,
         );
-        // Spent only now, so a signup refused while it is saved can be retried; the unique social link keeps it single use.
+        // Spent only now, so a signup refused while it is saved can be retried;
+        // the unique social link keeps it single use.
         await this.redis.del(`oauth-pending:${token}`);
         return user;
       },

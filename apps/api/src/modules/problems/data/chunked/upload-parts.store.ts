@@ -31,7 +31,11 @@ export async function sha256OfFile(path: string): Promise<string> {
   return hash.digest('hex');
 }
 
-/** The bytes of chunked uploads: `<PROBLEM_DATA_ROOT>/.uploads/<session id>/<index>`, outside every problem directory (the judge contract). */
+/**
+ * The bytes of chunked uploads:
+ * `<PROBLEM_DATA_ROOT>/.uploads/<session id>/<index>`, outside every problem
+ * directory (the judge contract).
+ */
 @Injectable()
 export class UploadPartsStore {
   private readonly root: string;
@@ -40,7 +44,10 @@ export class UploadPartsStore {
     this.root = resolve(env.problemDataRoot);
   }
 
-  /** `write` fills a temp path that is then renamed to the part, so a dropped chunk never leaves half a part and a resend replaces it whole. */
+  /**
+   * `write` fills a temp path that is then renamed to the part, so a dropped
+   * chunk never leaves half a part and a resend replaces it whole.
+   */
   async write(
     sessionId: string,
     index: number,
@@ -49,7 +56,10 @@ export class UploadPartsStore {
     await atomicWrite(this.partPath(sessionId, index), write, this.root);
   }
 
-  /** Parts `0..count-1` concatenated into `target` (a new file); returns its length and sha256 (hex). A part file that is gone is `MissingPartError`. */
+  /**
+   * Parts `0..count-1` concatenated into `target` (a new file); returns its
+   * length and sha256 (hex). A part file that is gone is `MissingPartError`.
+   */
   async assemble(
     sessionId: string,
     count: number,
@@ -87,7 +97,10 @@ export class UploadPartsStore {
     await rm(directory, { recursive: true, force: true });
   }
 
-  /** Removes the parts of every session `isOpen` no longer knows (expired, cancelled, lost with Redis); other entries are left alone. */
+  /**
+   * Removes the parts of sessions that are not open, such as expired or
+   * cancelled ones.
+   */
   async sweep(isOpen: (sessionId: string) => Promise<boolean>): Promise<void> {
     let entries: string[];
     try {

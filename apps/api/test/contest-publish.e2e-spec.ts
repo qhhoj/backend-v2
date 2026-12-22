@@ -54,7 +54,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from contest-publish-deleted.e2e-spec.ts
 {
   describe('publishing a contest that lists a deleted problem', () => {
     beforeAll(() => api.reset());
@@ -117,7 +116,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from contest-publish-schedule.e2e-spec.ts
 {
   describe('scheduling of the automatic publish', () => {
     beforeAll(() => api.reset());
@@ -163,7 +161,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from contest-publish-switch.e2e-spec.ts
 {
   describe('auto-publish switch in the contest editor', () => {
     beforeAll(() => api.reset());
@@ -223,7 +220,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from contest-publish-problems.e2e-spec.ts
 {
   describe('publish contest problems after the contest', () => {
     beforeAll(() => api.reset());
@@ -244,7 +240,10 @@ afterAll(() => api.teardown());
       ).send(body);
     const resultOf = (response: { body: unknown }) =>
       dataOf<PublishProblemsResponse>(response);
-    /** An ended contest holding one problem per spec; problems are private and the owner's unless the spec says otherwise. */
+    /**
+     * An ended contest with one problem per entry of `specs`. A problem is
+     * private and belongs to the owner unless its entry says otherwise.
+     */
     const endedContest = async (
       specs: Array<Partial<Problem>>,
       authors: string[],

@@ -7,7 +7,10 @@ import { SubmissionsService } from '../../submissions/core/submissions.service';
 import { ContestAccess } from '../core/contest-access';
 import { ContestViewerService } from '../core/contest-viewer.service';
 
-/** Legacy contest submission lists: everyone's when `canSeeFullSubmissionList`, else the viewer's own. Before the start the list is empty for whoever may not see the problems yet. */
+/**
+ * Everyone's submissions if `canSeeFullSubmissionList`, else the viewer's own.
+ * The list is empty before the start for those who cannot see the problems yet.
+ */
 @Injectable()
 export class ContestSubmissionsService {
   constructor(

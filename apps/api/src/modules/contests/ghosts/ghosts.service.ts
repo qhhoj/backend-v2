@@ -108,7 +108,10 @@ export class GhostsService {
     await this.rebuildIfOver(contest);
   }
 
-  /** The stored replay embeds the ghosts' events. Once the contest is over a changed set queues a rebuild (waiting for the settle time if needed); before the end no replay is stored, and the first read builds it. */
+  /**
+   * The stored replay embeds the ghost events. Before the end nothing is
+   * stored, so only an ended contest needs a rebuild.
+   */
   private async rebuildIfOver(
     contest: ContestDocument,
     now = new Date(),
@@ -127,7 +130,10 @@ export class GhostsService {
     return this.viewers.editableContest(principal, key);
   }
 
-  /** Only an import is refused for a format whose scores exist only after the final judge; stored ghosts stay listable and deletable. */
+  /**
+   * Only an import is refused for a format whose scores exist only after the
+   * final judge; stored ghosts stay listable and deletable.
+   */
   private assertImportable(contest: ContestDocument): void {
     if (contest.formatName === 'final_submission')
       throw new AppError(
@@ -137,7 +143,10 @@ export class GhostsService {
       );
   }
 
-  /** The contest's problems in order, with their codes (the CSV's columns). A problem with no summary falls back to its id. */
+  /**
+   * The contest's problems in order, with their codes (the CSV's columns). A
+   * problem with no summary falls back to its id.
+   */
   private async columnsOf(contest: ContestDocument): Promise<ProblemColumn[]> {
     const ordered = orderedProblems(contest).map((entry) =>
       uuidStr(entry.problem),

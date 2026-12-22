@@ -9,7 +9,7 @@ import { OrganizationsRepository } from '../core/organizations.repository';
 import { OrganizationUnlinkRepository } from './organization-unlink.repository';
 import { OrganizationRevisionsService } from './organization-revisions.service';
 
-/** Superuser-only soft delete; no legacy view (the old site cascaded through the Django admin). */
+/** Superuser-only soft delete. */
 @Injectable()
 export class OrganizationDeletionService {
   constructor(
@@ -21,7 +21,10 @@ export class OrganizationDeletionService {
     private readonly history: OrganizationRevisionsService,
   ) {}
 
-  /** Marks deleted first, so no join or admin action can reach it while it is detached; a repeated delete runs the idempotent unlinks again. */
+  /**
+   * Marks deleted first, so no join or admin action can reach it while it is
+   * detached; a repeated delete runs the idempotent unlinks again.
+   */
   async delete(principal: Principal, slug: string): Promise<void> {
     // A permission would not do: `hasPermission` is true for any holder, and this is for superusers alone.
     if (!principal.isSuperuser)

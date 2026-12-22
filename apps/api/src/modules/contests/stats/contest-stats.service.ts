@@ -36,7 +36,6 @@ const countOf = (
     )
     .reduce((sum, row) => sum + row.count, 0);
 
-/** Legacy `ContestStats`: result counts per problem and per language. */
 @Injectable()
 export class ContestStatsService {
   constructor(

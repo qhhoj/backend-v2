@@ -64,7 +64,10 @@ describe("a submission's contest on its result page and in the lists", () => {
   };
 
   const MINUTE_MS = 60_000;
-  /** Alice's submission with 7 of 20 case points in an ended contest (a 100-point partial problem; `stored` is its contest row, null for none), 47.5 minutes after the start, by a live run that joined 30 minutes late; plus one of hers outside the contest. */
+  /**
+   * Alice has 7 of 20 case points in an ended contest, 47.5 minutes in, on a
+   * live run that joined 30 minutes late. `stored` is the contest row, or null.
+   */
   const scene = async (
     code: string,
     {

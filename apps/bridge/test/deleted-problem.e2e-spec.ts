@@ -13,7 +13,10 @@ import type { BridgeCatalog } from './fixtures';
 import { setupBridgeTest } from './setup';
 import type { BridgeTest } from './setup';
 
-/** The bridge reader is deliberately unfiltered (reader table row 10): a submission queued before a delete is still judged. This spec fails if someone adds `deletedAt: null` there. */
+/**
+ * The bridge reads deleted problems on purpose, so a submission queued before
+ * the delete is still judged. Do not add `deletedAt: null` there.
+ */
 describe('a submission queued before its problem was deleted', () => {
   let bridge: BridgeTest;
   let catalog: BridgeCatalog;

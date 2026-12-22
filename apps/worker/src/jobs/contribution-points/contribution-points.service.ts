@@ -7,7 +7,10 @@ import {
 } from '@libs/community';
 import { ContributionPointsRepository } from './contribution-points.repository';
 
-/** Legacy `calculate_contribution_points`: the only writer of `users.contributionPoints`. Reads Mongo and `$set`s, serialised per user across processes; bursts of votes collapse. */
+/**
+ * The only writer of `users.contributionPoints`. Runs are serialised per user,
+ * so bursts of votes collapse.
+ */
 @Injectable()
 export class ContributionPointsService {
   constructor(

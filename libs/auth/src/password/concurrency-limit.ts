@@ -20,7 +20,10 @@ export interface ConcurrencyLimits {
   maxWaitMs: number;
 }
 
-/** Shifts the first item of the first queue and sends that queue to the back of the turn order (drops it once empty). */
+/**
+ * Shifts the first item of the first queue and sends that queue to the back of
+ * the turn order (drops it once empty).
+ */
 function takeTurn<Item>(queues: Map<Key, Item[]>): Item {
   const [key, queue] = queues.entries().next().value as [Key, Item[]];
   const item = queue.shift()!;
@@ -31,7 +34,10 @@ function takeTurn<Item>(queues: Map<Key, Item[]>): Item {
 
 class LaneLimiter {
   private running = 0;
-  /** Waiting tasks per group, then per lane. Map order is the turn order at both levels: whatever was just served moves to the back. */
+  /**
+   * Waiting tasks per group, then per lane. Map order is the turn order at both
+   * levels: whatever was just served moves to the back.
+   */
   private readonly waiting = new Map<Key, Map<Key, Waiter[]>>();
   private readonly held = new Map<Key, number>();
 
@@ -84,7 +90,10 @@ class LaneLimiter {
     return queue;
   }
 
-  /** Hands the slot straight to the next waiter: the group whose turn it is, then the lane whose turn it is inside it. */
+  /**
+   * Hands the slot straight to the next waiter: the group whose turn it is,
+   * then the lane whose turn it is inside it.
+   */
   private release(): void {
     const turn = this.waiting.entries().next();
     if (turn.done) {
@@ -122,10 +131,9 @@ const ownLane = (): Requester => ({
 });
 
 /**
- * Runs at most `slots` tasks at once. The others wait in their lane, in arrival order, and a freed slot goes to the
- * waiting groups in turn, and inside a group to its waiting lanes in turn (round-robin at both levels), so a group with
- * a long backlog, however many lanes it spreads it over, delays another group's task by at most one task per slot.
- * Refusals (`refusal()`): a lane already holding `perLane` tasks, and a task that waited `maxWaitMs`.
+ * Runs at most `slots` tasks. Free slots rotate over the groups and then over
+ * their lanes, so one long backlog cannot starve others. A full lane or a long
+ * wait is refused.
  */
 export function concurrencyLimit(
   limits: ConcurrencyLimits,

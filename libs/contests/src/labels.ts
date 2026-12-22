@@ -2,7 +2,7 @@ import type { LabelStyle } from '@libs/database';
 
 const LETTERS = 26;
 
-/** Legacy default `str(index + 1)`, or ICPC's spreadsheet letters (A..Z, AA..). */
+/** Numbers from 1, or spreadsheet letters (A to Z, then AA) as in ICPC. */
 export function problemLabel(index: number, style: LabelStyle): string {
   if (style === 'numeric') return String(index + 1);
   let label = '';

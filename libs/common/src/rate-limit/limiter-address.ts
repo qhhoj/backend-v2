@@ -7,9 +7,8 @@ const ipv6Prefix = (groups: number[], length: number) =>
     .join(':')}::/${length}`;
 
 /**
- * The address a per-client rate limit counts under: an IPv4 address as is (also when written IPv4-mapped, `::ffff:a.b.c.d`),
- * an IPv6 address as its /64 (`2001:db8:1:2::/64`), because one host or home line is handed a whole /64. Anything else
- * is returned unchanged (a missing address as `''`).
+ * The key of a per-client rate limit. An IPv6 address counts as its /64,
+ * because one host or home line gets a whole /64.
  */
 export function limiterAddress(ip: string | undefined): string {
   const text = ip ?? '';
@@ -19,10 +18,8 @@ export function limiterAddress(ip: string | undefined): string {
 }
 
 /**
- * The network of `limiterAddress`'s address: an IPv6 address's /48 (`2001:db8:1::/48`), the most one site or tunnel is
- * handed, and an IPv4 address's /24 (`203.0.113.0/24`), for fairness between networks. With `ipv4: 'address'` an IPv4
- * address stays itself, for budgets a whole /24 (a carrier's shared pool) must not spend together. Anything else is
- * returned unchanged (a missing address as `''`).
+ * The /24 or IPv6 /48 of an address, for fairness between networks. Use
+ * `ipv4: 'address'` for budgets that a whole carrier pool must not share.
  */
 export function limiterNetwork(
   ip: string | undefined,

@@ -32,9 +32,13 @@ import type {
 } from '../../../accounts/appearance';
 import { IsTimeZone } from '../../core/dto/is-time-zone';
 
-/** Theme ids are owned by the SPA's registry (unknown ids fall back to the OS scheme), so the API checks the shape only; retired ids are answered as their successors (`currentSiteTheme`). */
+/**
+ * Theme ids are owned by the SPA's registry (unknown ids fall back to the OS
+ * scheme), so the API checks the shape only; retired ids are answered as their
+ * successors (`currentSiteTheme`).
+ */
 export const SITE_THEME_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
-/** Legacy `first_name` max_length. */
+/** Longest first name. */
 export const FIRST_NAME_MAX_LENGTH = 30;
 /** The only profile field a PATCH may set to `null`: the site's look. */
 export const NULLABLE_PROFILE_FIELDS = ['appearance'];
@@ -55,14 +59,14 @@ export class AppearanceDto {
   @IsOptional()
   @IsIn(APPEARANCE_BACKGROUNDS)
   background?: AppearanceBackground;
-  /** Deprecated (Glass, retired 2026-11-15): accepted from older clients and ignored. */
+  /** Deprecated: accepted from older clients and ignored. */
   @ApiProperty({ ...PERCENT_SCHEMA, required: false, deprecated: true })
   @IsOptional()
   @IsInt()
   @Min(0)
   @Max(100)
   glass?: number;
-  /** Deprecated (Glass, retired 2026-11-15): accepted from older clients and ignored. */
+  /** Deprecated: accepted from older clients and ignored. */
   @ApiProperty({ ...PERCENT_SCHEMA, required: false, deprecated: true })
   @IsOptional()
   @IsInt()
@@ -88,7 +92,7 @@ export class BitRoamDto {
   count!: number;
 }
 
-/** Legacy `ProfileForm` fields; every one optional. */
+/** Fields of your profile to change; all are optional. */
 export class UpdateProfileDto {
   /** About-me text in Markdown, rendered and sanitised on save. */
   @IsOptional() @IsString() @MaxLength(ABOUT_MAX_LENGTH) about?: string;

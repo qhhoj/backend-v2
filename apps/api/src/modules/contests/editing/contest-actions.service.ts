@@ -34,7 +34,10 @@ export class ContestActionsService {
     private readonly exports: JobProducer<ContestExportJob>,
   ) {}
 
-  /** Editors only, like `rescore`. The automatic final judging at the end is not an editor's request, so it is filtered out. */
+  /**
+   * Editors only, like `rescore`. The automatic final judging at the end is not
+   * an editor's request, so it is filtered out.
+   */
   async status(
     principal: Principal,
     key: string,

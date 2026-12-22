@@ -15,7 +15,6 @@ export interface CurrentParticipation {
   contest: ContestDocument;
 }
 
-/** Legacy `Profile.update_contest`, checked on read instead of by a middleware. */
 @Injectable()
 export class CurrentContestService {
   constructor(
@@ -23,7 +22,10 @@ export class CurrentContestService {
     private readonly contests: ContestsRepository,
   ) {}
 
-  /** The participation the user is in. One that no longer counts (`ContestAccess.countsAsCurrent`) is cleared, compare-and-set, and reads as none. */
+  /**
+   * Clears a participation that no longer counts. The clear is compare-and-set,
+   * so it cannot remove a newer join.
+   */
   async current(
     principal: Principal | null,
     now = new Date(),

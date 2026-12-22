@@ -101,14 +101,20 @@ export class FeedDataRepository {
     return rows.map((row) => ({ id: uuidStr(row._id), name: row.name }));
   }
 
-  /** The count first (through `{contest, problem}`), so an oversized contest is refused before any submission is read. */
+  /**
+   * The count first (through `{contest, problem}`), so an oversized contest is
+   * refused before any submission is read.
+   */
   countContestSubmissions(contestId: string): Promise<number> {
     return this.contestSubmissions
       .countDocuments({ contest: contestId })
       .exec();
   }
 
-  /** Every submission row of the contest, whatever its team: the feed builder leaves out teams, problems and languages it does not list. */
+  /**
+   * Every submission row of the contest, whatever its team: the feed builder
+   * leaves out teams, problems and languages it does not list.
+   */
   async allSubmissions(contestId: string): Promise<FeedSubmissionRow[]> {
     const links = await this.contestSubmissions
       .find({ contest: contestId }, { participation: 1, problem: 1 })
@@ -117,7 +123,11 @@ export class FeedDataRepository {
     return this.joined(links);
   }
 
-  /** The delta of a stream tick: submissions submitted or judged after `since`, through the `{date}` and `{judgedDate}` indexes; nothing is read from `contestSubmissions` when nothing changed. */
+  /**
+   * The delta of a stream tick: submissions submitted or judged after `since`,
+   * through the `{date}` and `{judgedDate}` indexes; nothing is read from
+   * `contestSubmissions` when nothing changed.
+   */
   async changedSubmissions(
     contestId: string,
     since: Date,

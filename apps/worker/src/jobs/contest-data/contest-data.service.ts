@@ -17,7 +17,10 @@ export class ContestDataService {
     @Inject(TUNING) private readonly tuning: ContestDataTuning,
   ) {}
 
-  /** Legacy `prepare_contest_data`. The previous zip goes first; the new one is written beside it and renamed into place. Returns the entry count. */
+  /**
+   * Removes the previous zip first, then writes the new one beside it and
+   * renames it into place. Returns the entry count.
+   */
   async prepare({
     contestId,
     problemGlob,

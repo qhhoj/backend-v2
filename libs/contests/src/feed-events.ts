@@ -39,7 +39,10 @@ export const FEED_JUDGEMENT_TYPES = [
   { id: 'CE', name: 'Compile Error', penalty: false, solved: false },
 ] as const;
 
-/** Our final result to a judgement type; absent: no judgement is published (an internal error, an abort or a staff rejection is not a verdict). */
+/**
+ * Our final result to a judgement type; absent: no judgement is published (an
+ * internal error, an abort or a staff rejection is not a verdict).
+ */
 export const FEED_VERDICTS: Partial<Record<SubmissionResult, string>> = {
   AC: 'AC',
   WA: 'WA',
@@ -63,7 +66,10 @@ export interface FeedInput {
     formatConfig: unknown;
   };
   now: Date;
-  /** The key is `frozen-until-release`, unreleased, and the contest is frozen: nothing from the freeze on is published. */
+  /**
+   * The key is `frozen-until-release`, unreleased, and the contest is frozen:
+   * nothing from the freeze on is published.
+   */
   isGated: boolean;
   releasedAt: Date | null;
   languages: ReadonlyArray<{ id: string; name: string; extension: string }>;
@@ -172,9 +178,9 @@ function listedIds(input: FeedInput) {
 }
 
 /**
- * Submissions at or after the freeze are not published while gated: the feed is then what the frozen board shows.
- * A submission of a problem that left the contest, of a deleted language or of an unlisted team is never published:
- * it would refer to an id no earlier event declared.
+ * While gated, submissions from the freeze on are left out. A submission with a
+ * removed problem, deleted language or unlisted team would refer to an id the
+ * feed never declared.
  */
 function publishedSubmissions(
   input: FeedInput,
@@ -257,7 +263,11 @@ function teamDraft(
   });
 }
 
-/** The feed as an ordered event list: contest, judgement types, languages, groups, teams, problems, submissions, judgements, state. Ids referenced by an event always belong to an earlier event. */
+/**
+ * The feed as an ordered event list: contest, judgement types, languages,
+ * groups, teams, problems, submissions, judgements, state. Ids referenced by an
+ * event always belong to an earlier event.
+ */
 export function buildFeedEvents(input: FeedInput): FeedEvent[] {
   const published = publishedSubmissions(input);
   const groupIds = new Set(input.groups.map((group) => group.id));

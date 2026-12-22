@@ -42,7 +42,10 @@ export class CommentReportQueueQueryDto {
   @IntQuery(1, 10000)
   page: number = 1;
 
-  /** `open` (the default): comments with open reports. `settled`: comments whose reports were resolved or dismissed, newest settlement first. */
+  /**
+   * `open` (the default): comments with open reports. `settled`: comments whose
+   * reports were resolved or dismissed, newest settlement first.
+   */
   @ApiPropertyOptional({ enum: REPORT_QUEUES, enumName: 'CommentReportQueue' })
   @IsOptional()
   @IsIn(REPORT_QUEUES)

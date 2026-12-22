@@ -3,7 +3,10 @@ import type { SyncedValues } from './local-edits';
 import type { PolygonAssets } from './polygon-assets';
 import type { TestPlan } from './polygon-tests';
 
-/** What the setter checks against Polygon after an import: the checker mapping, the counts and the limits as stored (clamped, or kept by a sync). */
+/**
+ * What the setter checks against Polygon after an import: the checker mapping,
+ * the counts and the limits as stored (clamped, or kept by a sync).
+ */
 export function importSummaryOf(
   assets: PolygonAssets,
   plan: TestPlan,

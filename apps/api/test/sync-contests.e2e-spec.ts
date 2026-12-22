@@ -35,7 +35,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from sync-contests.e2e-spec.ts
 {
   interface Upsert {
     key: string;
@@ -365,7 +364,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from sync-contest-lifecycle.e2e-spec.ts
 {
   describe('sync API: participants, removal and standings', () => {
     beforeAll(() => api.reset());

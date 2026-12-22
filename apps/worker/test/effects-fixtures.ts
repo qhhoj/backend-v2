@@ -73,7 +73,10 @@ export interface GradedRow {
   at?: Date;
 }
 
-/** Scale fixtures through the driver, 10000 rows per insert; every field the effects read is given (no Mongoose defaults). */
+/**
+ * Scale fixtures through the driver, 10000 rows per insert; every field the
+ * effects read is given (no Mongoose defaults).
+ */
 export async function insertGradedRows(
   worker: WorkerTest,
   count: number,

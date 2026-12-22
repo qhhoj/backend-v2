@@ -8,10 +8,9 @@ export type OverriddenScore = Pick<
 >;
 
 /**
- * The stored score of a manual override. Contest points and "solved" read `casePoints / caseTotal`, and a problem
- * rescore recomputes `points` from them, so the fraction is stored on the problem's own scale (`caseTotal` = its
- * points): every reader agrees with the points asked for, and a rescore keeps them. A problem without partial points
- * would score anything but full marks as 0, so only 0 or full is taken there.
+ * The score is stored as `casePoints` of `caseTotal` on the problem's own
+ * scale, so a rescore keeps it. Without partial points, only 0 or full is
+ * allowed.
  */
 export function overriddenScore(
   { result, points }: Pick<ScoreOverrideDto, 'result' | 'points'>,

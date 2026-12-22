@@ -33,7 +33,10 @@ interface ParticipationWrite {
 
 const notFound = () => new AppError('not_found', 404, 'No such participation');
 
-/** Legacy `ContestParticipationAdmin` add, change, delete and `recalculate_results`, for contest editors. Each write is recorded as a `contestParticipation` revision. */
+/**
+ * Lets contest editors add, change, delete and recompute participations. Each
+ * write is recorded as a `contestParticipation` revision.
+ */
 @Injectable()
 export class ParticipationAdminService {
   constructor(
@@ -48,7 +51,10 @@ export class ParticipationAdminService {
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  /** A live row (409 `already_participating` when one exists) or the user's next virtual run; the user's current contest is left alone. */
+  /**
+   * A live row (409 `already_participating` when one exists) or the user's next
+   * virtual run; the user's current contest is left alone.
+   */
   async add(
     principal: Principal,
     key: string,
@@ -135,7 +141,6 @@ export class ParticipationAdminService {
     });
   }
 
-  /** Legacy `recalculate_results` for one participation. */
   async recompute(
     principal: Principal,
     key: string,

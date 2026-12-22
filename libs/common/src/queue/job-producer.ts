@@ -42,7 +42,10 @@ export class JobProducer<Payload> {
     );
   }
 
-  /** The one best-effort policy, for a request made of several queue calls: bounded, logged as `<failure>: <reason>`, never thrown. */
+  /**
+   * The one best-effort policy, for a request made of several queue calls:
+   * bounded, logged as `<failure>: <reason>`, never thrown.
+   */
   async bestEffort(
     failure: string,
     call: () => Promise<unknown>,
@@ -65,14 +68,21 @@ export class JobProducer<Payload> {
     );
   }
 
-  /** `add` under the contract's job id, after removing a failed job kept under it (it would swallow the add); a queued or running one is kept, and the add is ignored. */
+  /**
+   * `add` under the contract's job id, after removing a failed job kept under
+   * it (it would swallow the add); a queued or running one is kept, and the add
+   * is ignored.
+   */
   async addReplacingFailed(payload: Payload): Promise<void> {
     const previous = await this.job(this.idOf(payload));
     if (previous && (await previous.isFailed())) await previous.remove();
     await this.add(payload);
   }
 
-  /** Removes `job` when it is a delayed job of this contract, so a later add replaces it; false when it is not, or a worker took it meanwhile. */
+  /**
+   * Removes `job` when it is a delayed job of this contract, so a later add
+   * replaces it; false when it is not, or a worker took it meanwhile.
+   */
   async preempt(job: Job): Promise<boolean> {
     if (job.name !== this.contract.name) return false;
     if ((await job.getState()) !== 'delayed') return false;

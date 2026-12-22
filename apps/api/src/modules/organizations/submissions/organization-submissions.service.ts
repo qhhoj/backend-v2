@@ -9,7 +9,7 @@ import { OrganizationAccess } from '../core/organization-access';
 import { OrganizationMembersRepository } from '../core/organization-members.repository';
 import { OrganizationsService } from '../core/organizations.service';
 
-/** Legacy `SubmissionListOrganization` (a `PrivateOrganizationMixin` view): the listed members' submissions, under the site list's visibility rules. */
+/** The listed members' submissions, under the site list's visibility rules. */
 @Injectable()
 export class OrganizationSubmissionsService {
   constructor(

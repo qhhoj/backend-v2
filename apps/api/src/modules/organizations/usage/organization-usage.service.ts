@@ -57,7 +57,10 @@ export class OrganizationUsageService {
     private readonly users: UsersRepository,
   ) {}
 
-  /** Organization administrators and `edit_all_organization` holders; the top problems are the ones the viewer may see. */
+  /**
+   * Organization administrators and `edit_all_organization` holders; the top
+   * problems are the ones the viewer may see.
+   */
   async usage(
     principal: Principal,
     slug: string,

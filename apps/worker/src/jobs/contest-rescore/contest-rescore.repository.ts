@@ -41,7 +41,10 @@ export class ContestRescoreRepository {
     private readonly participations: Model<ContestParticipation>,
   ) {}
 
-  /** The contest's rows, or the scope's, through a cursor (`{contest, problem}` or `{participation, problem}` index). */
+  /**
+   * The contest's rows, or the scope's, through a cursor (`{contest, problem}`
+   * or `{participation, problem}` index).
+   */
   submissionChunks(
     contestId: string,
     scope: ContestRescoreScope = {},
@@ -74,7 +77,10 @@ export class ContestRescoreRepository {
     );
   }
 
-  /** The participations that sent the problem a submission, through a cursor (`{contest, problem}` index), each id once. */
+  /**
+   * The participations that sent the problem a submission, through a cursor
+   * (`{contest, problem}` index), each id once.
+   */
   async *participationsOfProblem(
     contestId: string,
     problemId: string,

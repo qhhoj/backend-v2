@@ -44,8 +44,8 @@ const entryOf = (
 };
 
 /**
- * The balloon queue, derived from the live cells: one item per solved (full points) cell, in delivery order.
- * Nothing is stored, so a rescore that removes a solve removes its item and moves the first flag.
+ * One item per full-points cell, in delivery order. Nothing is stored, so a
+ * rescore that removes a solve removes its item and moves the first flag.
  */
 export function balloonItems(
   format: FormatSetting,

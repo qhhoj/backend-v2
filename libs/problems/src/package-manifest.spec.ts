@@ -121,7 +121,8 @@ describe('buildManifest', () => {
       interactiveChecker: true,
       helperHeaders: ['testlib.h', 'constraints.h'],
     });
-    // A row from before both fields existed reads as the legacy rule, no headers.
+    // A row without these fields reads as no interactive checker and no
+    // headers.
     expect(
       buildManifest(problem({ data: withData([caseRow('1.in')]) })).data,
     ).toMatchObject({ interactiveChecker: false, helperHeaders: [] });

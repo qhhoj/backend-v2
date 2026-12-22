@@ -1,7 +1,10 @@
 import { SETTING_KEYS } from './registry';
 import type { SettingKey } from './registry';
 
-/** Credentials, and where the server sends data or contestants' code (external judge, Discord, Polygon, whose account setters share problems with). */
+/**
+ * Credentials, and where the server sends data or contestants' code (external
+ * judge, Discord, Polygon, whose account setters share problems with).
+ */
 const OFF_SITE_KEYS: ReadonlySet<SettingKey> = new Set<SettingKey>([
   'mail.smtpUrl',
   'externalJudge.baseUrl',

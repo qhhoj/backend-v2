@@ -17,7 +17,11 @@ export interface PostBlock {
   required: number | null;
 }
 
-/** The page's lock as it applies to the viewer: `contest` for a problem of their running contest, `locked` for a moderator's lock, null when neither applies or they hold `override_comment_lock`. */
+/**
+ * The page's lock as it applies to the viewer: `contest` for a problem of their
+ * running contest, `locked` for a moderator's lock, null when neither applies
+ * or they hold `override_comment_lock`.
+ */
 export type PageLock = 'contest' | 'locked' | null;
 
 const block = (reason: PostBlockReason): PostBlock => ({
@@ -26,7 +30,10 @@ const block = (reason: PostBlockReason): PostBlock => ({
   required: null,
 });
 
-/** The one posting rule (legacy `CommentForm.clean` plus the locks): checked in this order by `POST pages/:type/:key` and reported by the page listing. Null: the viewer may post. */
+/**
+ * The one posting rule, used by both the post route and the page listing. The
+ * order of the checks decides the reported reason. Null means allowed.
+ */
 export const postBlockOf = (
   viewer: Interactor | null,
   lock: PageLock,

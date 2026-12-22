@@ -61,9 +61,8 @@ function translationRefusal(
 }
 
 /**
- * The worker's statement checks (`parseStatements`), made on what `problem.statements` lists before anything is
- * queued or downloaded: same codes, same order. Null when the options fit, or when Polygon lists no statement (the
- * worker reports that one itself).
+ * The worker's statement checks, run before anything is queued or downloaded,
+ * with the same codes in the same order.
  */
 export function statementOptionsRefusal(
   statements: Array<{ language: string; hasTutorial: boolean }>,
@@ -101,7 +100,10 @@ export function statementOptionsRefusal(
   return null;
 }
 
-/** The worker refuses a testset larger than the testcase limit; Polygon lists the tests before the package is downloaded. */
+/**
+ * The worker refuses a testset larger than the testcase limit; Polygon lists
+ * the tests before the package is downloaded.
+ */
 export function testCountRefusal(
   count: number,
   maxCases: number,

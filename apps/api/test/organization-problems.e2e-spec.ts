@@ -22,7 +22,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from organization-problems.e2e-spec.ts
 {
   interface Row {
     code: string;
@@ -231,7 +230,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from organization-problem-bulk.e2e-spec.ts
 {
   describe('organization problem bulk actions', () => {
     beforeAll(() => api.reset());
@@ -305,7 +303,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from organization-problem-tags.e2e-spec.ts
 {
   interface Tag {
     id: string;

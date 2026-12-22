@@ -5,7 +5,11 @@ import { judgingJobs } from '@libs/judging';
 import type { ProblemRescoreJob } from '@libs/judging';
 import { ProblemEvents } from './problem.events';
 
-/** Points, partial and organisation privacy (`pointsChanged`) and publicity (`publicityChanged`) decide what every submission and user is worth; the worker rescores. */
+/**
+ * Points, partial and organisation privacy (`pointsChanged`) and publicity
+ * (`publicityChanged`) decide what every submission and user is worth; the
+ * worker rescores.
+ */
 @Injectable()
 export class ProblemRescoreEnqueuerService implements OnModuleInit {
   constructor(

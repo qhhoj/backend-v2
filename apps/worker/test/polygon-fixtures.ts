@@ -169,7 +169,10 @@ const solutionEntries = (fixture: PolygonFixture): ZipTestEntry[] =>
         },
       ];
 
-/** A full package: problem.xml, tests, checker/interactor sources, statements with problem-properties.json and images, the main solution. */
+/**
+ * A full package: problem.xml, tests, checker/interactor sources, statements
+ * with problem-properties.json and images, the main solution.
+ */
 export function buildPolygonPackage(fixture: PolygonFixture): Buffer {
   const entries: ZipTestEntry[] = [
     ...(fixture.withProblemXml === false

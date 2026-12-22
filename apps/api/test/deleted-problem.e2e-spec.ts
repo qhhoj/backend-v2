@@ -44,7 +44,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from deleted-problem-indirect.e2e-spec.ts
 {
   describe('tickets of a deleted problem', () => {
     beforeAll(() => api.reset());
@@ -116,7 +115,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from deleted-problem-readers.e2e-spec.ts
 {
   describe('deleted problems on home, user pages and similarity', () => {
     beforeAll(() => api.reset());
@@ -217,7 +215,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from problems-deleted-reads.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
 
@@ -305,7 +302,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from submissions-deleted-problem.e2e-spec.ts
 {
   const SUBMISSIONS = '/api/internal/submissions';
 

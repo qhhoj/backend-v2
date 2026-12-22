@@ -27,13 +27,23 @@ export class TwoFactorPendingResponse {
 export class CreationScopeResponse {
   /** Site-wide: `judge.add_problem` for problems, `judge.add_contest` for contests. */
   site!: boolean;
-  /** For at least one organization they administer: `judge.create_organization_problem` or `judge.create_private_contest` (`GET /organizations?administered=true` lists them). */
+  /**
+   * For at least one organization they administer:
+   * `judge.create_organization_problem` or `judge.create_private_contest`
+   * (`GET /organizations?administered=true` lists them).
+   */
   organizations!: boolean;
 }
 
-/** Object rights the `permissions` list cannot tell, for deciding which admin screens to offer; the server still checks every object. */
+/**
+ * Object rights the `permissions` list cannot tell, for deciding which admin
+ * screens to offer; the server still checks every object.
+ */
 export class AdminCapabilitiesResponse {
-  /** Whether the user may administer at least one organization: an admin of one, or a holder of `judge.edit_all_organization`. */
+  /**
+   * Whether the user may administer at least one organization: an admin of one,
+   * or a holder of `judge.edit_all_organization`.
+   */
   organizations!: boolean;
   /** Where the user may create problems. */
   problemCreation!: CreationScopeResponse;

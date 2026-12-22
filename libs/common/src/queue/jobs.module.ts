@@ -8,7 +8,10 @@ import { JobProducer } from './job-producer';
 const producerToken = (contract: JobContract<never>): string =>
   `job-producer:${contract.queue}/${contract.name}`;
 
-/** Every contract some class injects a producer of, for the contract spec. */
+/**
+ * Every contract that some class injects a producer of, so that a test can
+ * check them.
+ */
 export const PRODUCED_JOBS = new Set<JobContract<never>>();
 
 /** Injects the `JobProducer` of a contract registered by `JobsModule.register`. */
@@ -19,7 +22,10 @@ export const InjectJob = <Payload>(
   return Inject(producerToken(contract));
 };
 
-/** Registers the queues of the given contracts and provides their producers; a processor's module registers its own contract too. */
+/**
+ * Registers the queues of the given contracts and provides their producers; a
+ * processor's module registers its own contract too.
+ */
 @Module({})
 export class JobsModule {
   static register(...contracts: JobContract<never>[]): DynamicModule {

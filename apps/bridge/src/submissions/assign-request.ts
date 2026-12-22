@@ -8,7 +8,10 @@ export interface AssignRequest {
   /** `dataVersion` of that problem (the root's for a mirror). */
   dataVersion: number;
   languageKey: string;
-  /** Inline source text, or for a file-only language the media URL of the upload (the judge fetches it with FetchSource). */
+  /**
+   * Inline source text, or for a file-only language the media URL of the upload
+   * (the judge fetches it with FetchSource).
+   */
   source: string;
   fileOnly: boolean;
   /** Bytes of the inline source or of the uploaded file. */

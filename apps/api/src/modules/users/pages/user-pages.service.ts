@@ -50,7 +50,10 @@ const summarize = (
     : null;
 };
 const notFound = () => new AppError('not_found', 404, 'No such user');
-/** Judges who may ban see why a user is banned, whether they are a superuser and whether the account was ever activated. */
+/**
+ * Judges who may ban see why a user is banned, whether they are a superuser and
+ * whether the account was ever activated.
+ */
 const staffViewOf = (
   principal: Principal | null,
   user: { isSuperuser: boolean; isActive: boolean; banReason: string | null },
@@ -77,7 +80,10 @@ export class UserPagesService {
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  /** A renamed account still answers to its old name while no account holds it; the response carries the current name. */
+  /**
+   * A renamed account still answers to its old name while no account holds it;
+   * the response carries the current name.
+   */
   private async userOf(username: string) {
     const user =
       (await this.users.findByUsername(username)) ??
@@ -86,7 +92,6 @@ export class UserPagesService {
     return user;
   }
 
-  /** Legacy `UserPage`/`UserAboutPage` header. */
   async page(
     principal: Principal | null,
     username: string,
@@ -132,7 +137,10 @@ export class UserPagesService {
     };
   }
 
-  /** Every rating of the user (legacy); names only for contests the viewer may see, results only for boards they may read. */
+  /**
+   * Lists every rating. Contest names show only if the viewer may see the
+   * contest, and results only if the viewer may read its board.
+   */
   async ratings(
     principal: Principal | null,
     username: string,
@@ -150,7 +158,10 @@ export class UserPagesService {
     }));
   }
 
-  /** Each rating with its contest (null when the viewer may not see it) and whether the viewer may read the contest's board. */
+  /**
+   * Each rating with its contest (null when the viewer may not see it) and
+   * whether the viewer may read the contest's board.
+   */
   private async readableHistory(
     principal: Principal | null,
     userId: string,
@@ -167,7 +178,11 @@ export class UserPagesService {
     });
   }
 
-  /** Contests whose submissions the anonymous submission list hides now (running, frozen, hidden board, private): the public pages leave them out, whoever views. */
+  /**
+   * Contests whose submissions the anonymous submission list hides now
+   * (running, frozen, hidden board, private): the public pages leave them out,
+   * whoever views.
+   */
   private hiddenContests(): Promise<string[]> {
     return this.contestViewers.hiddenSubmissionContests(null, new Date());
   }
@@ -197,7 +212,10 @@ export class UserPagesService {
     return { groups };
   }
 
-  /** Legacy `UserPerformancePointsAjax`: weights only exist for the first 300 entries, so those are computed once and cached per user. */
+  /**
+   * Only the first `PP_ENTRIES` entries carry weight, so they are computed once
+   * and cached per user.
+   */
   async ppBreakdown(
     username: string,
     { page, pageSize }: PpBreakdownQueryDto,
@@ -212,7 +230,6 @@ export class UserPagesService {
     });
   }
 
-  /** Legacy heatmap over the last 365 days, per day in the viewer's zone, cached 10 minutes per user and zone. */
   async activity(
     principal: Principal | null,
     username: string,
@@ -236,7 +253,9 @@ export class UserPagesService {
     timezone: string,
     now: Date,
   ): Promise<ActivityResponse> {
-    // Echo the asked spelling; the aggregate and the cache key use ICU's canonical ID (unknown zones are already a 400, mis-cased ones never reach Mongo).
+    // Echo the asked spelling; the aggregate and the cache key use ICU's
+    // canonical ID (unknown zones are already a 400, mis-cased ones never reach
+    // Mongo).
     const zone = canonicalTimeZone(timezone)!;
     const key = `user-activity:${userId}:${zone}`;
     const cached = await this.redis.get(key);

@@ -23,7 +23,10 @@ function cppKeyOf(type: string): string | null {
   return CPP_STANDARDS.has(chosen) ? `CPP${chosen}` : null;
 }
 
-/** The judge language key of a Polygon source type; a type the judge cannot run is refused with the file it was declared for. */
+/**
+ * The judge language key of a Polygon source type; a type the judge cannot run
+ * is refused with the file it was declared for.
+ */
 export function languageKeyOf(type: string, path: string): string {
   const key =
     cppKeyOf(type) ??

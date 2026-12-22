@@ -36,7 +36,11 @@ export class SyncContestRemovalService {
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  /** Only while no person has published the contest, it has not started and nobody submitted: after that other people depend on it. The delete itself re-states those conditions, so a publish in between wins. */
+  /**
+   * Allowed only before publish, start and any submission, because later other
+   * people depend on it. The delete repeats the checks, so a publish in between
+   * wins.
+   */
   async remove(client: ServiceClientPrincipal, key: string): Promise<void> {
     await this.rateLimit.charge(client);
     const contest = await this.ownership.require(client, key);

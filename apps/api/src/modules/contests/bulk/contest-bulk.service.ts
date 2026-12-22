@@ -22,7 +22,10 @@ import type {
 const BULK_LIMIT = 20;
 const BULK_WINDOW_SECONDS = 60 * 60;
 
-/** One contest's edit: the PATCH body, null when the contest already is so; `guard` is the stored state the write still expects. */
+/**
+ * One contest's edit: the PATCH body, null when the contest already is so;
+ * `guard` is the stored state the write still expects.
+ */
 interface BulkEdit {
   patch: UpdateContestDto | null;
   guard?: FilterQuery<Contest>;
@@ -35,7 +38,10 @@ const tooManyTags = () =>
     `A contest carries at most ${MAX_TAGS_PER_CONTEST} tags`,
   );
 
-/** Legacy admin actions `make_visible` / `make_hidden`, and tagging from the tag screen: one PATCH per contest, so each keeps its gates, cache purge and follow-ups. */
+/**
+ * Changes visibility and tags one contest at a time, so that each change keeps
+ * its permission checks, cache purge and follow-ups.
+ */
 @Injectable()
 export class ContestBulkService {
   constructor(

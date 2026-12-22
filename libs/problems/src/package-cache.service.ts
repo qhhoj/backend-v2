@@ -15,7 +15,10 @@ import {
 import type { DataRootsConfig } from '@libs/common';
 import { PROBLEM_CODE_PATTERN } from '@libs/database';
 
-/** Total size of the package cache; past it the oldest zips are evicted (a package build is bounded per problem, not in sum). */
+/**
+ * Total size of the package cache; past it the oldest zips are evicted (a
+ * package build is bounded per problem, not in sum).
+ */
 export const PACKAGE_CACHE_MAX_BYTES = 8 * GIB;
 /** A cached package older than this is deleted by the daily sweep. */
 export const PACKAGE_MAX_AGE_MS = DAY_MS;
@@ -32,7 +35,11 @@ const ignoreMissing =
 /** A temporary file this old is the debris of a crashed build. */
 const STRAY_TEMPORARY_MS = HOUR_MS;
 
-/** `<PDF_CACHE_ROOT>/packages/<code>.<key>.zip`, written by the worker and served by the api. Only the newest key of a problem is kept; a code rename or a purge drops them all. */
+/**
+ * `<PDF_CACHE_ROOT>/packages/<code>.<key>.zip`, written by the worker and
+ * served by the api. Only the newest key of a problem is kept; a code rename or
+ * a purge drops them all.
+ */
 @Injectable()
 export class PackageCacheService {
   private readonly root: string;
@@ -58,7 +65,10 @@ export class PackageCacheService {
     return present;
   }
 
-  /** The cached file opened for reading (caller closes it), or null; holding the handle means a later deletion cannot break a response that already started. */
+  /**
+   * The cached file opened for reading (caller closes it), or null; holding the
+   * handle means a later deletion cannot break a response that already started.
+   */
   async open(code: string, key: string): Promise<FileHandle | null> {
     const path = this.pathOf(code, key);
     await assertRealPathInside(this.root, path);
@@ -67,7 +77,10 @@ export class PackageCacheService {
     return handle;
   }
 
-  /** `produce` writes the zip to a temporary path; it is renamed into place only when it resolves, then the problem's other keys are removed. */
+  /**
+   * `produce` writes the zip to a temporary path; it is renamed into place only
+   * when it resolves, then the problem's other keys are removed.
+   */
   async write(
     code: string,
     key: string,

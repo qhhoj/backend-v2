@@ -32,7 +32,10 @@ export class NotificationsController {
    * List my notifications
    *
    * @remarks
-   * Signed-in callers only. Returns the caller's inbox, most recently active first, 20 per page. Filter by `state` (`all`, `unread`, `read`), `priority` and repeated `kind` parameters. Repeated events can be merged into one row whose `count` grows.
+   * Signed-in callers only. Returns the caller's inbox, most recently active
+   * first, 20 per page. Filter by `state` (`all`, `unread`, `read`), `priority`
+   * and repeated `kind` parameters. Repeated events can be merged into one row
+   * whose `count` grows.
    */
   @ApiPaginatedResponse(NotificationResponse)
   @Get()
@@ -47,7 +50,9 @@ export class NotificationsController {
    * Count my unread notifications
    *
    * @remarks
-   * Signed-in callers only. Returns the number of unread notifications. The client may reuse the answer for 15 seconds (`private, max-age=15`); the bell polls every 60 seconds and on window focus.
+   * Signed-in callers only. Returns the number of unread notifications. The
+   * client may reuse the answer for 15 seconds (`private, max-age=15`); the
+   * bell polls every 60 seconds and on window focus.
    */
   @Header('Cache-Control', 'private, max-age=15')
   @Get('unread-count')
@@ -59,7 +64,9 @@ export class NotificationsController {
    * Mark all notifications as read
    *
    * @remarks
-   * Signed-in callers only. Marks the whole inbox read. Limited to 30 calls per user per minute (429 `rate_limited`). While a superuser impersonates, it does nothing. Returns 204.
+   * Signed-in callers only. Marks the whole inbox read. Limited to 30 calls per
+   * user per minute (429 `rate_limited`). While a superuser impersonates, it
+   * does nothing. Returns 204.
    */
   @Post('read-all')
   @HttpCode(204)
@@ -71,7 +78,9 @@ export class NotificationsController {
    * Mark a notification as read
    *
    * @remarks
-   * Signed-in callers only. Idempotent. 404 `not_found` for an unknown id or one that belongs to another user. While a superuser impersonates, it does nothing. Returns 204.
+   * Signed-in callers only. Idempotent. 404 `not_found` for an unknown id or
+   * one that belongs to another user. While a superuser impersonates, it does
+   * nothing. Returns 204.
    */
   @Post(':id/read')
   @HttpCode(204)

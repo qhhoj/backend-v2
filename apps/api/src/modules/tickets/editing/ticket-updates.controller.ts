@@ -17,16 +17,11 @@ export class TicketUpdatesController {
    * Update a ticket
    *
    * @remarks
-   * Changes only the fields sent: `isOpen` (close or reopen), `notes`
-   * (assignees and staff), `isContributive` (staff only, never on their own
-   * ticket, counts toward the creator's contribution points) and `assignees`
-   * (staff only, usernames of active users, replaces the list; 400
-   * `assignee_unknown` otherwise), `title` and `problem` (staff only: retitle,
-   * or link the ticket to the problem with that code instead; 400
-   * `problem_unknown` for no such problem). Everything is checked before one
-   * write, so
-   * a refused request changes nothing. Fails with 409 `conflict` if the ticket
-   * changed meanwhile.
+   * Changes only the fields sent: `isOpen`, `notes` (assignees and staff), and
+   * for staff `isContributive`, `assignees`, `title` and `problem`. Staff
+   * cannot mark their own ticket. Errors: 400 `assignee_unknown` or
+   * `problem_unknown`, and 409 `conflict` if the ticket changed meanwhile. A
+   * refused request changes nothing.
    */
   @Patch()
   update(

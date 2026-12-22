@@ -48,9 +48,8 @@ export function idRange({ from, to, before }: AuditFilter) {
 }
 
 /**
- * The global change feed reads the two existing audit collections, `revisions` and `settingRevisions`, newest first.
- * Each is read on its own (`{userId|actor, _id}`, `{entity, _id}` or `_id` indexes) and the two pages are merged here,
- * because a `$unionWith` followed by a sort could use neither collection's index.
+ * Each audit collection is read on its own and the pages are merged here,
+ * because a `$unionWith` followed by a sort cannot use either index.
  */
 @Injectable()
 export class AuditFeedRepository {

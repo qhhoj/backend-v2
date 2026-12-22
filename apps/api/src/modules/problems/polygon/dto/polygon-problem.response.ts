@@ -10,7 +10,10 @@ export class PolygonLatestPackageResponse {
   revision!: number | null;
   @ApiProperty({ enum: PACKAGE_STATES, enumName: 'PolygonPackageState' })
   state!: PackageState;
-  /** `full`: every test with its answer is in the package; `standard`: the tests are generated on a judge during the import. Null unless READY. */
+  /**
+   * `full`: every test with its answer is in the package; `standard`: the tests
+   * are generated on a judge during the import. Null unless READY.
+   */
   @ApiProperty({
     enum: POLYGON_PACKAGE_TYPES,
     enumName: 'PolygonPackageType',
@@ -40,7 +43,11 @@ export class PolygonProblemResponse {
   name!: string;
   /** Statement name (Vietnamese, else English, else any language); null when no statement is named. */
   title!: string | null;
-  /** Every statement language, sorted by name: with two or more, an import names the main one and maps or skips the others (`statementLanguages`); with two or more tutorials it names `tutorialLanguage`. */
+  /**
+   * Every statement language, sorted by name: with two or more, an import names
+   * the main one and maps or skips the others (`statementLanguages`); with two
+   * or more tutorials it names `tutorialLanguage`.
+   */
   statements!: PolygonStatementLanguageResponse[];
   owner!: string;
   /** Current revision of the problem on Polygon. */

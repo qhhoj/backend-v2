@@ -58,7 +58,10 @@ function deferredCheck() {
   return { authenticate, pass: (value = IDENTITY) => pass(value) };
 }
 
-/** Hello handling up to the Welcome: the online write after it never finishes, so the dispatcher never registers the session. */
+/**
+ * Hello handling up to the Welcome: the online write after it never finishes,
+ * so the dispatcher never registers the session.
+ */
 const welcomeOnly = {
   dispatch: { resume: () => Promise.resolve({ resume: [], abort: [] }) },
   judges: { markSessionOnline: () => new Promise(() => undefined) },

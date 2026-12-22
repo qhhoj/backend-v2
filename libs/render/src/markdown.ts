@@ -61,7 +61,11 @@ function spliceMath(
   );
 }
 
-/** Author HTML and formulas of a sanitized style, each under its own rules: blog formulas are trusted as KaTeX made them; statement formulas keep the statement allow-list they always had. */
+/**
+ * Author HTML and formulas of a sanitized style, each under its own rules: blog
+ * formulas are trusted as KaTeX made them; statement formulas keep the
+ * statement allow-list they always had.
+ */
 function sanitizeWithMath(
   rendered: string,
   style: RenderStyle,
@@ -74,7 +78,10 @@ function sanitizeWithMath(
   });
 }
 
-/** `sanitizeFormulaHtml` of each formula in one sanitizer pass: each formula is closed HTML, so joining them with a text separator gives the same pieces as one pass per formula, without the fixed cost of a pass per formula. */
+/**
+ * Sanitizes all formulas in one pass, which avoids the fixed cost of a pass per
+ * formula.
+ */
 export function sanitizeEach(formulas: string[], nonce: string): string[] {
   if (formulas.length < 2) return formulas.map(sanitizeFormulaHtml);
   const separator = `math-separator-${nonce}`;
@@ -95,9 +102,8 @@ const isCellOpen = (token: { type: string }) =>
   token.type === 'td_open' || token.type === 'th_open';
 
 /**
- * markdown-it's table rule within `env.tableCellsLeft`, padded short rows included. The rule reads only as many lines
- * as the cells left allow (the delimiter row's pipes bound the width); a table that reaches that line or lays out more
- * cells is refused before any cell is parsed inline or rendered. Tables that fit are laid out unchanged.
+ * Limits table cells through `env.tableCellsLeft`. A table over the limit is
+ * refused before any cell is parsed or rendered.
  */
 const withTableCellLimit =
   (table: BlockRule): BlockRule =>
@@ -135,7 +141,7 @@ function limitTableCells(markdown: MarkdownIt.MarkdownIt): void {
 }
 
 const MAX_HEADER_LEVEL = 6;
-/** Legacy `inc_header`: bare header tags shift by two (capped at h6 instead of producing h7/h8). */
+/** Shifts headers down two levels, capped at h6. */
 const shiftHeaders = (html: string) =>
   html.replace(
     /<(\/?)h([1-6])>/g,
@@ -161,9 +167,10 @@ function createMarkdown({
   allowsHtml: boolean;
   compactHeadings: boolean;
 }): MarkdownIt.MarkdownIt {
-  // No typographer: the old site kept straight quotes, `...` and `--` as written.
+  // No typographer, so straight quotes, `...` and `--` stay as written.
   const markdown = new MarkdownIt({ html: allowsHtml });
-  // Only text that came from the old site may use `##Input`; in text typed today `#include<x>` is code.
+  // Only styles with `compactHeadings` read `##Input` as a heading. Elsewhere
+  // `#include<x>` stays text.
   if (compactHeadings) {
     markdown.block.ruler.before(
       'heading',
@@ -234,9 +241,16 @@ const KIB = 1024;
 /** `user`-style budgets for text up to 8 KiB (a comment or ticket message at its length cap). */
 const USER_MATH_BYTES = 160 * KIB;
 const USER_HTML_BYTES = 320 * KIB;
-/** Formula parse work (user-macro tokens expanded plus parse-tree objects): about eight times what 8 KiB of ordinary formulas use before the formula output budget runs out. */
+/**
+ * Formula parse work (user-macro tokens expanded plus parse-tree objects):
+ * about eight times what 8 KiB of ordinary formulas use before the formula
+ * output budget runs out.
+ */
 const USER_MATH_WORK = 10_000;
-/** Table cells beyond one per source byte: a written cell takes at least one byte, so only padded short rows reach this. */
+/**
+ * Table cells beyond one per source byte: a written cell takes at least one
+ * byte, so only padded short rows reach this.
+ */
 const USER_EXTRA_TABLE_CELLS = 1024;
 
 type RenderLimits = {
@@ -246,7 +260,10 @@ type RenderLimits = {
   tableCells?: number;
 };
 
-/** Output and work budgets of one render. The `user` style (comments, ticket messages, profile and organization about) allows 160 KiB of formulas, 320 KiB of HTML and 10,000 units of formula parse work, more for longer text (16 and 32 bytes and one unit per source byte), and one table cell per source byte plus 1,024, so short text renders with bounded work and to bounded HTML. */
+/**
+ * Only the `user` style has tight formula, HTML and table budgets. They grow
+ * with the source length.
+ */
 function limitsOf(text: string, style: RenderStyle): RenderLimits {
   if (style !== 'user') return { html: MAX_HTML_BYTES };
   const sourceBytes = Buffer.byteLength(text);
@@ -276,7 +293,11 @@ const assertWithinMarkupLimits = (html: string): void => {
     );
 };
 
-/** Statement Markdown → HTML; sanitized unless `style` is `problem-full`. Sanitized styles sanitize the author's HTML with formulas held aside and spliced in afterwards, never sharing the author's sanitizer pass. Throws `RenderLimitError` when the markup is too large or too deeply nested. `problemLinks` turns `#C` into an anchor for the problem labelled C. */
+/**
+ * Sanitized unless `style` is `problem-full`. Formulas are spliced in after the
+ * author's HTML is sanitized. Throws `RenderLimitError` on markup that is too
+ * large or deep.
+ */
 export function renderMarkdown(
   text: string,
   style: RenderStyle,

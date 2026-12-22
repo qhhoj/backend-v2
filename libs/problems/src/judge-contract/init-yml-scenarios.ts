@@ -2,8 +2,8 @@ import { EMPTY_TEST_CASE } from '@libs/database';
 import type { ProblemData, ProblemTestCase } from '@libs/database';
 
 /**
- * Problem data the backend's writer turns into init.yml, one class of the backend-judge contract each: case plans
- * (batches, pretests, points, limits), checkers and their arguments, graders, and names that must stay strings.
+ * Problem data for the backend-judge contract, one scenario for each class of
+ * `init.yml` input.
  */
 export interface InitYmlScenario {
   name: string;

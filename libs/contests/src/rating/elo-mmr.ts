@@ -1,6 +1,9 @@
 import { pythonRound } from '@libs/judging';
 
-/** Legacy `judge/ratings.py` (Elo-MMR), ported line for line; goldens from the Python pin it. */
+/**
+ * Elo-MMR ratings. Golden tests pin the results, so keep the order of the
+ * floating point operations.
+ */
 const BETA2 = 328.33 ** 2;
 export const RATING_INIT = 1200;
 export const MEAN_INIT = 1500;
@@ -37,7 +40,7 @@ export interface RatingOutput {
   performance: number;
 }
 
-/** Legacy `tie_ranker` over rows already sorted best first. */
+/** Ties share the average of their places. `sorted` must be best first. */
 export function tieRanks<Row>(
   sorted: readonly Row[],
   same: (left: Row, right: Row) => boolean,
@@ -61,7 +64,10 @@ const evalTanhs = (terms: readonly TanhTerm[], point: number): number =>
     0,
   );
 
-/** Legacy `solve`: bisection down to a width of 2, then linear interpolation, clamped to the bounds. */
+/**
+ * Bisects to a width of 2, then interpolates linearly. The result stays within
+ * the bounds.
+ */
 export function solve(
   terms: readonly TanhTerm[],
   target: number,
@@ -87,7 +93,6 @@ export function solve(
 }
 
 const varianceCache = [VAR_INIT];
-/** Legacy `get_var`: the variance after `timesRanked` contests. */
 function varianceAfter(timesRanked: number): number {
   while (timesRanked >= varianceCache.length)
     varianceCache.push(
@@ -98,13 +103,12 @@ function varianceAfter(timesRanked: number): number {
   return varianceCache[timesRanked];
 }
 
-/** Legacy `recalculate_ratings`; inputs in ranking order. */
+/** `inputs` must be in ranking order. */
 export function recalculateRatings(
   inputs: readonly RatingInput[],
 ): RatingOutput[] {
   const count = inputs.length;
   const timesRanked = inputs.map(({ history }) => history.length);
-  // Legacy pre-multiplies delta by TANH_C.
   const delta = timesRanked.map(
     (times) =>
       TANH_C * Math.sqrt(varianceAfter(times) + VAR_PER_CONTEST + BETA2),

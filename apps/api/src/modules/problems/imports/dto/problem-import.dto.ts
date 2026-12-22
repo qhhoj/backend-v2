@@ -32,7 +32,12 @@ export class PolygonImportQueryDto {
   @IsOptional()
   @IsIn(IMPORT_MODES)
   mode: ImportMode = 'create';
-  /** Slug of the organization a created problem belongs to: private to it, code with its prefix, charged to its quota; needs the rights of `POST /organizations/{slug}/problems` instead of `judge.add_problem`. Ignored by `update`. */
+  /**
+   * Slug of the organization a created problem belongs to: private to it, code
+   * with its prefix, charged to its quota; needs the rights of
+   * `POST /organizations/{slug}/problems` instead of `judge.add_problem`.
+   * Ignored by `update`.
+   */
   @IsOptional() @IsString() organization?: string;
   /** Author user ids; repeat the parameter. */
   @IsOptional()
@@ -63,7 +68,11 @@ export class PolygonImportQueryDto {
   points?: number;
   /** Polygon language of the statement stored as the base statement. */
   @IsOptional() @IsString() @MaxLength(30) mainStatementLanguage?: string;
-  /** Mapping `<polygon language>=<site language>` (`en` or `vi`) for translations, or `<polygon language>=skip` to leave a statement out; repeat the parameter. Every statement but the main one needs an entry. */
+  /**
+   * Mapping `<polygon language>=<site language>` (`en` or `vi`) for
+   * translations, or `<polygon language>=skip` to leave a statement out; repeat
+   * the parameter. Every statement but the main one needs an entry.
+   */
   @IsOptional()
   @Transform(toArray)
   @Matches(LANGUAGE_PAIR, { each: true })

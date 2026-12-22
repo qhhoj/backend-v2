@@ -55,11 +55,18 @@ const FULL_RELOAD_MS = 10 * MINUTE_MS;
 /** Re-reads a minute of overlap: merging by id makes a repeated row harmless, and a clock gap cannot lose one. */
 const TICK_OVERLAP_MS = MINUTE_MS;
 
-/** The first tick and every tenth minute read all rows; a count first keeps a contest that outgrew the cap from loading them. */
+/**
+ * The first tick and every tenth minute read all rows; a count first keeps a
+ * contest that outgrew the cap from loading them.
+ */
 const isFullRead = (session: FeedSession, now: Date): boolean =>
   session.since === null || now.getTime() - session.loadedAt > FULL_RELOAD_MS;
 
-/** A release applies to the freeze that was current when it was made: a key released before the freeze began (or before an editor raised the freeze minutes) is cut again. */
+/**
+ * A release applies to the freeze that was current when it was made: a key
+ * released before the freeze began (or before an editor raised the freeze
+ * minutes) is cut again.
+ */
 const isReleasedForFreeze = (
   releasedAt: Date | null,
   freeze: Date | null,
@@ -119,7 +126,11 @@ export class FeedService {
     @Inject(TUNING) private readonly tuning: FeedTuning,
   ) {}
 
-  /** Gated: `frozen-until-release`, not released for the current freeze, and the contest frozen now (a freeze outlives the end until an editor lifts it). With a `session` this is one stream tick. */
+  /**
+   * Gated: `frozen-until-release`, not released for the current freeze, and the
+   * contest frozen now (a freeze outlives the end until an editor lifts it).
+   * With a `session` this is one stream tick.
+   */
   async eventsFor(
     context: FeedContext,
     now = new Date(),
@@ -179,7 +190,10 @@ export class FeedService {
       );
   }
 
-  /** No session: the whole contest. A session: all of it on the first tick, then only the rows submitted or judged since. */
+  /**
+   * No session: the whole contest. A session: all of it on the first tick, then
+   * only the rows submitted or judged since.
+   */
   private async submissionsOf(
     contestId: string,
     now: Date,

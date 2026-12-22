@@ -10,7 +10,10 @@ export const SHORT_CODE_LENGTH = 6;
 /** Codes staff choose themselves. */
 export const CUSTOM_SHORT_CODE_PATTERN = /^[a-z0-9-]{3,32}$/;
 
-/** A short URL for a same-site path. `isAuto` links (made for any signed-in user) are unique per path; staff links with chosen codes are not. */
+/**
+ * A short URL for a same-site path. `isAuto` links (made for any signed-in
+ * user) are unique per path; staff links with chosen codes are not.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'shortLinks' })
 export class ShortLink {
   @IdProp() _id!: string;

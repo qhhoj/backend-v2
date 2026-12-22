@@ -16,7 +16,11 @@ export class FlatpagesController {
    * Read a site page by URL
    *
    * @remarks
-   * Public. Returns a static page (for example `/about`) found by the path after `/pages/`, nested paths included; the path is normalised. Pages marked `registrationRequired` need a signed-in caller. Errors: 404 `not_found`, 401 `unauthorized`. Not shared-cacheable (`private, no-cache`) because the answer depends on the session.
+   * Public. Returns a static page (for example `/about`) found by the path
+   * after `/pages/`, nested paths included; the path is normalised. Pages
+   * marked `registrationRequired` need a signed-in caller. Errors: 404
+   * `not_found`, 401 `unauthorized`. Not shared-cacheable (`private, no-cache`)
+   * because the answer depends on the session.
    */
   @ApiParam({
     name: 'path',

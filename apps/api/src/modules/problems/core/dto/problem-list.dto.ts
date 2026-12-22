@@ -24,7 +24,10 @@ export type ProblemStatus = (typeof PROBLEM_STATUSES)[number];
 
 /** The filters shared by the list and the random pick. */
 export class ProblemFilterQueryDto {
-  /** Words separated by spaces (first 8 used); each must be a substring of the code or any title, ignoring case and Vietnamese accents. */
+  /**
+   * Words separated by spaces (first 8 used); each must be a substring of the
+   * code or any title, ignoring case and Vietnamese accents.
+   */
   @IsOptional()
   @IsString()
   @MaxLength(100)
@@ -51,15 +54,29 @@ export class ProblemFilterQueryDto {
   @IsOptional() @Type(() => Number) @IsInt() pointsMax?: number;
   /** true: only problems with a published editorial; false: only problems without one. */
   @IsOptional() @Transform(toBoolean) @IsBoolean() hasEditorial?: boolean;
-  /** `false`: only problems the viewer has not solved; `true`: only solved ones (an AC with every case point). Anonymous viewers have solved nothing. */
+  /**
+   * `false`: only problems the viewer has not solved; `true`: only solved ones
+   * (an AC with every case point). Anonymous viewers have solved nothing.
+   */
   @IsOptional() @Transform(toBoolean) @IsBoolean() solved?: boolean;
   /** Only problems this user authored; viewers with `judge.edit_all_problem` also get the problems the user curates. */
   @IsOptional() @LowercaseUuid() @IsUUID('7') authorId?: string;
-  /** true: only suggested problems still awaiting review (a suggester set, not public, so pair it with `visibility=private` or `all`); false: only the rest. */
+  /**
+   * true: only suggested problems still awaiting review (a suggester set, not
+   * public, so pair it with `visibility=private` or `all`); false: only the
+   * rest.
+   */
   @IsOptional() @Transform(toBoolean) @IsBoolean() suggested?: boolean;
-  /** true: only problems the viewer may edit (the admin screen's index, with `visibility=all`), whatever contest the viewer is in; false: only the others. */
+  /**
+   * true: only problems the viewer may edit (the admin screen's index, with
+   * `visibility=all`), whatever contest the viewer is in; false: only the
+   * others.
+   */
   @IsOptional() @Transform(toBoolean) @IsBoolean() editable?: boolean;
-  /** `unfinished`: only problems the viewer may edit that lack a statement or scored test cases (the admin list's readiness filter). */
+  /**
+   * `unfinished`: only problems the viewer may edit that lack a statement or
+   * scored test cases (the admin list's readiness filter).
+   */
   @ApiPropertyOptional({ enum: PROBLEM_STATUSES, enumName: 'ProblemStatus' })
   @IsOptional()
   @IsIn(PROBLEM_STATUSES)

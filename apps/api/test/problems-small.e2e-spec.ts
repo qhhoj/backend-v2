@@ -27,7 +27,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from problems-meta.e2e-spec.ts
 {
   const META = '/api/internal/problems/meta';
   const metaOf = (response: { body: unknown }) =>
@@ -88,7 +87,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from problems-rescore.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
 
@@ -134,7 +132,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from problems-viewer-status.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
   type ListBody = {

@@ -33,7 +33,11 @@ export function ticketEventData(event: TicketEvent): TicketEventResponse {
   };
 }
 
-/** The `ticket-events` channel. Access depends on the ticket (creator, assignees, linked problem), so each event reads the ticket once and every candidate stream is judged by `TicketAccess.canSee`. */
+/**
+ * The `ticket-events` channel. Access depends on the ticket (creator,
+ * assignees, linked problem), so each event reads the ticket once and every
+ * candidate stream is judged by `TicketAccess.canSee`.
+ */
 @Injectable()
 export class TicketStreamsService implements EventChannel {
   readonly name = 'ticket';
@@ -140,7 +144,10 @@ export class TicketStreamsService implements EventChannel {
     if (listeners?.size === 0) this.byTicket.delete(entry.ticketId);
   }
 
-  /** The viewer's permissions are refreshed; a single-ticket stream closes once the ticket is unreadable or gone (the feed just stops receiving it). */
+  /**
+   * The viewer's permissions are refreshed; a single-ticket stream closes once
+   * the ticket is unreadable or gone (the feed just stops receiving it).
+   */
   async recheck(
     entry: TicketStream,
     principal: Principal | null,

@@ -22,7 +22,10 @@ export class ContestExportService {
     @Inject(TUNING) private readonly tuning: ContestExportTuning,
   ) {}
 
-  /** `submissions.csv` first, then `sources/<problem code>/<submission id>.<ext>` for every row whose problem was not deleted since the contest (a deleted problem's sources are for their owners and staff only, and the zip goes to any editor). The previous zip goes first; the new one is written beside it and renamed into place. Returns the entry count. */
+  /**
+   * Skips sources of problems deleted since the contest, because the zip goes
+   * to any editor and those sources are only for owners and staff.
+   */
   async prepare({ contestId }: ContestExportJob): Promise<number> {
     const root = this.env.contestDataRoot;
     if (!root)

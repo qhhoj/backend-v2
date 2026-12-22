@@ -15,9 +15,12 @@ import {
 } from 'class-validator';
 import { trim } from '../../../shared/dto/transforms';
 
-/** Legacy `auth_group.name` max_length. */
+/** Longest role name. */
 export const GROUP_NAME_MAX_LENGTH = 150;
-/** More than the catalog holds, with room for legacy codenames. */
+/**
+ * More than the permission catalog holds, to leave room for codenames from
+ * imported rows.
+ */
 const MAX_PERMISSIONS = 200;
 const MAX_GROUPS = 100;
 
@@ -62,12 +65,15 @@ export class UpdateGroupDto extends PartialType(
   @Codenames()
   addPermissions?: string[];
 
-  /** Codenames to take away, legacy ones included. */
+  /** Codenames to take away, including ones that the catalog does not list. */
   @Codenames()
   removePermissions?: string[];
 }
 
-/** Changes to a user's access, not a snapshot: a role granted meanwhile (organization creation adds `Org Admin`) is kept. Absent fields stay. */
+/**
+ * Changes to a user's access, not a snapshot: a role granted meanwhile
+ * (organization creation adds `Org Admin`) is kept. Absent fields stay.
+ */
 export class ChangeUserAccessDto {
   @RoleIds()
   addGroups?: string[];
@@ -79,7 +85,7 @@ export class ChangeUserAccessDto {
   @Codenames()
   addPermissions?: string[];
 
-  /** Codenames to take away, legacy ones included. */
+  /** Codenames to take away, including ones that the catalog does not list. */
   @Codenames()
   removePermissions?: string[];
 

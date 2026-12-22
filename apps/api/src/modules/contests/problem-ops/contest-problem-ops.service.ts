@@ -13,7 +13,6 @@ import { ContestViewerService } from '../core/contest-viewer.service';
 import type { QueuedResponse } from '../core/dto/queued.response';
 import type { ContestProblemRejudgeDto } from './dto/contest-problem-ops.dto';
 
-/** Legacy contest admin per-problem `rejudge_view` and `rescore_view`, for contest editors. */
 @Injectable()
 export class ContestProblemOpsService {
   constructor(
@@ -24,7 +23,10 @@ export class ContestProblemOpsService {
     private readonly rescores: JobProducer<ContestRescoreJob>,
   ) {}
 
-  /** The bulk-rejudge rules (limit, locked, in-flight, dry run) over the problem's submissions in this contest only; logged like every batch. */
+  /**
+   * The bulk-rejudge rules (limit, locked, in-flight, dry run) over the
+   * problem's submissions in this contest only; logged like every batch.
+   */
   async rejudge(
     principal: Principal,
     key: string,

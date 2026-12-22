@@ -94,7 +94,11 @@ export class ReplayService {
     private readonly replayJobs: JobProducer<ContestReplayJob>,
   ) {}
 
-  /** The gate runs before anything is read or queued. No servable head answers `building` after queueing at most one build. Every refusal carries `issues[].code`. */
+  /**
+   * The gate runs before anything is read or queued. No servable head answers
+   * `building` after queueing at most one build. Every refusal carries
+   * `issues[].code`.
+   */
   read(
     principal: Principal | null,
     key: string,
@@ -111,7 +115,10 @@ export class ReplayService {
     });
   }
 
-  /** Ended contests only (the worker builds nothing earlier); waits for the settle time when the end is recent. The editor's budget is given back when nothing was queued (a build that has not started yet will read current data) or the queue failed (503 `replay_unavailable`). */
+  /**
+   * Ended contests only. The editor's budget is given back when nothing was
+   * queued or the queue failed.
+   */
   rebuild(
     principal: Principal,
     key: string,
@@ -213,7 +220,10 @@ export class ReplayService {
     };
   }
 
-  /** Participant and problem indexes are positions in chunk 0's lists, so a chunk of another build would put events on the wrong rows. */
+  /**
+   * Participant and problem indexes are positions in chunk 0's lists, so a
+   * chunk of another build would put events on the wrong rows.
+   */
   private assertSameBuild(
     head: StoredReplayHead,
     build: string | undefined,

@@ -3,9 +3,9 @@ import type { UserDocument, UsersRepository } from '../users/users.repository';
 import type { SessionData } from './session.service';
 
 /**
- * Whether a session still stands for `user`: the user is active and has revoked no credential since it was issued, and
- * an impersonation's impersonator is still an active superuser at the epoch it started under. The guard checks it on
- * every request and the event streams on every recheck.
+ * A session stands while the user is active with an unchanged credential epoch.
+ * An impersonation also needs its impersonator to still be a superuser at the
+ * same epoch.
  */
 export async function sessionCurrent(
   users: Pick<UsersRepository, 'findById'>,

@@ -7,7 +7,9 @@ import { codePointLength, MAX_SOURCE_LENGTH } from './submission.schema';
 @Schema({ ...baseSchemaOptions, collection: 'submissionSources' })
 export class SubmissionSource {
   @Prop({ type: MongooseSchema.Types.UUID, required: true }) _id!: string;
-  /** Counted in code points, like the DTO and legacy Python `len`; `maxlength` would count UTF-16 units. */
+  /**
+   * Counted in code points, like the DTO. `maxlength` would count UTF-16 units.
+   */
   @Prop({
     required: true,
     validate: {

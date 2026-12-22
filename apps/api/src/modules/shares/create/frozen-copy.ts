@@ -45,14 +45,20 @@ export interface CopySource {
   caseCount: number | null;
 }
 
-/** Only a finished run may be copied: judged (`D`) or failed to compile (`CE`), never an internal error, an abort or a held final submission. */
+/**
+ * Only a finished run may be copied: judged (`D`) or failed to compile (`CE`),
+ * never an internal error, an abort or a held final submission.
+ */
 export const isShareable = (
   submission: Pick<Submission, 'status' | 'result'>,
 ): boolean =>
   (SHAREABLE_STATUSES as readonly string[]).includes(submission.status) &&
   !isInternalError(submission);
 
-/** The visitor's case rule (no edit rights, no source access), so a problem that hides case results keeps hiding them; a deleted problem shows totals only. */
+/**
+ * The visitor's case rule (no edit rights, no source access), so a problem that
+ * hides case results keeps hiding them; a deleted problem shows totals only.
+ */
 export const copyCaseUnit = (
   problem: CopySource['problem'],
 ): CaseVisibility['cases'] =>

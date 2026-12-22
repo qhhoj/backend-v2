@@ -6,10 +6,13 @@ const COMPACT_HASHES = /^#{1,6}(?=[^\s#])/;
 /** A C/C++ preprocessor word right after the hashes: `#include<x>` is pasted code, not a heading. */
 const PREPROCESSOR_WORD =
   /^#+(?:include|define|pragma|ifdef|ifndef|endif|if|else|elif|undef|import|using)(?![A-Za-z0-9_])/;
-/** Closing hashes, which the old site dropped whether or not a space preceded them. */
+/** Closing hashes are dropped, with or without a space before them. */
 const CLOSING_HASHES = /#+[ \t]*$/;
 
-/** A legacy heading written without the space after its hashes (`##Input` is an h2, shifted to h4 like any heading); the old site's Markdown accepted it. Not when the line opens with a known `#C` problem reference. */
+/**
+ * Reads `##Input` without a space as a heading, as rows imported from the old
+ * site need. A line that opens with a `#C` problem reference is not one.
+ */
 export function compactHeadingRule(
   state: MarkdownIt.StateBlock,
   startLine: number,

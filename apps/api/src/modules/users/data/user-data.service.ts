@@ -117,7 +117,6 @@ export class UserDataService {
     return { stream, filename: `${user.username}-data.zip` };
   }
 
-  /** Legacy `UserDataMixin`: off without a root, hidden from muted users. */
   private async exporter(principal: Principal) {
     const root = this.env.userDataRoot;
     const user = await this.users.findById(principal.userId);

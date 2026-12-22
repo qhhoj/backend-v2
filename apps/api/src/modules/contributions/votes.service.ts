@@ -17,7 +17,10 @@ interface VoteRequest {
   ownerIds: readonly string[];
 }
 
-/** Legacy `vote_blog`/`vote_comment` gates, changeable and withdrawable votes. Callers check first that the voter may see the target (404) and, for comments, that it is not hidden. */
+/**
+ * Callers must check first that the voter can see the target and that a comment
+ * is not hidden.
+ */
 @Injectable()
 export class VotesService {
   constructor(

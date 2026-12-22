@@ -5,12 +5,18 @@ import { PLAIN_OBJECT } from '../schema';
 const UUID = MongooseSchema.Types.UUID;
 export const POLYGON_SYNC_RESULTS = ['ok', 'failed'] as const;
 export type PolygonSyncResult = (typeof POLYGON_SYNC_RESULTS)[number];
-/** What an import does with a Polygon statement other than the main one: store it as the `en` or `vi` translation, or leave it out. */
+/**
+ * What an import does with a Polygon statement other than the main one: store
+ * it as the `en` or `vi` translation, or leave it out.
+ */
 export const STATEMENT_LANGUAGE_CHOICES = ['en', 'vi', 'skip'] as const;
 export type StatementLanguageChoice =
   (typeof STATEMENT_LANGUAGE_CHOICES)[number];
 
-/** Settings a setter may change on QHHOJ after an import: a sync keeps each one edited since the last import (unless told to overwrite it). `checker` is the checker, its arguments and source; `grader` the grader, its arguments, interactor or grader source and header. */
+/**
+ * Settings that a setter may change after an import. A sync keeps each one
+ * edited since the last import, unless told to overwrite it.
+ */
 export const SYNCED_SETTINGS = [
   'timeLimit',
   'memoryLimit',
@@ -39,7 +45,10 @@ export class PolygonImportOptions {
   @Prop({ required: true }) maxCases!: number;
 }
 
-/** A problem imported from Polygon: where it came from and how the last sync went. Removed by an unlink; the content stays. */
+/**
+ * A problem imported from Polygon: where it came from and how the last sync
+ * went. Removed by an unlink; the content stays.
+ */
 @Schema({ _id: false })
 export class PolygonLink {
   @Prop({ required: true }) problemId!: number;
@@ -50,10 +59,17 @@ export class PolygonLink {
   @Prop({ required: true }) packageId!: number;
   /** Polygon's build time of that package; null for links written before it was recorded. */
   @Prop({ type: Date, default: null }) packageCreatedAt!: Date | null;
-  /** The settings as the last successful import took them from the package, kept ones included; a sync compares the problem with them to find local edits. Null on links written before it was recorded (a sync then reads the revisions since the last import). */
+  /**
+   * The settings as the last successful import took them, which a sync compares
+   * with the problem to find local edits. Null on older links, and a sync then
+   * reads the revisions since that import.
+   */
   @Prop({ type: Object, default: null })
   importedSettings!: SyncedSettingFingerprints | null;
-  /** Statement title the last successful import took from the package; null for links written before it was recorded. */
+  /**
+   * Statement title the last successful import took from the package; null for
+   * links written before it was recorded.
+   */
   @Prop({ type: String, default: null }) title!: string | null;
   @Prop({ type: Date, required: true }) linkedAt!: Date;
   /** Requester of automatic syncs (their markup permission is checked as for a manual one). */
@@ -62,7 +78,10 @@ export class PolygonLink {
   @Prop({ type: String, default: null, enum: [...POLYGON_SYNC_RESULTS, null] })
   lastSyncResult!: PolygonSyncResult | null;
   @Prop({ type: String, default: null }) lastSyncError!: string | null;
-  /** The last failure as a code (`PolygonImportErrorCode`) and the parameters its text needs; null after a success and on failures recorded before codes. */
+  /**
+   * The last failure as a code (`PolygonImportErrorCode`) and the parameters
+   * its text needs; null after a success and on failures recorded before codes.
+   */
   @Prop({ type: String, default: null }) lastSyncErrorCode!: string | null;
   @Prop({ type: MongooseSchema.Types.Mixed, default: null })
   lastSyncErrorParams!: Record<string, unknown> | null;

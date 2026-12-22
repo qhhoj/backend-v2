@@ -15,13 +15,11 @@ export class ProblemBulkVisibilityController {
    * Publish or unpublish problems in bulk
    *
    * @remarks
-   * Needs `judge.change_public_visibility`. Applies `isPublic` to each listed
-   * problem exactly as `PATCH /problems/{code}` would: the caller needs edit
-   * rights on each, every change writes a revision and rescores. With
-   * `setDateToNow` a publish also sets the publication date to now (needs
-   * `judge.edit_all_problem`). A refused problem is reported as `failed` with
-   * the PATCH's error code (`internal_error` for an unexpected failure) and does not stop the others. Limited to 20 runs per
-   * hour per user (429 `rate_limited`).
+   * Requires `judge.change_public_visibility` and edit rights on each problem.
+   * Applies `isPublic` as `PATCH /problems/{code}` does. `setDateToNow` also
+   * needs `judge.edit_all_problem`. A refused problem is reported as `failed`
+   * with its error code (`internal_error` if unexpected) and does not stop the
+   * others. Limited to 20 runs per hour (429 `rate_limited`).
    */
   @RequirePermission('judge.change_public_visibility')
   @Post('visibility')

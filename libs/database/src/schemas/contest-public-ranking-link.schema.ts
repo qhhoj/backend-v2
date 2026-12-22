@@ -8,7 +8,10 @@ export const RANKING_LINK_TOKEN_PATTERN = /^[A-Za-z0-9]{18}$/;
 export const RANKING_LINK_STATUSES = ['public', 'private'] as const;
 export const RANKING_LINK_EXPIRY_MODES = ['U', 'M', 'D', 'A'] as const;
 
-/** Tokens stay plain (editors read the link back, as in legacy); 107 bits plus the per-IP miss limit make guessing pointless. */
+/**
+ * Tokens are stored plain, because editors read the link back. Their 107 bits
+ * and the miss limit per IP make guessing pointless.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'contestPublicRankingLinks' })
 export class ContestPublicRankingLink {
   @IdProp() _id!: string;

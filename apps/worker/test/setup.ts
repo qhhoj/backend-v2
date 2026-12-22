@@ -34,9 +34,16 @@ export async function setupWorkerTest({
   tuning: replaced = {},
   seedBeforeBoot,
 }: {
-  /** Parts of the worker tuning to replace; the whole object is `tuning` on the result, which a spec may change mid-run. */
+  /**
+   * Overrides parts of the worker tuning. A test may change `tuning` on the
+   * result mid-run.
+   */
   tuning?: Partial<WorkerTuning>;
-  /** Runs against the empty database and Redis before the module boots (no indexes yet, a queued job already waiting); Redis is then not flushed after boot. */
+  /**
+   * Runs against the empty database and Redis before the module boots (no
+   * indexes yet, a queued job already waiting); Redis is then not flushed after
+   * boot.
+   */
   seedBeforeBoot?: (mongoUri: string) => Promise<void>;
   /** Extra environment variables (e.g. render limits), applied before the module compiles. */
   env?: Record<string, string>;

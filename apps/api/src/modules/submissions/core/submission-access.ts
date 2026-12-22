@@ -9,9 +9,9 @@ import type {
 } from '@libs/database';
 import type { ProblemAccessView } from '../../problems/core/problem-access';
 
-/** Legacy `DMOJ_SUBMISSION_SOURCE_VISIBILITY = 'all-solved'`: what a problem's `F` (follow the site) means. */
+/** The site-wide source visibility that a problem's `F` setting follows. */
 export const SITE_SOURCE_VISIBILITY = 'S';
-/** Legacy `get_searchable_status_codes`: only staff may filter by these. */
+/** Only staff may filter by these status codes. */
 const STAFF_ONLY_CODES: ReadonlySet<string> = new Set([
   'IE',
   'QU',
@@ -23,7 +23,11 @@ const STAFF_ONLY_CODES: ReadonlySet<string> = new Set([
 
 export type DetailAccess = 'granted' | 'denied' | 'if-solved';
 
-/** Whether the viewer may read a submission's source: `sign_in` for visitors, `solve_first` until an `if-solved` viewer has solved the problem, `hidden` when `detailAccess` denies it. */
+/**
+ * Whether the viewer may read a submission's source: `sign_in` for visitors,
+ * `solve_first` until an `if-solved` viewer has solved the problem, `hidden`
+ * when `detailAccess` denies it.
+ */
 export const SOURCE_ACCESS = [
   'granted',
   'sign_in',
@@ -52,7 +56,10 @@ export const sourceVisibilityOf = (
     ? SITE_SOURCE_VISIBILITY
     : problem.submissionSourceVisibility;
 
-/** Legacy `Submission.can_see_detail`; contest editors see every submission of their contest, and a suggester only on problems they may edit (`canEdit`), not the whole suggestion pool. `if-solved`: granted once the viewer has solved the problem (`IS_SOLVED`: every case point earned). */
+/**
+ * Contest editors see every submission of their contest, but a problem
+ * suggester sees only problems they can edit, not the whole suggestion pool.
+ */
 export function detailAccess(
   principal: Principal,
   { ownerId, problem, canEdit, isContestEditor }: DetailAccessFacts,
@@ -72,7 +79,11 @@ export function detailAccess(
     : 'denied';
 }
 
-/** The source rule on top of `detailAccess`: never for visitors, and an `if-solved` grant needs the viewer to have solved the problem (`hasSolved`, by `IS_SOLVED`). */
+/**
+ * The source rule on top of `detailAccess`: never for visitors, and an
+ * `if-solved` grant needs the viewer to have solved the problem (`hasSolved`,
+ * by `IS_SOLVED`).
+ */
 export function sourceAccessOf(
   principal: Principal | null,
   access: DetailAccess,
@@ -134,7 +145,10 @@ export const isInternalError = ({
 }: Pick<Submission, 'status' | 'result'>): boolean =>
   status === 'IE' || result === 'IE';
 
-/** The only gate on a submission's `error` text: an internal error's message reaches the problem's editors alone (`ProblemAccess.canEdit`, the staff-actions rule), even the submitter sees null; a compile log or compiler warnings reach whoever may see the submission. */
+/**
+ * The only gate on `error`. An internal error's message reaches only problem
+ * editors, and compile messages reach anyone who sees the submission.
+ */
 export const shownError = (
   submission: Pick<Submission, 'status' | 'result' | 'error'>,
   canEdit: boolean,
@@ -158,10 +172,8 @@ export interface ListCaseFacts {
 }
 
 /**
- * The submission page's case rule for one list row, kept narrower where a row cannot be checked cheaply: signed-in
- * viewers only, `if-solved` counts as denied, and another user's contest submission shows nothing to anyone but the
- * problem's editors and `judge.view_all_submission` (the detail page would also need the contest's list open and not
- * frozen, which the list does not look up per row). Do not loosen this without adding that contest check.
+ * Stricter than the submission page, because a row does not look up the contest
+ * list. Do not loosen it without adding that check.
  */
 export function listCaseUnit(
   principal: Principal | null,
@@ -194,7 +206,10 @@ export interface BatchSummary {
   total: number;
 }
 
-/** Legacy `make_batch`: per batch the smallest points, the largest total and the first non-AC status. */
+/**
+ * Per batch, the smallest points, the largest total and the first status that
+ * is not AC.
+ */
 export function batchSummaries(
   cases: readonly SubmissionCase[],
 ): BatchSummary[] {
@@ -253,7 +268,6 @@ export interface SubmissionActions {
   canShare: boolean;
 }
 
-/** Legacy `abort_submission`: `judge.abort_any_submission`, or the owner until an admin rejudges the submission. */
 export const mayAbortSubmission = (
   principal: Principal,
   {
@@ -264,28 +278,25 @@ export const mayAbortSubmission = (
   hasPermission(principal, 'judge.abort_any_submission') ||
   (isOwner && rejudgedDate === null);
 
-/** Legacy `is_rejudgeable_by`: the permission and edit rights on the problem. */
 export const mayRejudgeSubmission = (
   principal: Principal,
   canEditProblem: boolean,
 ): boolean =>
   canEditProblem && hasPermission(principal, 'judge.rejudge_submission');
 
-/** Legacy `is_rejectable_by`: the permission and edit rights on the problem. */
 export const mayRejectSubmission = (
   principal: Principal,
   canEditProblem: boolean,
 ): boolean =>
   canEditProblem && hasPermission(principal, 'judge.reject_submission');
 
-/** Legacy `judge.lock_submission` on the submission form, with edit rights on the problem. */
 export const mayLockSubmission = (
   principal: Principal,
   canEditProblem: boolean,
 ): boolean =>
   canEditProblem && hasPermission(principal, 'judge.lock_submission');
 
-/** Legacy submission admin (`judge.change_submission`) with edit rights on the problem: the manual score override. */
+/** Gates the manual score override. */
 export const mayOverrideSubmissionScore = (
   principal: Principal,
   canEditProblem: boolean,
@@ -301,7 +312,11 @@ export const UNJUDGED_STATUSES: readonly SubmissionStatus[] = [
 const isJudged = (status: SubmissionStatus): boolean =>
   !UNJUDGED_STATUSES.includes(status);
 
-/** The share route's synchronous rules (owner only, judged or compile error, text source); the contest and source-visibility refusals come from the route itself. */
+/**
+ * The share route's synchronous rules (owner only, judged or compile error,
+ * text source); the contest and source-visibility refusals come from the route
+ * itself.
+ */
 const mayShareSubmission = ({
   isOwner,
   status,
@@ -309,7 +324,10 @@ const mayShareSubmission = ({
 }: SubmissionActionFacts): boolean =>
   isOwner && (status === 'D' || status === 'CE') && !isFileOnlyLanguage;
 
-/** The action flags a viewer may use on one submission; each is the rule its action endpoint checks. A visitor may use none. */
+/**
+ * The action flags a viewer may use on one submission; each is the rule its
+ * action endpoint checks. A visitor may use none.
+ */
 export function submissionActions(
   principal: Principal | null,
   facts: SubmissionActionFacts,

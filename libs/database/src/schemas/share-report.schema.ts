@@ -17,7 +17,10 @@ export type ShareReportReason = (typeof SHARE_REPORT_REASONS)[number];
 /** Reports outlive their share at most this long. */
 export const SHARE_REPORT_RETENTION_SECONDS = 180 * 24 * 60 * 60;
 
-/** One user's report of one share, the comment-report pattern: `open` until staff settle every open report of the code at once, share gone or not. */
+/**
+ * One user's report of one share, the comment-report pattern: `open` until
+ * staff settle every open report of the code at once, share gone or not.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'shareReports' })
 export class ShareReport {
   @IdProp() _id!: string;

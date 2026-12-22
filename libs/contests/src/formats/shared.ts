@@ -11,7 +11,6 @@ import type {
 export const secondsSince = (start: Date, date: Date): number =>
   Math.max(0, (date.getTime() - start.getTime()) / 1000);
 
-/** Legacy `round(score, points_precision)`. */
 export const roundScore = (score: number, precision: number): number =>
   pythonRound(score, precision);
 
@@ -36,7 +35,10 @@ export function rowsByProblem(
   return groups;
 }
 
-/** Legacy `MAX(points)` and the earliest submission reaching it (`MIN(date) WHERE points = MAX`). `rows` are oldest first. */
+/**
+ * The best points and the earliest submission that reaches them. `rows` must be
+ * oldest first.
+ */
 export function bestOf(rows: readonly ScoringRow[]): {
   points: number;
   date: Date;
@@ -48,7 +50,7 @@ export function bestOf(rows: readonly ScoringRow[]): {
   };
 }
 
-/** Legacy tries exclude IE, CE and rows without a result. */
+/** IE, CE and unjudged rows are not tries. */
 export const isTry = (scored: ScoringRow): boolean =>
   scored.result !== null && scored.result !== 'IE' && scored.result !== 'CE';
 
@@ -66,7 +68,10 @@ export const unfrozen = (live: {
   frozenFormatData: live.formatData,
 });
 
-/** Legacy `validate`: null, or an object of known keys whose values have the default's type and pass `isValid`. */
+/**
+ * Accepts no config, or an object whose known keys have the default's type and
+ * pass `isValid`.
+ */
 export function parseKnownConfig<Config extends FormatConfig>(
   raw: unknown,
   defaults: Config,

@@ -54,7 +54,10 @@ export class ContestDisqualificationService {
     private readonly principals: PrincipalService,
   ) {}
 
-  /** Legacy `set_disqualified`, with an explicit value instead of a toggle: rescored at -9999 (or back) by the worker, banned from (or allowed back into) the contest and moved out of it, then the cheating ban. */
+  /**
+   * The worker rescores a disqualified row to -9999. The user is banned from
+   * the contest and moved out of it, and the cheating ban is checked.
+   */
   async disqualify(
     principal: Principal,
     key: string,
@@ -72,7 +75,10 @@ export class ContestDisqualificationService {
     return ParticipationSummaryResponse.from(updated, contest);
   }
 
-  /** `disqualify` for many rows of one contest, one after another; an id not in the contest is reported and the rest still apply. Each changed user's cheating ban is checked, and the ranking is purged and rescored once, even when a row fails unexpectedly. */
+  /**
+   * Applies each row in turn and reports unknown ids. The ranking is purged and
+   * rescored once, even when a row fails.
+   */
   async disqualifyMany(
     principal: Principal,
     key: string,
@@ -124,7 +130,10 @@ export class ContestDisqualificationService {
     }
   }
 
-  /** Writes the flag and the contest ban and clears the user's current contest when disqualified; `wasSet` tells the flag already had the value. */
+  /**
+   * Writes the flag and the contest ban and clears the user's current contest
+   * when disqualified; `wasSet` tells the flag already had the value.
+   */
   private async applyDisqualified(
     contest: ContestDocument,
     participationId: string,
@@ -177,7 +186,11 @@ export class ContestDisqualificationService {
     await this.rescores.add({ contestId: contest._id });
   }
 
-  /** Legacy `check_ban`, off unless the `contest.banAfterDisqualifications` setting is above 0: at the threshold the account is banned, unlisted, signed out everywhere and its API token revoked, like a staff ban, so the lift brings neither back; below it, only this ban is lifted, and the account is active again only if it was before the ban (as a manual unban). Staff accounts are never banned this way: a staff ban needs a moderator holding their rights. */
+  /**
+   * Off unless `contest.banAfterDisqualifications` is above 0. At the threshold
+   * the account is banned like a staff ban, and below it only this ban is
+   * lifted. Staff are never banned this way.
+   */
   private async checkCheatingBan(userId: string): Promise<void> {
     const limit = this.settings.get('contest.banAfterDisqualifications');
     if (!limit) return;

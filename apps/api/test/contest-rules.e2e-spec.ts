@@ -24,7 +24,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from contest-rules.e2e-spec.ts
 {
   describe('contest rules in the editor and the detail', () => {
     beforeAll(() => api.reset());
@@ -113,7 +112,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from contest-rules-acceptance.e2e-spec.ts
 {
   describe('contest rules acceptance', () => {
     beforeAll(() => api.reset());

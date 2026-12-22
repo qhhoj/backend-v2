@@ -27,7 +27,11 @@ export class SyncStandingsService {
     private readonly rateLimit: SyncRateLimit,
   ) {}
 
-  /** What the public would see: nothing while the board is hidden from it, the frozen values during a freeze (never the live ones), live values otherwise. The client is never an editor. */
+  /**
+   * What the public would see: nothing while the board is hidden from it, the
+   * frozen values during a freeze (never the live ones), live values otherwise.
+   * The client is never an editor.
+   */
   async standings(
     client: ServiceClientPrincipal,
     key: string,

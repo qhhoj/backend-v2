@@ -19,7 +19,10 @@ async function signedInSeats(api: ApiTest, count: number) {
   return sessions;
 }
 
-/** `setupApiTest` copies `env` into `process.env` and never clears it, so the second case sets the variable to blank instead of omitting it. */
+/**
+ * `setupApiTest` copies `env` into `process.env` and never clears it, so the
+ * second case sets the variable to blank instead of omitting it.
+ */
 describe.each([
   ['an allowlisted lab', '127.0.0.1'],
   ['an address that is not on the allowlist', ''],

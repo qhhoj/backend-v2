@@ -35,7 +35,8 @@ export class WebauthnController {
    * List registered security keys
    *
    * @remarks
-   * Browser session only, not while impersonating. Returns the user's WebAuthn security keys, oldest first. Only the display name and id are returned.
+   * Browser session only, not while impersonating. Returns the user's WebAuthn
+   * security keys, oldest first. Only the display name and id are returned.
    */
   @SessionOnly()
   @NoImpersonation()
@@ -48,7 +49,11 @@ export class WebauthnController {
    * Get options to register a security key
    *
    * @remarks
-   * Browser session only, not while impersonating. Requires the current password (400 `invalid_credentials`, 429 `rate_limited`). Returns WebAuthn credential creation options for `navigator.credentials.create`; the challenge is stored on the session and used by the next `register/verify` call.
+   * Browser session only, not while impersonating. Requires the current
+   * password (400 `invalid_credentials`, 429 `rate_limited`). Returns WebAuthn
+   * credential creation options for `navigator.credentials.create`; the
+   * challenge is stored on the session and used by the next `register/verify`
+   * call.
    */
   @SessionOnly()
   @NoImpersonation()
@@ -65,7 +70,11 @@ export class WebauthnController {
    * Register a security key
    *
    * @remarks
-   * Browser session only, not while impersonating. Verifies the browser's registration response against the pending challenge, stores the key under the given name and returns it. Errors: 400 `webauthn_failed` (no pending challenge, failed verification, or the authenticator is already registered).
+   * Browser session only, not while impersonating. Verifies the browser's
+   * registration response against the pending challenge, stores the key under
+   * the given name and returns it. Errors: 400 `webauthn_failed` (no pending
+   * challenge, failed verification, or the authenticator is already
+   * registered).
    */
   @SessionOnly()
   @NoImpersonation()
@@ -81,7 +90,11 @@ export class WebauthnController {
    * Get options to sign in with a security key
    *
    * @remarks
-   * Browser session, usable before the second factor is passed. Returns WebAuthn request options for `navigator.credentials.get` and stores the challenge on the session. Returns null (nothing stored) when the session already passed its second factor. Errors: 400 `webauthn_not_enabled` when the user has no key.
+   * Browser session, usable before the second factor is passed. Returns
+   * WebAuthn request options for `navigator.credentials.get` and stores the
+   * challenge on the session. Returns null (nothing stored) when the session
+   * already passed its second factor. Errors: 400 `webauthn_not_enabled` when
+   * the user has no key.
    */
   @SessionOnly()
   @AllowBeforeTwoFactor()
@@ -98,7 +111,12 @@ export class WebauthnController {
    * Pass the second factor with a security key
    *
    * @remarks
-   * Browser session, usable before the second factor is passed. Verifies the assertion against the pending challenge and the key's sign counter, then marks the session as fully signed in. Does nothing when already passed. Shares the per-account attempt budget (429 `rate_limited`); 400 `webauthn_failed` for a missing challenge, unknown credential or failed verification. Returns 204.
+   * Browser session, usable before the second factor is passed. Verifies the
+   * assertion against the pending challenge and the key's sign counter, then
+   * marks the session as fully signed in. Does nothing when already passed.
+   * Shares the per-account attempt budget (429 `rate_limited`); 400
+   * `webauthn_failed` for a missing challenge, unknown credential or failed
+   * verification. Returns 204.
    */
   @SessionOnly()
   @AllowBeforeTwoFactor()
@@ -113,7 +131,9 @@ export class WebauthnController {
    * Remove a security key
    *
    * @remarks
-   * Browser session only, not while impersonating. Requires the current password in the body (400 `invalid_credentials`, 429 `rate_limited`). Errors: 404 `not_found` for an unknown key. Returns 204.
+   * Browser session only, not while impersonating. Requires the current
+   * password in the body (400 `invalid_credentials`, 429 `rate_limited`).
+   * Errors: 404 `not_found` for an unknown key. Returns 204.
    */
   @ApiParam({
     name: 'credentialId',

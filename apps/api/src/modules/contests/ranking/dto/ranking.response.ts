@@ -42,7 +42,10 @@ export class RankingRowResponse {
   /** Per problem id, the format's cell; the frozen cells while frozen. */
   @ApiProblemCells()
   cells!: Record<string, ProblemCell>;
-  /** What this contest did to the participant's rating once ratings are applied; null before, for unrated rows and on a frozen board. */
+  /**
+   * What this contest did to the participant's rating once ratings are applied;
+   * null before, for unrated rows and on a frozen board.
+   */
   ratingChange!: RatingChangeResponse | null;
 }
 

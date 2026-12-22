@@ -47,7 +47,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from organizations.e2e-spec.ts
 {
   describe('organizations', () => {
     beforeAll(() => api.reset());
@@ -146,7 +145,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from organization-usage.e2e-spec.ts
 {
   interface Meter {
     used: number;
@@ -421,7 +419,7 @@ afterAll(() => api.teardown());
         ];
         for (const [index, ms] of runs)
           await charge(organization, ms, { problem: problems[index]._id });
-        // a problem that no longer exists counts but takes no row of the table
+        // A problem without a row counts but takes no row of the table.
         await charge(organization, 9000);
         // nor does one the admin cannot see, however much it used
         const hidden = await createProblem(api, catalog, {
@@ -522,7 +520,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from organization-membership.e2e-spec.ts
 {
   describe('organization editing and membership', () => {
     beforeAll(() => api.reset());
@@ -1183,7 +1180,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from organization-delete.e2e-spec.ts
 {
   describe('organization delete', () => {
     let catalog: Catalog;

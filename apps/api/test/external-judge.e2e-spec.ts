@@ -125,7 +125,7 @@ describe('External judge routes', () => {
       const user = await createUserWith(api, name, extra);
       return { user, session: await loginAs(api, user._id) };
     };
-    // The external judge settings are superuser-only (decision 416).
+    // The external judge settings are for superusers only.
     admin = (await session('admin', { isSuperuser: true })).session;
     const editorLogin = await session('editor', {
       permissions: ['judge.edit_own_problem'],

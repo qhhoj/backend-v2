@@ -25,7 +25,10 @@ export class ProblemDataLifecycleService implements OnModuleInit {
     private readonly renders: JobProducer<PdfRenderJob>,
   ) {}
 
-  /** Both caches are keyed by code: cached PDFs and packages are stale after a rename, PDFs after any statement change too. The data directory itself moves inside the rename's save (`ProblemEditingService`), under the data locks. */
+  /**
+   * Caches are keyed by code, so a rename stales PDFs and packages, and a
+   * statement change stales PDFs.
+   */
   onModuleInit(): void {
     this.events.on(
       'codeRenamed',
@@ -64,7 +67,11 @@ export class ProblemDataLifecycleService implements OnModuleInit {
     }
   }
 
-  /** Cached files and render jobs (a failed one would keep answering 503 for a statement that has changed since); an active job cannot be removed, the worker's stale check covers it. */
+  /**
+   * Cached files and render jobs (a failed one would keep answering 503 for a
+   * statement that has changed since); an active job cannot be removed, the
+   * worker's stale check covers it.
+   */
   private async dropPdfsOf(code: string): Promise<void> {
     await this.pdfCache.delete(code);
     await Promise.all(

@@ -43,7 +43,10 @@ export function headerPathsOf(
 const isDataFileName = (name: string): boolean =>
   SAFE_SEGMENT.test(name) && !name.includes('..') && !RESERVED_NAMES.has(name);
 
-/** The package's headers under their base names (the first of a repeated name wins), as the flat data directory holds them; a name it cannot hold, or one of `taken` (the problem's own checker, interactor and other non-header files), is left out. */
+/**
+ * Headers by base name, because the data directory is flat. The first of a name
+ * wins, and names in `taken` or ones it cannot hold are left out.
+ */
 export function helperHeadersOf(
   root: XmlElement,
   pkg: Pick<PolygonPackage, 'has'>,

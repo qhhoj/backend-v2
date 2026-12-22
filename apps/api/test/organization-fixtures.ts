@@ -3,7 +3,10 @@ import type { ApiTest } from './setup';
 
 let organizationCount = 0;
 
-/** A listed, open organization unless `overrides` say otherwise; members are written straight to `users.organizations`. */
+/**
+ * A listed, open organization unless `overrides` say otherwise; members are
+ * written straight to `users.organizations`.
+ */
 export async function createOrganization(
   api: ApiTest,
   overrides: Partial<Organization> = {},

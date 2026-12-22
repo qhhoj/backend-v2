@@ -23,7 +23,10 @@ export const NOTIFICATION_GROUP_KEY_MAX = 100;
 /** An internal path only: the `(?!/)` lookahead refuses `//host`, and `\`, `:` and spaces are not allowed. */
 export const NOTIFICATION_PATH_PATTERN = /^\/(?!\/)[A-Za-z0-9/_\-.?=&%]*$/;
 
-/** A short pointer in a user's inbox. At most one unread row per user and `groupKey`: a repeated event merges into it. */
+/**
+ * A short pointer in a user's inbox. At most one unread row per user and
+ * `groupKey`: a repeated event merges into it.
+ */
 @Schema({
   ...baseSchemaOptions,
   collection: 'notifications',
@@ -52,7 +55,10 @@ export class Notification {
   @Prop({ default: 1, min: 1 }) count!: number;
   @Prop({ default: true }) unread!: boolean;
   @Prop({ type: Date, default: null }) readAt!: Date | null;
-  /** The latest announcement ids merged into this row by the fan-out job (bounded): makes a retried or reordered job a no-op. */
+  /**
+   * The latest announcement ids merged into this row by the fan-out job
+   * (bounded): makes a retried or reordered job a no-op.
+   */
   @Prop({ type: [String], default: [] }) refs!: string[];
   /** Lists order by this, not by `_id`: a merge moves the row to the top. */
   @Prop({ type: Date, required: true }) lastActivityAt!: Date;

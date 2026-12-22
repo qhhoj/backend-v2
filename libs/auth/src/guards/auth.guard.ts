@@ -164,7 +164,10 @@ export class AuthGuard implements CanActivate {
     return client;
   }
 
-  /** Only the sha256 of a key is stored; the stored hash is compared again in constant time after the indexed lookup. */
+  /**
+   * Only the sha256 of a key is stored; the stored hash is compared again in
+   * constant time after the indexed lookup.
+   */
   private async clientOfKey(
     token: string,
   ): Promise<IntegrationClientDocument | null> {
@@ -185,7 +188,8 @@ export class AuthGuard implements CanActivate {
         403,
         'This address is not allowed for the key',
       );
-    // A `@ServiceOnly()` route without `@RequireScope` serves nobody: a forgotten decorator must not open a write route to a read-only key.
+    // A `@ServiceOnly()` route without `@RequireScope` serves nobody: a
+    // forgotten decorator must not open a write route to a read-only key.
     if (!scope || !client.scopes.includes(scope))
       throw new AppError(
         'forbidden',
@@ -194,7 +198,11 @@ export class AuthGuard implements CanActivate {
       );
   }
 
-  /** Cookie requests from another origin are refused before anything else, public routes included; bearer clients send no cookies, so CSRF cannot reach them. */
+  /**
+   * Cookie requests from another origin are refused before anything else,
+   * public routes included; bearer clients send no cookies, so CSRF cannot
+   * reach them.
+   */
   private assertSameOrigin(request: FastifyRequest): void {
     const { origin } = request.headers;
     if (
@@ -207,16 +215,20 @@ export class AuthGuard implements CanActivate {
   }
 
   /**
-   * SITE_URL's origin anywhere; an EXTRA_ORIGINS origin only on a request whose Host is its own host (nginx passes `Host $host`).
-   * The staging host and the site are one site to the browser, so SameSite=Lax sends the site's cookie on a request a staging
-   * page makes to the site: binding the extra origin to its own host keeps such a request out. The Host header only narrows the list.
+   * An extra origin is accepted only on its own host. Staging and the site are
+   * same-site to the browser, so SameSite=Lax alone would let staging pages
+   * write to the site.
    */
   private isAllowedOrigin(origin: string, host: string | undefined): boolean {
     if (origin === this.siteOrigin) return true;
     return host !== undefined && this.extraOriginHosts.get(origin) === host;
   }
 
-  /** Sets `request.auth` before the cookie refresh, so a failed refresh still leaves the request attributed. A stream route skips the refresh: its reply is hijacked, so the cookie would never be sent while the day's refresh was spent. */
+  /**
+   * `request.auth` is set first, so a failed cookie refresh keeps the request
+   * attributed. A stream skips the refresh, because its hijacked reply never
+   * sends the cookie.
+   */
   private async authenticateAndRefreshCookie(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -236,7 +248,11 @@ export class AuthGuard implements CanActivate {
     return readSessionCookie(request.cookies, this.env.cookieSecure);
   }
 
-  /** A `@SessionOnly()` route refuses API tokens, except a superuser's on a route marked `@AllowSuperuserToken()`; superuser is read from the principal built from the user row. */
+  /**
+   * A `@SessionOnly()` route refuses API tokens, except a superuser's on a
+   * route marked `@AllowSuperuserToken()`; superuser is read from the principal
+   * built from the user row.
+   */
   private assertTokenAllowed(
     auth: AuthContext,
     readRouteMetadata: RouteMetadataReader,
@@ -254,7 +270,10 @@ export class AuthGuard implements CanActivate {
     );
   }
 
-  /** Browser-session rules, in the order users meet them: CSRF token, second factor, breached password, impersonation. */
+  /**
+   * Browser-session rules, in the order users meet them: CSRF token, second
+   * factor, breached password, impersonation.
+   */
   private assertSessionAllows(
     request: FastifyRequest,
     session: NonNullable<AuthContext['session']>,
@@ -290,7 +309,10 @@ export class AuthGuard implements CanActivate {
       throw new AppError('forbidden', 403, 'Not allowed while impersonating');
   }
 
-  /** Reissues the cookie once a day, and at once when it came under the old name (`fromLegacy`). */
+  /**
+   * Reissues the cookie once a day, and at once when the request carried only
+   * the plain name (`fromLegacy`).
+   */
   private async refreshCookie(
     reply: FastifyReply,
     auth: AuthContext | undefined,

@@ -19,13 +19,11 @@ export class ContestStreamsController {
    * Stream live events of a contest
    *
    * @remarks
-   * Server-sent events (`text/event-stream`) for anyone who can see the
-   * contest. The `announcement` event carries the id of a new or resent
-   * announcement, and `resync` tells the client its subscription was lost and
-   * it should reload the list. Nothing is sent until an event happens apart
-   * from heartbeat comments every 15 seconds; the client reconnects after the
-   * advertised 3 second retry delay. Open streams are capped per user, per IP
-   * and in total (429 `rate_limited`).
+   * Public for visible contests. Server-sent events: `announcement` carries the
+   * id of a new or resent announcement, and `resync` says to reload the list. A
+   * heartbeat comment comes every 15 seconds, and clients reconnect after 3
+   * seconds. Open streams are capped per user, per IP and in total (429
+   * `rate_limited`).
    */
   @ApiEventStream(ContestAnnouncementFrame, ResyncFrame)
   @Public()

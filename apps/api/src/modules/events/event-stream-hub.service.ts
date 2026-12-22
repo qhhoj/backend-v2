@@ -25,7 +25,11 @@ export interface EventChannel {
   deliver(raw: string): void;
   /** The stream closed: drop it from the channel's indexes. */
   forget(entry: OpenStream): void;
-  /** Every `recheckMs`, after the session is confirmed (`principal` is null for anonymous viewers): close the stream if its access rules no longer hold. A thrown `AppError` closes it too, anything else is logged and retried next tick. Streams without it are never re-checked. */
+  /**
+   * Runs on each recheck to close a stream that lost access. A thrown
+   * `AppError` closes it and other errors are retried. `principal` is null for
+   * visitors.
+   */
   recheck?(entry: OpenStream, principal: Principal | null): Promise<void>;
 }
 
@@ -44,7 +48,10 @@ const decrement = (counts: Map<string, number>, key: string) => {
   else counts.delete(key);
 };
 
-/** Live events over SSE: one Redis subscriber per api process fans every channel out to its streams. The hub caps open streams per user, per IP and in total, drops clients that stop reading, sends heartbeats and re-authorises every `recheckMs`. */
+/**
+ * One Redis subscriber per api process serves all SSE streams. The hub caps
+ * open streams, drops slow clients, sends heartbeats and re-checks access.
+ */
 @Injectable()
 export class EventStreamHubService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(EventStreamHubService.name);
@@ -77,7 +84,11 @@ export class EventStreamHubService implements OnModuleInit, OnModuleDestroy {
     this.channels.set(channel.redisChannel, channel);
   }
 
-  /** Subscribe mode blocks its connection, so the subscriber is never the shared client. ioredis reconnects; once the subscription is confirmed again, open streams are told to `resync`, because events published meanwhile are lost. */
+  /**
+   * Subscribe mode blocks a connection, so this client is separate. After a
+   * reconnect the streams get `resync`, because events published meanwhile are
+   * lost.
+   */
   async onModuleInit(): Promise<void> {
     const subscriber = new Redis(this.env.redisUrl, {
       maxRetriesPerRequest: null,
@@ -140,7 +151,11 @@ export class EventStreamHubService implements OnModuleInit, OnModuleDestroy {
       : this.limits.perIp;
   }
 
-  /** Throws 429 before anything is written; the returned release is idempotent and goes to `open`. Streams count per `limiterAddress`; the allowlist matches the full address. */
+  /**
+   * Throws 429 before anything is written; the returned release is idempotent
+   * and goes to `open`. Streams count per `limiterAddress`; the allowlist
+   * matches the full address.
+   */
   reserve(ip: string, userId: string | null): () => void {
     const address = limiterAddress(ip);
     if (
@@ -163,7 +178,10 @@ export class EventStreamHubService implements OnModuleInit, OnModuleDestroy {
     };
   }
 
-  /** Takes over the reply; `release` (from `reserve`) runs once when the stream closes, after the channel forgot it. The channel indexes the returned entry right away. If this throws, the caller still owns `release`. */
+  /**
+   * Takes over the reply and runs `release` once when the stream closes. If
+   * this throws, the caller still owns `release`.
+   */
   open<Entry extends Omit<OpenStream, 'stream'>>(
     reply: FastifyReply,
     release: () => void,
@@ -182,7 +200,11 @@ export class EventStreamHubService implements OnModuleInit, OnModuleDestroy {
     return entry;
   }
 
-  /** After a reconnect the subscription is confirmed (the reply to `subscribe`) before clients are told to refetch, or an event could still slip between their refetch and it. */
+  /**
+   * After a reconnect the subscription is confirmed (the reply to `subscribe`)
+   * before clients are told to refetch, or an event could still slip between
+   * their refetch and it.
+   */
   private async confirmResubscription(subscriber: Redis): Promise<void> {
     if (!this.subscriptionLost) return;
     try {
@@ -201,7 +223,10 @@ export class EventStreamHubService implements OnModuleInit, OnModuleDestroy {
     for (const entry of [...this.streams]) entry.stream.send(frame);
   }
 
-  /** Every `recheckMs`: the session again, then the channel's rules. A tick still running when the next fires is skipped. */
+  /**
+   * Every `recheckMs`: the session again, then the channel's rules. A tick
+   * still running when the next fires is skipped.
+   */
   private async recheck(): Promise<void> {
     if (this.rechecking) return;
     this.rechecking = true;
@@ -245,7 +270,10 @@ export class EventStreamHubService implements OnModuleInit, OnModuleDestroy {
     }
   }
 
-  /** The session still exists and still stands for its user (as the guard checks it), or the API token was not regenerated and its user is still active. */
+  /**
+   * The session still exists and still stands for its user (as the guard checks
+   * it), or the API token was not regenerated and its user is still active.
+   */
   private async currentPrincipal(auth: AuthContext): Promise<Principal | null> {
     const session = auth.sessionId && (await this.sessions.get(auth.sessionId));
     if (auth.sessionId !== null && !session) return null;

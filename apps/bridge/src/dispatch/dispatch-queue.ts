@@ -14,7 +14,10 @@ const isSameEntry = (left: QueuedSubmission, right: QueuedSubmission) =>
   left.waitsForData === right.waitsForData &&
   left.dataVersion === right.dataVersion;
 
-/** The dispatcher's queue in dispatch order (`insertQueued`), with an index by submission id. Plain data: no I/O, no timers. */
+/**
+ * The dispatcher's queue in dispatch order (`insertQueued`), with an index by
+ * submission id. Plain data: no I/O, no timers.
+ */
 export class DispatchQueue {
   private readonly entries: QueuedSubmission[] = [];
   private readonly byId = new Map<string, QueuedSubmission>();

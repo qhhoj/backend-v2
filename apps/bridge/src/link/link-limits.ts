@@ -1,5 +1,8 @@
 import { KIB, MIB, MINUTE_MS } from '@libs/common';
-/** Bounds of the judge link (`bridge-timings.ts` has the timings); `Welcome.limits` tells the judge the ones it must respect. */
+/**
+ * Bounds of the judge link (`bridge-timings.ts` has the timings);
+ * `Welcome.limits` tells the judge the ones it must respect.
+ */
 
 /** gRPC max receive per message; grpc-js refuses a larger one with RESOURCE_EXHAUSTED before the handler sees it. */
 export const MAX_MESSAGE_BYTES = 4 * MIB;
@@ -25,5 +28,8 @@ export const SOURCE_CHUNK_BYTES = MIB;
 /** Failed key checks per address in `FAILED_AUTH_WINDOW_MS`; the address is then refused until the window ends. */
 export const MAX_FAILED_AUTH_PER_ADDRESS = 20;
 export const FAILED_AUTH_WINDOW_MS = MINUTE_MS;
-/** A socket closed by the bridge (judge revoked, replaced by a newer socket) gets this long to deliver its sessions' final statuses. */
+/**
+ * A socket closed by the bridge (judge revoked, replaced by a newer socket)
+ * gets this long to deliver its sessions' final statuses.
+ */
 export const SOCKET_FLUSH_MS = 1000;

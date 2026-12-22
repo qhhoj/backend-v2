@@ -17,9 +17,9 @@ export const randomSalt = (): SignatureSalt => ({
 });
 
 /**
- * Polygon's request signature: `params` plus `apiKey`, `time` and `apiSig`, where `apiSig` is the salt followed by
- * the SHA-512 hex of `<rand>/<method>?<k1>=<v1>&...#<secret>` over every parameter (apiKey and time included), sorted
- * by name and then by value. Values are hashed raw, not percent-encoded: Polygon decodes before it verifies.
+ * Signs a Polygon request: `apiSig` is the salt and the SHA-512 of all
+ * parameters sorted by name and value. Values are hashed raw, because Polygon
+ * decodes before it verifies.
  */
 export function signPolygonParams(
   method: string,
@@ -44,6 +44,9 @@ export function signPolygonParams(
   return { ...signed, apiSig: salt.rand + digest };
 }
 
-/** Code-unit order, like Python's `sorted` that Polygon's reference clients use; `localeCompare` would differ on case. */
+/**
+ * Code-unit order, like Python's `sorted` that Polygon's reference clients use;
+ * `localeCompare` would differ on case.
+ */
 const compare = (left: string, right: string): number =>
   left < right ? -1 : left > right ? 1 : 0;

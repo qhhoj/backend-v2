@@ -257,7 +257,7 @@ describe('contest CRUD', () => {
           .issues,
       ).toEqual([expect.objectContaining({ code: 'contest_too_long' })]);
       await create('longCreator', long).expect(201);
-      // 14 days and 23 hours still count as 14 (legacy `timedelta.days`).
+      // 14 days and 23 hours still count as 14, because only whole days count.
       await create('creator', {
         ...long,
         endTime: hoursFromNow(1 + 14 * 24 + 23).toISOString(),
@@ -842,7 +842,7 @@ describe('contest CRUD', () => {
       expect(jobs.map((job) => job.data.contestId)).toEqual(
         Array(4).fill(contest._id),
       );
-      // The new format's defaults replace the old config.
+      // The new format's defaults replace the previous config.
       expect(
         (await api.contests.findById(contest._id).lean())!.formatConfig,
       ).toEqual({ penalty: 20 });

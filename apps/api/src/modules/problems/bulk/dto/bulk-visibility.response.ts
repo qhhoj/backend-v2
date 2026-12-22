@@ -5,7 +5,10 @@ import type { BulkOutcome } from '../../../shared/dto/bulk-outcome';
 export class BulkVisibilityResultResponse {
   /** The problem code from the request. */
   code!: string;
-  /** `done` when the problem changed, `unchanged` when it already had that visibility (and date), `failed` when the edit was refused. */
+  /**
+   * `done` when the problem changed, `unchanged` when it already had that
+   * visibility (and date), `failed` when the edit was refused.
+   */
   @ApiProperty({
     enum: BULK_OUTCOMES,
     enumName: 'BulkVisibilityOutcome',

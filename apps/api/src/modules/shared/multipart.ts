@@ -70,7 +70,10 @@ function uploadError(error: unknown, maxBytes: number): AppError {
   return rejectFile('The upload is malformed.', 'upload_malformed');
 }
 
-/** The multipart contract of every upload route: exactly one file part named `file`, at most one of each of `fieldNames` (none by default), `maxBytes` per call (overrides the plugin default); `consume` drains the part. */
+/**
+ * Every upload route takes exactly one file part named `file` and at most one
+ * of each of `fieldNames`. `consume` must drain the part.
+ */
 async function withMultipartFile(
   request: FastifyRequest,
   maxBytes: number,
@@ -97,7 +100,7 @@ async function withMultipartFile(
       assertSingleFilePart(part, filename);
       filename = part.filename;
       await consume(part);
-      // Guard for routes that turn off `throwFileSizeLimit`, where fastify no longer throws.
+      // Catches truncation on routes that set `throwFileSizeLimit` to false.
       if (part.file.truncated) throw tooLarge(maxBytes);
     }
   } catch (error) {
@@ -117,7 +120,10 @@ export async function readMultipartFile(
   return { filename, content };
 }
 
-/** A small file sent with the text fields `fieldNames` (any order, each optional; the caller validates them): buffered. */
+/**
+ * A small file sent with the text fields `fieldNames` (any order, each
+ * optional; the caller validates them): buffered.
+ */
 export async function readMultipartForm(
   request: FastifyRequest,
   maxBytes: number,
@@ -137,7 +143,10 @@ export async function readMultipartForm(
   return { filename, content, fields };
 }
 
-/** Large files (archives, packages): streamed to `targetPath`, which is removed again on any failure, including a truncated upload. `checkFilename` runs before the stream is consumed and rejects by throwing. */
+/**
+ * Streams a large file to `targetPath` and removes it on any failure.
+ * `checkFilename` runs before the stream is read and rejects by throwing.
+ */
 export async function saveMultipartFile(
   request: FastifyRequest,
   maxBytes: number,

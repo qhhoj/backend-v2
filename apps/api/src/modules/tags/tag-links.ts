@@ -1,6 +1,6 @@
 import { TAG_PROBLEM_CODE_PATTERN } from '@libs/database';
 
-/** Legacy `OJ_PROBLEM_PRESET`: the external judges whose problem urls we can turn into a tag-problem code. */
+/** The external judges whose problem URLs can become a tag-problem code. */
 const PRESETS: ReadonlyArray<{
   pattern: RegExp;
   code: (groups: string[]) => string;

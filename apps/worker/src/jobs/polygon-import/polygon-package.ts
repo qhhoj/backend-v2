@@ -19,7 +19,10 @@ const asImportError = (error: unknown): unknown =>
     ? new PolygonImportError(error.message)
     : error;
 
-/** Member paths come from the attacker-controlled problem.xml: only plain relative names inside the package (or, with `folder`, inside that folder) resolve; `..`, absolute paths, backslashes and NUL never do. */
+/**
+ * Paths come from the attacker-controlled problem.xml. Only plain relative
+ * names inside the package or `folder` resolve.
+ */
 export function resolveMemberPath(path: string, folder?: string): string {
   const resolved = posix.normalize(folder ? `${folder}/${path}` : path);
   if (
@@ -34,7 +37,10 @@ export function resolveMemberPath(path: string, folder?: string): string {
   return resolved;
 }
 
-/** Read-only view of a Polygon full package (a zip with problem.xml at its root); members are read through the bounded zip reader, never extracted. */
+/**
+ * Read-only view of a Polygon full package (a zip with problem.xml at its
+ * root); members are read through the bounded zip reader, never extracted.
+ */
 export class PolygonPackage {
   private constructor(private readonly zip: ZipArchive) {}
 
@@ -116,7 +122,10 @@ export interface RepackMember {
   to: string;
 }
 
-/** Copies package members into a new zip under new names; members are opened only when yazl reaches them, so memory stays at one entry. Every failure (missing member, lying size, corrupt data, closed package) destroys the output with a `PolygonImportError`; abandoning the output closes the member in flight. `missingMessage` words the error for a member the package lacks. */
+/**
+ * Opens one member at a time to save memory. Any failure destroys the output
+ * with a `PolygonImportError`.
+ */
 export function repackMembers(
   pkg: PolygonPackage,
   members: RepackMember[],
@@ -157,7 +166,7 @@ export function repackMembers(
   return output;
 }
 
-/** Legacy repackaging: `tests/01` and `tests/01.a` become `01.inp` and `01.out`. */
+/** Renames `tests/01` and `tests/01.a` to `01.inp` and `01.out`. */
 export const repackTests = (
   pkg: PolygonPackage,
   tests: PlannedTest[],

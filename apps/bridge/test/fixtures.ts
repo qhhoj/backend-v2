@@ -50,7 +50,11 @@ export const seedProblem = (
     ...overrides,
   });
 
-/** A submission row plus its source, source first as the api writes them: the external runner claims a queued row on its own timer, so the row never exists without its source. */
+/**
+ * A submission row plus its source, source first as the api writes them: the
+ * external runner claims a queued row on its own timer, so the row never exists
+ * without its source.
+ */
 export async function seedSubmission(
   test: BridgeTest,
   catalog: BridgeCatalog,

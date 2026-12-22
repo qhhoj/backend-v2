@@ -12,7 +12,7 @@ export class ContestSubmission {
   @Prop({ type: UUID, required: true }) contest!: string;
   /** The contest problem's problem id. */
   @Prop({ type: UUID, required: true }) problem!: string;
-  /** Case ratio × the contest problem's points (legacy `update_contest`). */
+  /** The ratio of passed case points times the contest problem's points. */
   @Prop({ default: 0 }) points!: number;
   /** Judged on pretests only (`runPretestsOnly` and the problem's `isPretested` when submitted). */
   @Prop({ default: false }) isPretest!: boolean;

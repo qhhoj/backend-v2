@@ -15,7 +15,10 @@ export type AnnouncedProblem = Pick<
   'code' | 'name' | 'description' | 'timeLimit' | 'memoryLimit' | 'points'
 >;
 
-/** The only door to Discord (api and worker): skips events without a URL, so an empty `discord.webhooks` setting queues nothing. */
+/**
+ * The only door to Discord (api and worker): skips events without a URL, so an
+ * empty `discord.webhooks` setting queues nothing.
+ */
 @Injectable()
 export class DiscordWebhooksService {
   constructor(
@@ -30,7 +33,6 @@ export class DiscordWebhooksService {
       await this.webhooks.enqueue({ event, message });
   }
 
-  /** Legacy `SITE_FULL_URL + path`. */
   link(path: string): string {
     return `${this.env.siteUrl}${path}`;
   }
@@ -42,7 +44,10 @@ export class DiscordWebhooksService {
     };
   }
 
-  /** Legacy `on_new_problem` (organization problems, created on the site or imported) and `on_new_suggested_problem`. `username` is the creator: the suggester in suggest mode, a curator otherwise (legacy: `suggester or authors.first()`). Legacy's trailing `Organizations:` line is omitted on purpose (less exposure). */
+  /**
+   * `username` is the suggester in suggest mode and a curator otherwise. The
+   * organizations are left out on purpose, to expose less.
+   */
   announceNewProblem(
     problem: AnnouncedProblem,
     mode: 'create' | 'suggest',

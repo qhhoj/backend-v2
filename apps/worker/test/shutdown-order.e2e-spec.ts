@@ -1,11 +1,15 @@
-// Not in the package index: its `onApplicationShutdown` is BullMQ's own close of the workers, the phase the drain must precede.
+// Not in the package index: its `onApplicationShutdown` is BullMQ's own close
+// of the workers, the phase the drain must precede.
 import { BullExplorer } from '@nestjs/bullmq/dist/bull.explorer';
 import { Worker } from 'bullmq';
 import type Redis from 'ioredis';
 import { REDIS } from '@libs/common';
 import { setupWorkerTest } from './setup';
 
-/** The shared `REDIS` client serves running jobs (RedisCoalesce, locks, watermarks), so it may only quit after every BullMQ worker finished its job (`JobWorkersDrain`), wherever the modules sit in the list. */
+/**
+ * Running jobs use the shared Redis client, so it may quit only after every
+ * BullMQ worker finishes, wherever the modules sit in the list.
+ */
 describe('worker shutdown order', () => {
   afterEach(() => jest.restoreAllMocks());
 

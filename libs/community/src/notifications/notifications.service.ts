@@ -8,7 +8,11 @@ import { NOTIFICATION_EVENTS_CHANNEL } from './notification-events';
 import type { NotificationEvent } from './notification-events';
 import { NotificationsRepository } from './notifications.repository';
 
-/** The one way to put a row in an inbox. Producers call it after their own write committed; nothing here ever throws, so a notification problem never fails the request that caused it. */
+/**
+ * The one way to put a row in an inbox. Producers call it after their own write
+ * committed; nothing here ever throws, so a notification problem never fails
+ * the request that caused it.
+ */
 @Injectable()
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
@@ -18,7 +22,11 @@ export class NotificationsService {
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  /** Writes (or merges) the draft for each distinct recipient, at most `NOTIFY_RECIPIENT_LIMIT`, and nudges their open streams. The caller removes the actor from `recipients`. */
+  /**
+   * Writes (or merges) the draft for each distinct recipient, at most
+   * `NOTIFY_RECIPIENT_LIMIT`, and nudges their open streams. The caller removes
+   * the actor from `recipients`.
+   */
   async notify(
     recipients: readonly string[],
     draft: NotificationDraft,

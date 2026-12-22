@@ -6,7 +6,7 @@ import { IsOptional, IsString, IsUUID, Matches } from 'class-validator';
 export class SubmitFileDto {
   /** Language id; must be one of the problem's allowed languages. */
   @LowercaseUuid() @IsUUID('7') language!: string;
-  /** Name of the judge to use (legacy `judge-id`); problem editors only. */
+  /** Name of the judge to use; problem editors only. */
   @IsOptional() @IsString() @Matches(JUDGE_NAME_PATTERN) judgeId?: string;
 }
 

@@ -16,7 +16,6 @@ import type { HomeResponse, HomeUserResponse } from './dto/home.response';
 import { HomeRepository } from './home.repository';
 import { listHtml } from './list-html';
 
-/** Legacy `DMOJ_BLOG_NEW_PROBLEM_COUNT` and `VNOJ_HOMEPAGE_TOP_USERS_COUNT`. */
 const HOME_NEW_PROBLEMS = 7;
 const HOME_TOP_USERS = 5;
 /** Only the signed-out slice is shared; a signed-in viewer's depends on what they may read. */
@@ -58,7 +57,11 @@ export class HomeService {
     };
   }
 
-  /** Signed-in viewers are never served the shared slice. Dates of a cached slice come back as ISO strings, which the JSON response serializes the same way. */
+  /**
+   * Signed-in viewers are never served the shared slice. Dates of a cached
+   * slice come back as ISO strings, which the JSON response serializes the same
+   * way.
+   */
   private async recent(
     principal: Principal | null,
   ): Promise<RecentCommentResponse[]> {
@@ -84,7 +87,6 @@ export class HomeService {
     return items;
   }
 
-  /** Legacy `get_top_pp_users`/`get_top_contributors`: listed users above 0, through the leaderboard index. */
   private async top(
     field: Extract<
       LeaderboardField,

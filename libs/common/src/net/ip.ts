@@ -24,7 +24,10 @@ const isMappedIpv4 = (groups: number[]) =>
 
 export type ParsedIp = { ipv4: number[] } | { ipv6: number[] };
 
-/** The 4 octets of an IPv4 address (also when written IPv4-mapped, `::ffff:a.b.c.d`), the 8 groups of another IPv6 address, or null. */
+/**
+ * The 4 octets of an IPv4 address (also when written IPv4-mapped,
+ * `::ffff:a.b.c.d`), the 8 groups of another IPv6 address, or null.
+ */
 export function parseIp(ip: string): ParsedIp | null {
   if (isIPv4(ip)) return { ipv4: ip.split('.').map(Number) };
   const address = ip.split('%')[0];
@@ -45,7 +48,10 @@ export interface IpRange {
   prefix: number | null;
 }
 
-/** `a.b.c.d` or `a.b.c.d/len` (IPv4 or IPv6); null when it is neither an address nor a CIDR. With `prefix: 'required'` a bare address is refused too, so a typo cannot widen to a whole network or narrow to one host silently. */
+/**
+ * Returns null for a bad entry. With `prefix: 'required'` a bare address is
+ * refused, so a typo cannot silently narrow a network to one host.
+ */
 export function parseRange(
   entry: string,
   { prefix: mode = 'optional' }: { prefix?: 'optional' | 'required' } = {},
@@ -61,7 +67,10 @@ export function parseRange(
   return { address, version, prefix };
 }
 
-/** Whether an address (an IPv4-mapped IPv6 one such as `::ffff:10.0.0.5` counts as its IPv4) is in any of the validated `entries` (addresses or CIDRs). */
+/**
+ * Whether an address (an IPv4-mapped IPv6 one such as `::ffff:10.0.0.5` counts
+ * as its IPv4) is in any of the validated `entries` (addresses or CIDRs).
+ */
 export function ipMatcher(entries: readonly string[]): (ip: string) => boolean {
   const list = new BlockList();
   for (const entry of entries) {
@@ -77,7 +86,11 @@ export function ipMatcher(entries: readonly string[]): (ip: string) => boolean {
   };
 }
 
-/** Whether `address` is in any of the `cidrs` (each with a prefix). False for an empty list, an unparsable address, and for an unparsable entry, which is skipped: the check fails closed. */
+/**
+ * Whether `address` is in any of the `cidrs` (each with a prefix). False for an
+ * empty list, an unparsable address, and for an unparsable entry, which is
+ * skipped: the check fails closed.
+ */
 export function matchesAnyCidr(
   address: string,
   cidrs: readonly string[],

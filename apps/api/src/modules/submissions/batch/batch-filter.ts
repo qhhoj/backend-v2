@@ -5,13 +5,19 @@ import type { FilterQuery } from 'mongoose';
 import { UNJUDGED_STATUSES } from '../core/submission-access';
 import type { SubmissionBatchFilterDto } from './dto/submission-batch.dto';
 
-/** Where a batch reaches: one contest's submissions, one problem's, or the whole site. `canEdit` is the edit right on that contest or problem. */
+/**
+ * Where a batch reaches: one contest's submissions, one problem's, or the whole
+ * site. `canEdit` is the edit right on that contest or problem.
+ */
 export type BatchScope =
   | { kind: 'contest'; canEdit: boolean }
   | { kind: 'problem'; canEdit: boolean }
   | { kind: 'site' };
 
-/** Ids the named contest, problem and user resolved to. Without a problem, `deletedProblemIds` are left out: a deleted problem's submissions are history (a rejudge would overwrite them while the data is gone). */
+/**
+ * Ids that the named contest, problem and user resolve to. Without a problem,
+ * deleted problems are skipped, so a rejudge cannot overwrite their history.
+ */
 export interface BatchRefs {
   contestId?: string;
   problemId?: string;
@@ -19,7 +25,10 @@ export interface BatchRefs {
   deletedProblemIds?: string[];
 }
 
-/** Legacy admin `judge` action: `judge.rejudge_submission` plus edit rights on the scope; a site-wide batch touches problems the caller may not own, so it needs `judge.edit_all_problem`. */
+/**
+ * A site-wide batch touches problems the caller may not own, so it also needs
+ * `judge.edit_all_problem`.
+ */
 export function mayRunBatch(principal: Principal, scope: BatchScope): boolean {
   if (!hasPermission(principal, 'judge.rejudge_submission')) return false;
   return scope.kind === 'site'

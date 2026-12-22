@@ -30,7 +30,10 @@ interface PublishRun extends PublishOptions {
   now: Date;
 }
 
-/** After the contest ends, an editor makes its problems (and editorials) public. Every problem is judged by `publishVerdict`, the same decision the automatic job uses; the writes go through the problem editing service, so the `publicityChanged` listeners (rescore, points) fire and a revision is written. */
+/**
+ * `publishVerdict` also drives the automatic job. Writes go through the problem
+ * editing service, so that rescores, points and revisions follow.
+ */
 @Injectable()
 export class ContestPublishService {
   constructor(
@@ -115,7 +118,10 @@ export class ContestPublishService {
     return verdict.reason === 'deleted' && !mayEdit ? null : problem.code;
   }
 
-  /** The verdict, after the write it asks for (none in a dry run). A 403/404 from the editing policy means the rights changed since the verdict. */
+  /**
+   * The verdict, after the write it asks for (none in a dry run). A 403/404
+   * from the editing policy means the rights changed since the verdict.
+   */
   private async applied(
     auth: AuthContext,
     problem: ProblemDocument | null,

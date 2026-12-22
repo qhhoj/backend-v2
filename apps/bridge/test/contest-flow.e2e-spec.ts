@@ -41,7 +41,10 @@ import { FAST_TIMINGS } from './setup';
 const KEY = 'contest flow key';
 const DISQUALIFIED_SCORE = -9999;
 
-/** The real api, bridge and worker on one Mongo and Redis, with a fake judge: grading reaches the participation and both boards, the freeze holds across lists, disqualify survives a rescore, and final_submission rows are judged once at the end. */
+/**
+ * Runs the real api, bridge and worker with a fake judge, to check that grading
+ * reaches the boards.
+ */
 describe('a contest across the api, the bridge and the worker', () => {
   let api: ApiTest;
   let bridge: TestingModule;
@@ -275,7 +278,8 @@ describe('a contest across the api, the bridge and the worker', () => {
     });
     await post('erin', contestUrl(contest.key, '/join')).expect(201);
     const graded = bridge.get<Queue>(getQueueToken(judgingJobs.graded.queue));
-    // the process is gone before the enqueue reaches Redis; the judge's resend after the restart is dropped (the row is no longer P/G)
+    // The process is gone before the job reaches Redis. The judge's resend
+    // after the restart is dropped, because the row is not P or G.
     const crash = jest
       .spyOn(graded, 'add')
       .mockRejectedValueOnce(new Error('bridge crashed'));

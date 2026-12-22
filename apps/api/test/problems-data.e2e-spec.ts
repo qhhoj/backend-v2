@@ -27,7 +27,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from problems-data.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
   const dataOf = ({ body }: { body: unknown }) =>
@@ -364,7 +363,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from problems-data-events.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
   const waitFor = async (check: () => boolean, timeoutMs = 5000) => {
@@ -465,10 +463,14 @@ afterAll(() => api.teardown());
   });
 }
 
-// A problem migrated from the old site: Mongo holds the legacy rows, the data directory holds the legacy init.yml.
+// A problem imported from the old site: its rows are in Mongo and its
+// `init.yml` is in the data directory.
 {
   const PROBLEMS = '/api/internal/problems';
-  /** The old site's init.yml for the rows below: pretest, a batch and a custom checker (a case-level checker is refused: the judge grades one checker per problem). */
+  /**
+   * A case-level checker is left out, because the judge grades one checker per
+   * problem.
+   */
   const LEGACY_INIT = [
     'archive: tests.zip',
     'pretest_test_cases:',
@@ -540,7 +542,10 @@ afterAll(() => api.teardown());
     const fileOf = (code: string, name: string) =>
       readFileSync(join(dir(code), name));
 
-    /** As the migration left it: legacy rows (graderArgs `{}`, dataVersion 0), the legacy files and init.yml. */
+    /**
+     * Seeds a problem as the import from the old site leaves it: `graderArgs`
+     * is `{}`, `dataVersion` is 0, and its files exist.
+     */
     async function seedMigrated(
       code: string,
       authors: string[],

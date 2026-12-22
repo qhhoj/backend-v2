@@ -9,7 +9,10 @@ import {
 } from '@libs/database';
 import type { HelloRuntime } from '../link/messages';
 
-/** What a judge row holds while no connection serves it; written by `markOffline` and by the bridge's start-up sweep. */
+/**
+ * What a judge row holds while no connection serves it; written by
+ * `markOffline` and by the bridge's start-up sweep.
+ */
 export const OFFLINE_FIELDS = {
   online: false,
   ping: null,
@@ -38,12 +41,19 @@ export interface JudgeAccess {
 /** Compared when the name is unknown, so the timing does not reveal which names exist. */
 const UNKNOWN_JUDGE_HASH = sha256('no such judge');
 
-/** The bridge's writes to `judges`. `startTime` identifies a connection: a replaced connection's late writes filter on its own `startTime` and change nothing. */
+/**
+ * The bridge's writes to `judges`. `startTime` identifies a connection: a
+ * replaced connection's late writes filter on its own `startTime` and change
+ * nothing.
+ */
 @Injectable()
 export class JudgesRepository {
   constructor(@InjectModel(Judge.name) private readonly judges: Model<Judge>) {}
 
-  /** Legacy `_authenticate`: the key's hash is compared in constant time; a blocked judge is refused even with the right key. */
+  /**
+   * Compares the key's hash in constant time, with a dummy hash for unknown
+   * names. A blocked judge is refused even with the right key.
+   */
   async authenticate(
     name: string,
     key: string,
@@ -62,7 +72,10 @@ export class JudgesRepository {
       : null;
   }
 
-  /** What the resync compares connected judges against: Mongo is the truth when a block, disable or key rotation command was lost. */
+  /**
+   * What the resync compares connected judges against: Mongo is the truth when
+   * a block, disable or key rotation command was lost.
+   */
   async accessOf(names: string[]): Promise<JudgeAccess[]> {
     return this.judges
       .find(
@@ -76,7 +89,11 @@ export class JudgesRepository {
     await this.judges.updateOne({ name, startTime }, { $set: OFFLINE_FIELDS });
   }
 
-  /** A session said Hello: the row shows it online with what it reported; `startTime` names the session. An older session's late write never displaces a newer one. */
+  /**
+   * A session said Hello: the row shows it online with what it reported;
+   * `startTime` names the session. An older session's late write never
+   * displaces a newer one.
+   */
   async markSessionOnline(
     name: string,
     startTime: Date,
@@ -97,7 +114,10 @@ export class JudgesRepository {
     );
   }
 
-  /** The admin page's address history, after the session is registered (it must not delay it): bumps the address's entry, or adds it and drops the least recently seen past the limit. The `$ne` filter keeps two racing Hellos from adding the same address twice. */
+  /**
+   * Runs after registration so it does not delay it. The `$ne` filter stops two
+   * racing Hellos from adding the same address twice.
+   */
   async recordAddress(name: string, ip: string, at: Date): Promise<void> {
     const { matchedCount } = await this.judges.updateOne(
       { name, 'ipHistory.ip': ip },

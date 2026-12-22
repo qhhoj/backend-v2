@@ -13,7 +13,10 @@ import { ContentJobsModule } from '../src/maintenance/content-jobs.module';
 import { FETCH } from '../src/maintenance/rehost-hackmd-images/image-downloader';
 import { workerTuning } from '../src/worker-tuning';
 
-/** The module the manual content jobs boot, on a database and a media root of its own; `fetch` stands in for the network. */
+/**
+ * The module the manual content jobs boot, on a database and a media root of
+ * its own; `fetch` stands in for the network.
+ */
 export async function setupContentJobsTest(
   fetchStub: typeof fetch,
   includeImgur = false,

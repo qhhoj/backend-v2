@@ -38,7 +38,7 @@ export class OrganizationsService {
     private readonly creation: OrganizationCreationRights,
   ) {}
 
-  /** Legacy `PublicOrganizationMixin`: any organization by slug, unlisted ones included (they are only kept out of enumerations). */
+  /** Finds unlisted organizations too. They are only left out of lists. */
   async bySlug(slug: string): Promise<OrganizationDocument> {
     const organization = await this.organizations.findBySlug(slug);
     if (!organization) throw notFound();
@@ -64,7 +64,7 @@ export class OrganizationsService {
     return organization;
   }
 
-  /** Legacy `OrganizationList`, plus the viewer's own unlisted ones. Search and flags only narrow what the viewer may already list. */
+  /** Search and flags only narrow what the viewer may already list. */
   async list(
     principal: Principal | null,
     query: OrganizationListQueryDto,
@@ -96,7 +96,10 @@ export class OrganizationsService {
     );
   }
 
-  /** The organizations the viewer may create `kind` for (the creation policy's filter): an administrator's own are always listable, so it only narrows. */
+  /**
+   * The organizations the viewer may create `kind` for (the creation policy's
+   * filter): an administrator's own are always listable, so it only narrows.
+   */
   private creatable(
     principal: Principal | null,
     kind: CreationKind,
@@ -144,7 +147,10 @@ export class OrganizationsService {
     });
   }
 
-  /** The first listed organization of each user, for lists any visitor sees (unlisted ones are skipped, whoever views). Keyed by user id. */
+  /**
+   * The first listed organization of each user, for lists any visitor sees
+   * (unlisted ones are skipped, whoever views). Keyed by user id.
+   */
   async firstListedByUser(
     rows: ReadonlyArray<{ _id: string; organizations: readonly string[] }>,
   ): Promise<Map<string, Organization>> {
@@ -208,7 +214,10 @@ export class OrganizationsService {
     };
   }
 
-  /** Legacy `OrganizationUsers` with ranks over the chosen sort (legacy ranked by points from 1 on every page); with `search`, ranks count matching members only. */
+  /**
+   * Ranks follow the chosen sort across pages. With `search`, they count only
+   * the matching members.
+   */
   async membersOf(
     slug: string,
     query: MemberListQueryDto,

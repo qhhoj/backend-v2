@@ -43,7 +43,6 @@ beforeAll(async () => {
 });
 afterAll(() => worker.teardown());
 
-// from contest-effects.e2e-spec.ts
 {
   const CONTEST_PROBLEM_DEFAULTS = {
     isPretested: false,
@@ -154,7 +153,7 @@ afterAll(() => worker.teardown());
         ),
       );
       const scored = await participationOf(ioi.participation._id);
-      // Legacy IOI stores no times under the default config.
+      // IOI stores no times under the default config.
       expect(scored).toMatchObject({ score: 75, cumtime: 0, tiebreaker: 0 });
       expect(scored.formatData).toEqual({
         [ioi.problem._id]: expect.objectContaining({ points: 75 }) as unknown,
@@ -521,7 +520,8 @@ afterAll(() => worker.teardown());
           submissions.map((submission) => effects.applyContest(submission._id)),
         );
         expect(reads.mock.calls.length).toBeGreaterThanOrEqual(1);
-        // Each job reads a few rows before it marks the participation, so marks spread out; still far fewer runs than jobs.
+        // Each job reads a few rows before it marks the participation, so marks
+        // spread out; still far fewer runs than jobs.
         expect(reads.mock.calls.length).toBeLessThan(25);
         expect((await participationOf(participation._id)).score).toBe(100);
       } finally {
@@ -577,7 +577,8 @@ afterAll(() => worker.teardown());
       expect(
         reads.every(({ planSummary }) => !planSummary.includes('COLLSCAN')),
       ).toBe(true);
-      // Ruling P5: the aggregate counts its submissions lookups; a collection scan would also read the other participation's rows (more than 2 × 2000).
+      // The aggregate counts its submissions lookups. A collection scan would
+      // also read the other participation's rows (over 4,000).
       expect(
         reads.reduce((sum, { docsExamined }) => sum + docsExamined, 0),
       ).toBeLessThanOrEqual(2 * 2000);
@@ -585,7 +586,6 @@ afterAll(() => worker.teardown());
   });
 }
 
-// from effects-sweep.e2e-spec.ts
 {
   const MINUTE = 60_000;
   const sleep = (milliseconds: number) =>
@@ -959,7 +959,6 @@ afterAll(() => worker.teardown());
   });
 }
 
-// from submission-effects.e2e-spec.ts
 {
   const geometric = (count: number) => (1 - 0.98514 ** count) / (1 - 0.98514);
 
@@ -1083,7 +1082,8 @@ afterAll(() => worker.teardown());
         casePoints: 1,
         caseTotal: 2,
       });
-      // Full cases but below the problem's points (re-pointed since): solved, which legacy `update_stats` did not count.
+      // Full cases but fewer points than the problem has now: still counts as
+      // solved.
       await seedGraded(worker, frank._id, problem._id, {
         points: 500,
         casePoints: 1,

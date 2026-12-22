@@ -5,7 +5,10 @@ import { Public } from '@libs/auth';
 import { ShortCodeParamDto } from './dto/short-link.dto';
 import { ShortLinksService } from './short-links.service';
 
-/** Mounted at the site root (`/s/:code`, an nginx location proxies it to the api); public, uncacheable, and always a relative `Location`. */
+/**
+ * Mounted at the site root (`/s/:code`, an nginx location proxies it to the
+ * api); public, uncacheable, and always a relative `Location`.
+ */
 @Public()
 @ApiTags('Short links')
 @Controller('s')
@@ -16,7 +19,11 @@ export class ShortLinkRedirectController {
    * Follow a short link
    *
    * @remarks
-   * Public, not under `/api`. Redirects (302) to the stored site path with `Cache-Control: no-store` and always a relative `Location`. A HEAD request, as link previews send, redirects without counting a hit. Limited to 120 visits per IP per minute (429 `rate_limited`). 404 `not_found` for an unknown or expired code, never cached.
+   * Public, not under `/api`. Redirects (302) to the stored site path with
+   * `Cache-Control: no-store` and always a relative `Location`. A HEAD request,
+   * as link previews send, redirects without counting a hit. Limited to 120
+   * visits per IP per minute (429 `rate_limited`). 404 `not_found` for an
+   * unknown or expired code, never cached.
    */
   // A `@Res()` handler returns no body: the 302 is documented by hand.
   // The error envelope is the global `default` response, nothing per route.

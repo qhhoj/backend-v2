@@ -32,7 +32,10 @@ export class ProblemStatementEditingService {
     private readonly rateLimit: RateLimitService,
   ) {}
 
-  /** Saves the translation; its trust (see `markupTrustAfterSave`) picks the render style. Sending the stored text again writes nothing, unless the request changes its trust; every write, a trust-only one included, leaves a revision. */
+  /**
+   * The same text writes nothing, unless its trust changes. Every write leaves
+   * a revision, also a change of trust only.
+   */
   async putTranslation(
     auth: AuthContext,
     code: string,

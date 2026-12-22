@@ -28,7 +28,7 @@ import { setupOpenApi } from '../src/openapi';
 
 export { TEST_ENV };
 
-/** The settings every spec starts from: no breach lookups over the network. */
+/** Turns off the breach lookup, so that tests make no network calls. */
 const applyTestSettings = (app: NestFastifyApplication) =>
   app.get(SettingsService).set('auth.pwnedApiUrl', '', null);
 
@@ -43,9 +43,15 @@ export async function setupApiTest({
   overrides?: Array<{ provide: unknown; useValue: unknown }>;
   /** Extra environment variables, applied after the defaults. */
   env?: Record<string, string>;
-  /** Parts of the api tuning to replace; the whole object is `tuning` on the result, which a spec may change mid-run. */
+  /**
+   * The api tuning values to replace. The whole object is `tuning` on the
+   * result, and a test may change it mid-run.
+   */
   tuning?: Partial<ApiTuning>;
-  /** `createProblem` also writes an `init.yml`, as a problem with test cases has; submitting to a problem without one is refused. */
+  /**
+   * `createProblem` also writes an `init.yml`, as a problem with test cases
+   * has; submitting to a problem without one is refused.
+   */
   gradedProblems?: boolean;
 } = {}) {
   const mailer = new InMemoryMailer();
@@ -134,7 +140,10 @@ export async function setupApiTest({
     /** Writes through the real service, so readers see it at once. */
     setSetting: (key: SettingKey, value: unknown) =>
       readyApp.get(SettingsService).set(key, value, null),
-    /** Empties every model, Redis, the mailer and the data roots and restores the test settings, so specs merged into one app start clean. */
+    /**
+     * Empties every model, Redis, the mailer and the data roots and restores
+     * the test settings, so specs merged into one app start clean.
+     */
     reset: async () => {
       mailer.sent.length = 0;
       await readyApp.get<Redis>(REDIS).flushdb();
@@ -142,7 +151,8 @@ export async function setupApiTest({
       await Promise.all(
         Object.values(models).map((model) => model.deleteMany({})),
       );
-      // the emptied settings collection reaches the snapshot now, not at its next one-minute resync mid-spec
+      // Resyncs now, so that the emptied settings collection does not reach the
+      // snapshot in the middle of a test.
       await readyApp.get(SettingsQuerier).resync();
       await applyTestSettings(readyApp);
       for (const root of [

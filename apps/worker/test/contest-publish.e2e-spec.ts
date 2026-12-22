@@ -59,7 +59,8 @@ describe('automatic publish after the contest', () => {
   beforeAll(async () => {
     worker = await setupWorkerTest();
     service = worker.module.get(ContestPublishService);
-    // Each queue is registered in several modules, so spy on the prototype; the calls are mocked so the worker's own processors do not run the jobs.
+    // Each queue is registered in several modules, so spy on the prototype; the
+    // calls are mocked so the worker's own processors do not run the jobs.
     rescoreAdd = jest
       .spyOn(Queue.prototype, 'add')
       .mockResolvedValue(undefined as never);

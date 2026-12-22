@@ -15,7 +15,10 @@ const truncate = (text: string) =>
 
 /** Per-render limits on KaTeX work and output; one instance lives in the markdown-it `env` of each render. */
 export type MathBudget = {
-  /** User-authored text: tighter KaTeX limits, no parametered macros, no dimension beyond ±50em, a wall-clock budget. */
+  /**
+   * User-authored text: tighter KaTeX limits, no parametered macros, no
+   * dimension beyond ±50em, a wall-clock budget.
+   */
   userAuthored: boolean;
   /** Milliseconds clock; replaceable so the time budget is testable. */
   clock: () => number;
@@ -33,7 +36,10 @@ export type MathBudget = {
 const MAX_FORMULAS = 2000;
 const MAX_FORMULA_LENGTH = 1000;
 const MAX_MATH_OUTPUT_BYTES = 1.5 * 1024 * 1024;
-/** Total KaTeX time one user-authored render may spend; the first formula past it is a `math-error`, later ones show as source. */
+/**
+ * Total KaTeX time one user-authored render may spend; the first formula past
+ * it is a `math-error`, later ones show as source.
+ */
 export const MAX_USER_MATH_MILLISECONDS = 500;
 const USER_MAX_EXPAND = 50;
 const USER_MAX_SIZE = 50;
@@ -60,10 +66,17 @@ const sourceOf = (tex: string, displayMode: boolean) =>
 const mathError = (tex: string, displayMode: boolean, message: string) =>
   `<span class="math-error" title="${escapeHtml(truncate(message))}">${escapeHtml(sourceOf(tex, displayMode))}</span>`;
 
-/** A colour command with its `{#hex}` arguments (KaTeX's colour regex); blanked before looking for parameters, so a `#` anywhere else is still one. */
+/**
+ * A colour command with its `{#hex}` arguments (KaTeX's colour regex); blanked
+ * before looking for parameters, so a `#` anywhere else is still one.
+ */
 const HEX_COLOR_COMMAND =
   /\\(?:textcolor|color|colorbox|fcolorbox)\s*(?:\{#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})\}\s*){1,2}/gi;
-/** Any other unescaped `#` is a macro parameter in KaTeX; a macro that repeats its argument multiplies the output per expansion. `[` right after a `\\newcommand`-family name is an argument count. */
+/**
+ * Any other unescaped `#` is a macro parameter in KaTeX; a macro that repeats
+ * its argument multiplies the output per expansion. `[` right after a
+ * `\\newcommand`-family name is an argument count.
+ */
 const PARAMETER_MACRO =
   /(?<!\\)#|\\(?:(?:re)?newcommand|providecommand)\s*(?:\{\s*)?\\[A-Za-z@]+\s*(?:\}\s*)?\[/;
 const definesParameterMacro = (tex: string) =>
@@ -98,16 +111,18 @@ const emsOf = ({ number, unit }: Measurement) =>
   number *
   (EMS_PER_RELATIVE_UNIT[unit] ?? (POINTS_PER_UNIT[unit] ?? Infinity) / 10);
 /**
- * Parse-tree objects (`loc` excluded) a user formula may have. Bounds KaTeX's build cost whatever macros produced the tree;
- * build time grows faster than linearly (adjacent symbols), measured warm on katex 0.19.0:
- * largest legitimate formulas at the 1000-char source cap ≤ 2k objects (2-column array 1929, 1000 letters 1001, 150-row array 1058),
- * a `\def`'d 20-cell array used 48 times 5761; just under the cap `x` × 19k is ~250 ms (550 ms cold), `\sqrt{x}` × 5000 ~350 ms and a 6 MB string (then refused by the output cap);
- * `x` × 38k–43k objects (48 expansions of an 800–900-letter `\def`) took 1.4–2.7 s.
+ * Parse-tree objects a user formula may have, which bounds KaTeX build time.
+ * Real formulas at the 1000-character cap need 2,000 to 6,000, and 40,000 took
+ * over a second.
  */
 const MAX_USER_FORMULA_NODES = 20_000;
 const FORMULA_TOO_LARGE = 'Formula too large';
 type TreeWalk = { nodes: number; maxNodes: number };
-/** Why a user formula's parse tree is refused (more than `walk.maxNodes` objects, a dimension or `\arraystretch` beyond ±`USER_MAX_SIZE`), or undefined; stops at the first breach. */
+/**
+ * Why a user formula's parse tree is refused (more than `walk.maxNodes`
+ * objects, a dimension or `\arraystretch` beyond ±`USER_MAX_SIZE`), or
+ * undefined; stops at the first breach.
+ */
 const refusalIn = (node: unknown, walk: TreeWalk): string | undefined => {
   if (typeof node !== 'object' || node === null) return undefined;
   if (++walk.nodes > walk.maxNodes) return FORMULA_TOO_LARGE;
@@ -115,7 +130,8 @@ const refusalIn = (node: unknown, walk: TreeWalk): string | undefined => {
     return SIZE_REFUSAL;
   for (const [key, child] of Object.entries(node)) {
     if (key === 'loc') continue;
-    // KaTeX reads `\arraystretch` as a plain number (rows grow by `stretch - 1` em); `\arraycolsep` and `\jot` are fixed.
+    // KaTeX reads `\arraystretch` as a plain number (rows grow by `stretch - 1`
+    // em); `\arraycolsep` and `\jot` are fixed.
     if (key === 'arraystretch' && !((child as number) <= USER_MAX_SIZE))
       return SIZE_REFUSAL;
     const refusal = refusalIn(child, walk);
@@ -140,9 +156,8 @@ class MathWorkExceeded extends Error {}
 type KatexMacros = NonNullable<katex.KatexOptions['macros']>;
 
 /**
- * A fresh `macros` object for one KaTeX parse that charges `budget.work` with the tokens of every user-defined macro
- * KaTeX reads (each expansion reads its definition once), and stops the parse once the work is spent. Built-in
- * macros are read from KaTeX's own table and are not charged.
+ * Charges `budget.work` for each token of a user macro that KaTeX reads, and
+ * stops when it is spent. Built-in macros are free.
  */
 const chargedMacros = (budget: MathBudget): KatexMacros =>
   new Proxy<KatexMacros>(
@@ -197,7 +212,11 @@ const limitExceeded = (
   return mathError(tex, displayMode, message);
 };
 
-/** KaTeX HTML+MathML for `tex`; any KaTeX failure (parse error, stack overflow on deep nesting) or a spent `budget` keeps the raw source in a `math-error` span so a bad formula never fails a save. */
+/**
+ * KaTeX HTML+MathML for `tex`; any KaTeX failure (parse error, stack overflow
+ * on deep nesting) or a spent `budget` keeps the raw source in a `math-error`
+ * span so a bad formula never fails a save.
+ */
 // eslint-disable-next-line complexity -- essential: one KaTeX render behind the budget checks, which must run in this order (see the doc comment)
 export function renderMath(
   tex: string,
@@ -307,8 +326,8 @@ interface DollarMath {
 }
 
 /**
- * Index of the closing marker for a span whose body starts at `start`, or -1 when the span is refused:
- * a single-dollar span must not end after a space or before a digit (`$5 and $10`), and an empty span is refused.
+ * Returns -1 for an empty span, or a single-dollar one that ends after a space
+ * or before a digit, as in `$5 and $10`.
  */
 function findClosingDollar(
   src: string,
@@ -343,8 +362,8 @@ export function findDollarMath(
 }
 
 /**
- * Block rule that matches nothing: a `$$` that starts a line and closes before a blank line gets its other lines marked
- * as paragraph continuation (negative indent, as markdown-it's blockquote does), so no block rule reads them.
+ * Matches nothing. It turns the lines of a `$$` block into paragraph
+ * continuation, so that no other block rule reads them.
  */
 export function displayMathLinesRule(
   state: MarkdownIt.StateBlock,
@@ -382,8 +401,8 @@ const backtickRunsOf = new WeakMap<
 >();
 
 /**
- * Whether a backtick run inside `src[start, end)` has an equal run later in the text, so a code span would open inside the
- * formula and close past it: the code span wins then. A lone run (`~\texttt{``}~`) is just TeX, as on the old site.
+ * A code span that opens inside the formula and closes past it wins. A lone
+ * backtick run is just TeX.
  */
 function crossesCodeSpan(
   state: MarkdownIt.StateInline,
@@ -417,7 +436,9 @@ export function mathInlineRule(
   return true;
 }
 
-/** `~x~` starting at `pos` (legacy `~.*?~`, so inner spaces are fine; one line, not blank); `~~` is strikethrough, not math. */
+/**
+ * `~x~` is math on one line, and inner spaces are fine. `~~` is strikethrough.
+ */
 export function findTildeMath(
   src: string,
   pos: number,

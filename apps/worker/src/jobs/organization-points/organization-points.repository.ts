@@ -28,7 +28,7 @@ export class OrganizationPointsRepository {
     return rows.map((row) => row.performancePoints);
   }
 
-  /** Every member, listed or not (legacy `members.count()`); a count scan of the same index. */
+  /** Counts every member, listed or not. */
   countMembers(organizationId: string): Promise<number> {
     return this.users.countDocuments({ organizations: organizationId }).exec();
   }

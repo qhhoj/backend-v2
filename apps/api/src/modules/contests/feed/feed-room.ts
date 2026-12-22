@@ -12,7 +12,10 @@ interface DigestedEvent {
   digest: string;
 }
 
-/** The slot is the event's identity (a re-judged submission replaces its old content); the digest changes when the content does. */
+/**
+ * The slot is the event's identity (a re-judged submission replaces its old
+ * content); the digest changes when the content does.
+ */
 const digestedOf = (event: FeedEvent): DigestedEvent => ({
   event,
   slot: `${event.type}:${event.id ?? ''}`,
@@ -33,7 +36,10 @@ export interface FeedSubscriber {
   keepAlive?: NodeJS.Timeout;
 }
 
-/** What a build depends on besides the contest's rows: the key's state and the freeze time (`frozenTime` follows the format, the freeze minutes and the end), so an editor's freeze change is never served from a build made just before it. */
+/**
+ * Key state and freeze time are part of the cache key, so a change to either
+ * never gets an older build.
+ */
 const variantOf = ({ contest, feedKey }: FeedContext): string =>
   [
     feedKey.id,

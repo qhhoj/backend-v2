@@ -63,9 +63,8 @@ export class DiscordWebhooksAdminController {
    *
    * @remarks
    * Requires `judge.change_settings`, a superuser and a browser session.
-   * Removes the URL of `default` or one
-   * event, keeping the others; an event without its own URL then uses
-   * `default`. Returns every row.
+   * Removes the URL of `default` or one event, keeping the others; an event
+   * without its own URL then uses `default`. Returns every row.
    */
   @SessionOnly()
   @Delete(':event')
@@ -80,11 +79,11 @@ export class DiscordWebhooksAdminController {
    * Send a test message
    *
    * @remarks
-   * Requires `judge.change_settings`, a superuser and a browser session.
-   * Queues a test embed for the event, sent
-   * to its own URL or else `default` like a real one; delivery happens in the
-   * background, so a bad URL shows in Discord (or the worker log), not here.
-   * 409 `webhook_unset` when neither has a URL. Returns 204.
+   * Requires `judge.change_settings`, a superuser and a browser session. Queues
+   * a test embed for the event, sent to its own URL or else `default` like a
+   * real one; delivery happens in the background, so a bad URL shows in Discord
+   * (or the worker log), not here. 409 `webhook_unset` when neither has a URL.
+   * Returns 204.
    */
   @SessionOnly()
   @Post(':event/test')

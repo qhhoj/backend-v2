@@ -29,8 +29,11 @@ export class SocialLinksController {
    * Remove a social sign-in link
    *
    * @remarks
-   * Browser session only, not while impersonating. Requires the current password in the body (400 `invalid_credentials`, then 429 `rate_limited`, sharing the budget of other password confirmations). The provider no longer signs in to this account; sessions already open stay until you sign out everywhere.
-   * Errors: 409 `conflict` with issue `password_unusable` when the account has no password yet (set one with the reset form first, so the account keeps a way to sign in), 404 `not_found` when no such link exists. Returns 204.
+   * Needs a browser session, not while impersonating, and the current password
+   * (400 `invalid_credentials`, then 429 `rate_limited`). Open sessions stay
+   * signed in. An account without a password gets 409 `conflict` (issue
+   * `password_unusable`), so set one with the reset form first. 404 `not_found`
+   * when no such link exists. Returns 204.
    */
   @ApiParam({
     name: 'provider',

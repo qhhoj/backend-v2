@@ -15,7 +15,11 @@ export class ArchiveNoticeService {
     private readonly organizations: OrganizationsRepository,
   ) {}
 
-  /** The viewer's organizations that archived the problem, for the notice on the problem page. A viewer who cannot see the problem gets the same 404 as everyone. */
+  /**
+   * The viewer's organizations that archived the problem, for the notice on the
+   * problem page. A viewer who cannot see the problem gets the same 404 as
+   * everyone.
+   */
   async organizationsFor(
     principal: Principal,
     code: string,

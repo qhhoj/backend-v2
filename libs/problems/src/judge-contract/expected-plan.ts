@@ -1,10 +1,9 @@
 import type { JsonObject, ProblemTestCase } from '@libs/database';
 
 /**
- * The cases a judge must grade for stored rows, under DMOJ's plan rules: a pretest run grades only the pretests
- * (when there are any); a full run grades the pretests first (a plain pretest is worth 0), then the tests. Each
- * case takes its own checker and limits, else its batch's, else the problem's. Written beside each init.yml so the
- * judge can compare its planner's reading of the file with what the rows mean.
+ * The cases that a judge must grade for stored rows. A case takes its own
+ * checker and limits, else its batch's, else the problem's. The contract spec
+ * writes this for the judge to compare.
  */
 export interface CheckerJson {
   name: string;

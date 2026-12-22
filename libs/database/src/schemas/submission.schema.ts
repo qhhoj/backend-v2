@@ -16,13 +16,16 @@ export const SUBMISSION_STATUSES = [
   'PD',
 ] as const;
 export type SubmissionStatus = (typeof SUBMISSION_STATUSES)[number];
-/** Waiting for or under judgement: these count towards the unfinished-submission limit and are never re-queued twice. */
+/**
+ * Waiting for or under judgement: these count towards the unfinished-submission
+ * limit and are never re-queued twice.
+ */
 export const UNFINISHED_STATUSES: readonly SubmissionStatus[] = [
   'QU',
   'P',
   'G',
 ];
-/** Legacy `get_contest_submission_count`: `maxSubmissions` does not count these. */
+/** `maxSubmissions` does not count submissions with these statuses. */
 export const UNCOUNTED_ATTEMPT_STATUSES: readonly SubmissionStatus[] = [
   'IE',
   'PD',
@@ -57,7 +60,7 @@ export const CASE_STATUSES = [
   'SC',
 ] as const;
 export type CaseStatus = (typeof CASE_STATUSES)[number];
-/** Legacy `judge_priority.py`: lower is served first. */
+/** A lower number is served first. */
 export const SUBMISSION_PRIORITY = {
   contest: 0,
   normal: 1,
@@ -67,7 +70,10 @@ export const SUBMISSION_PRIORITY = {
   backlog: 4,
 } as const;
 export const MAX_SOURCE_LENGTH = 65536;
-/** Unicode code points (legacy Python `len`): neither UTF-16 units nor validator.js `isLength`, which drops variation selectors. */
+/**
+ * Counts code points. UTF-16 units and `isLength` of validator.js give other
+ * counts.
+ */
 export const codePointLength = (text: string): number => [...text].length;
 /** Bytes, not characters: bounds the 10000-case submission document under Mongo's 16 MB. */
 export const MAX_CASE_FEEDBACK_LENGTH = 50;
@@ -84,7 +90,11 @@ export class SubmissionCase {
   status!: CaseStatus;
   /** CPU seconds of the solution. */
   @Prop({ default: 0 }) time!: number;
-  /** CPU seconds of the problem's own programs on this case (custom checker, interactor); 0 for built-in checkers and from judges that do not report it. Absent on cases stored before it existed, which reads as 0. */
+  /**
+   * CPU seconds of the problem's checker and interactor on this case. It is 0
+   * for built-in checkers and judges that do not report it, and may be absent
+   * on older rows.
+   */
   @Prop({ default: 0 }) juryTime?: number;
   @Prop({ default: 0 }) memory!: number;
   @Prop({ default: 0 }) points!: number;
@@ -101,21 +111,35 @@ export class SubmissionCase {
 export const SubmissionCaseSchema =
   SchemaFactory.createForClass(SubmissionCase);
 
-/** A Judge build that answered `Final{RETRY Unsupported}` for the Submission against one data version: that build is not offered it again until the problem's data changes; another build of the same Judge is. */
+/**
+ * A judge build that refused the submission as unsupported. That build is not
+ * offered it again until the problem's data changes.
+ */
 @Schema({ _id: false })
 export class RefusingJudge {
   @Prop({ required: true }) name!: string;
   @Prop({ required: true }) build!: string;
-  /** The problem's `dataVersion` the Judge refused (`Final.dataVersionUsed`); absent on entries stored before it was recorded, which count as stale. */
+  /**
+   * The problem's `dataVersion` the Judge refused (`Final.dataVersionUsed`);
+   * absent on entries stored before it was recorded, which count as stale.
+   */
   @Prop({ type: Number }) dataVersion?: number;
 }
 export const RefusingJudgeSchema = SchemaFactory.createForClass(RefusingJudge);
 
-/** Why a Judge could not run the Submission for now (`Final{RETRY}` DATA_UNAVAILABLE, RUNTIME_MISSING, SANDBOX_FAILURE): its data was not there yet, the runtime is missing, the sandbox failed. */
+/**
+ * Why a Judge could not run the Submission for now (`Final{RETRY}`
+ * DATA_UNAVAILABLE, RUNTIME_MISSING, SANDBOX_FAILURE): its data was not there
+ * yet, the runtime is missing, the sandbox failed.
+ */
 export const DEFERRAL_REASONS = ['data', 'runtime', 'sandbox'] as const;
 export type DeferralReason = (typeof DEFERRAL_REASONS)[number];
 
-/** The Submission waits on a transient judge problem: requeued with a backoff, never counted in `retryCount`; IE only once the wait has lasted the bridge's deferral window. */
+/**
+ * The Submission waits on a transient judge problem: requeued with a backoff,
+ * never counted in `retryCount`; IE only once the wait has lasted the bridge's
+ * deferral window.
+ */
 @Schema({ _id: false })
 export class JudgeDeferral {
   @Prop({ type: String, required: true, enum: DEFERRAL_REASONS })
@@ -123,7 +147,6 @@ export class JudgeDeferral {
   /** The first deferral since the last rejudge: the window is counted from it. */
   @Prop({ type: Date, required: true }) since!: Date;
   @Prop({ required: true }) count!: number;
-  /** No judge is offered it before this. */
   @Prop({ type: Date, required: true }) retryAfter!: Date;
 }
 export const JudgeDeferralSchema = SchemaFactory.createForClass(JudgeDeferral);
@@ -160,31 +183,70 @@ export class Submission {
   @Prop({ type: Date, default: null }) judgedDate!: Date | null;
   @Prop({ type: Date, default: null }) rejudgedDate!: Date | null;
   @Prop({ type: Date, default: null }) lockedAfter!: Date | null;
-  /** The contest it was submitted in (legacy `contest_object`); its row in `contestSubmissions` holds the participation. */
+  /**
+   * The contest of the submission. Its row in `contestSubmissions` holds the
+   * participation.
+   */
   @Prop({ type: UUID, default: null }) contest!: string | null;
   /** Judge disconnects survived while in flight; the second one is an internal error. */
   @Prop({ default: 0 }) requeueCount!: number;
-  /** Bumped by every claim and never reset: a judge message names the generation it belongs to, so writes of an earlier run (before a requeue or rejudge) match nothing. */
+  /**
+   * Bumped by every claim and never reset: a judge message names the generation
+   * it belongs to, so writes of an earlier run (before a requeue or rejudge)
+   * match nothing.
+   */
   @Prop({ default: 0 }) judgeGeneration!: number;
-  /** Seq of the last judge message stored for the current generation; the next one must be `judgeSeq + 1`. Reset to 0 by the claim. */
+  /**
+   * Seq of the last judge message stored for the current generation; the next
+   * one must be `judgeSeq + 1`. Reset to 0 by the claim.
+   */
   @Prop({ default: 0 }) judgeSeq!: number;
-  /** The case count the judge's Started named for the current generation (G only; a P row's value is an earlier generation's); the bridge re-arms a resumed run's deadline from it after a restart. */
+  /**
+   * The case count the judge's Started named for the current generation (G
+   * only; a P row's value is an earlier generation's); the bridge re-arms a
+   * resumed run's deadline from it after a restart.
+   */
   @Prop({ type: Number, default: null }) judgeCaseCount!: number | null;
-  /** The problem data version the judge graded with (`Final.dataVersionUsed`, 0 = unstamped data); null until a judge finished it. */
+  /**
+   * The problem data version the judge graded with (`Final.dataVersionUsed`, 0
+   * = unstamped data); null until a judge finished it.
+   */
   @Prop({ type: Number, default: null }) judgedDataVersion!: number | null;
-  /** `Final{RETRY}` answers with no transient reason since the last rejudge (the judge failed it); the third is IE. Transient ones are `deferral`, refusals `refusedBy`. */
+  /**
+   * `Final{RETRY}` answers with no transient reason since the last rejudge (the
+   * judge failed it); the third is IE. Transient ones are `deferral`, refusals
+   * `refusedBy`.
+   */
   @Prop({ default: 0 }) retryCount!: number;
-  /** Runs requeued since the last rejudge because their Final could not be stored; past the first two each also counts in `retryCount`. */
+  /**
+   * Runs requeued since the last rejudge because their Final could not be
+   * stored; past the first two each also counts in `retryCount`.
+   */
   @Prop({ default: 0 }) unstoredCount!: number;
-  /** The transient wait since the last rejudge (data not there yet, runtime missing, sandbox failure); null when there was none. */
+  /**
+   * The transient wait since the last rejudge (data not there yet, runtime
+   * missing, sandbox failure); null when there was none.
+   */
   @Prop({ type: JudgeDeferralSchema, default: null })
   deferral!: JudgeDeferral | null;
-  /** Judge builds that refused it as unsupported since the last rejudge, each with the data version it refused; never counted in `retryCount`. While it is QU with any, it waits for a Judge that can grade it or a data fix. */
+  /**
+   * Refusals as unsupported since the last rejudge, not counted in
+   * `retryCount`. A queued submission with any waits for a capable judge or a
+   * data fix.
+   */
   @Prop({ type: [RefusingJudgeSchema], default: [] })
   refusedBy!: RefusingJudge[];
-  /** Set by every write that finishes the submission (D, CE, IE, AB, a reject) and cleared once its graded job applied the effects; the effects sweep re-applies rows still due, so a lost or failed graded job is repaired. */
+  /**
+   * Set by every write that finishes the submission and cleared once its
+   * effects are applied. A sweep applies the due ones, so a lost job is
+   * repaired.
+   */
   @Prop({ type: Date, default: null }) effectsDueAt!: Date | null;
-  /** The judge chosen at submit (`judgeId`): only it takes the row, across accept timeouts, resyncs and restarts; cleared when that judge fails the run (grace expiry, RETRY) and by a rejudge. */
+  /**
+   * The judge chosen at submit (`judgeId`): only it takes the row, across
+   * accept timeouts, resyncs and restarts; cleared when that judge fails the
+   * run (grace expiry, RETRY) and by a rejudge.
+   */
   @Prop({ type: String, default: null }) pinnedJudge!: string | null;
   /** Up to 10000 rows; loaded only by the detail view and the bridge's grading end. */
   @Prop({ type: [SubmissionCaseSchema], default: [], select: false })
@@ -192,7 +254,7 @@ export class Submission {
 }
 
 export const SubmissionSchema = SchemaFactory.createForClass(Submission);
-// Lists sort by `-_id` (UUIDv7 is time-ordered), so the `_id` indexes replace `{problem, date}` and serve `{user, date}` lists, and `{date}` stays for date-range reports; the heatmap keeps its own `{user, date}`.
+// Lists sort by `-_id`, because UUIDv7 ids are ordered by time.
 SubmissionSchema.index({ user: 1, _id: -1 });
 SubmissionSchema.index({ problem: 1, _id: -1 });
 // Lists filtered by result, language or status count by `problem $in` plus that field: index-only
@@ -217,6 +279,7 @@ SubmissionSchema.index(
 );
 // Problem stats count a problem's rows of listed users without reading documents.
 SubmissionSchema.index({ problem: 1, user: 1 });
-// The contest submission list sorts one contest's rows by `-_id`; FSO judging finds contests with pending rows and reads each one's in id order.
+// The contest submission list sorts one contest's rows by `-_id`; FSO judging
+// finds contests with pending rows and reads each one's in id order.
 SubmissionSchema.index({ contest: 1, _id: -1 });
 SubmissionSchema.index({ status: 1, contest: 1, _id: 1 });

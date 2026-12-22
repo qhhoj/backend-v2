@@ -8,7 +8,10 @@ export const APPEARANCE_ACCENTS = [
   'graphite',
 ] as const;
 export type AppearanceAccent = (typeof APPEARANCE_ACCENTS)[number];
-/** The Clay and Glass accents (retired 2026-11-15) and the accent each one became: accepted from older clients and stored, answered and kept as the new id. */
+/**
+ * Retired accent ids and their replacements. The api accepts them from older
+ * clients and stores, returns and keeps the new id.
+ */
 export const LEGACY_APPEARANCE_ACCENTS = {
   clay: 'terracotta',
   orchid: 'plum',
@@ -28,7 +31,10 @@ export const ACCEPTED_ACCENTS = [
 /** Standard or the high-contrast palette; absent in a look means `standard`. */
 export const APPEARANCE_CONTRASTS = ['standard', 'high'] as const;
 export type AppearanceContrast = (typeof APPEARANCE_CONTRASTS)[number];
-/** The frontend's page-background styles (frontend `src/theme/appearance.ts`); absent in a look means the default, `blueprint`. */
+/**
+ * The frontend's page-background styles (frontend `src/theme/appearance.ts`);
+ * absent in a look means the default, `blueprint`.
+ */
 export const APPEARANCE_BACKGROUNDS = [
   'none',
   'paper',

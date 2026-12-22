@@ -3,7 +3,11 @@ import type Redis from 'ioredis';
 import { REDIS } from '@libs/common';
 import { problemDataLockKey } from '@libs/problems';
 
-/** Whether a problem's data is being written right now: the api and worker hold its Redis lock for the whole change, while judges see the writing marker and wait. */
+/**
+ * Whether a problem's data is being written right now: the api and worker hold
+ * its Redis lock for the whole change, while judges see the writing marker and
+ * wait.
+ */
 @Injectable()
 export class ProblemDataWrites {
   private readonly logger = new Logger(ProblemDataWrites.name);

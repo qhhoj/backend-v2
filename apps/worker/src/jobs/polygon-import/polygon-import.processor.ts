@@ -35,7 +35,10 @@ export class PolygonImportProcessor extends JobProcessor<
     super();
   }
 
-  /** Every Polygon job is recorded in the sync history; a failure also stores its step and code on the job and, for a sync, on the problem's link, and gives back the credits of a create. A created organization problem is announced like one made on the site. A deferred automatic sync waits for the contest's end, recording nothing. */
+  /**
+   * Records each finished job in the sync history. A final failure also refunds
+   * a create's credits, unless it came after the commit.
+   */
   async run(
     payload: PolygonImportJob,
     job: Job<PolygonImportJob>,
@@ -60,7 +63,10 @@ export class PolygonImportProcessor extends JobProcessor<
     }
   }
 
-  /** An import that committed but needs a repair (`attention`) completes, and is recorded like a failed sync so the link shows it. */
+  /**
+   * An import that committed but needs a repair (`attention`) completes, and is
+   * recorded like a failed sync so the link shows it.
+   */
   private async recordSuccess(
     job: Job<PolygonImportJob>,
     result: PolygonImportResult,
@@ -81,7 +87,10 @@ export class PolygonImportProcessor extends JobProcessor<
       );
   }
 
-  /** The error BullMQ records: an outage the job may outlast is retried once later with nothing recorded yet; anything else is final and recorded. */
+  /**
+   * The error BullMQ records: an outage the job may outlast is retried once
+   * later with nothing recorded yet; anything else is final and recorded.
+   */
   private async failedWith(
     job: Job<PolygonImportJob>,
     step: PolygonSyncStep,

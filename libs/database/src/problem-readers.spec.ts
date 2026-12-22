@@ -4,10 +4,8 @@ import { join, relative, sep } from 'node:path';
 type Treatment = 'F' | 'S' | 'F+S';
 
 /**
- * Every file that reads the `problems` collection directly, and how it treats soft-deleted problems.
- * F: the not-deleted filter is applied. S: it deliberately sees deleted problems (the reason says why). F+S: both, per method.
- * A new file with such a read fails this spec until it is added here with a treatment; a file that stopped reading fails too.
- * Readers that go through `ProblemsRepository` (tags, comments, tickets, contests, judges, ...) inherit its filter and are not listed.
+ * Every file that reads `problems` directly. F filters deleted problems, S sees
+ * them on purpose, F+S does both. A new such file fails until it is listed.
  */
 const PROBLEM_READERS: Record<string, readonly [Treatment, string]> = {
   'apps/api/src/modules/audit/audit-labels.repository.ts': [
@@ -154,7 +152,9 @@ const READ_PATTERNS = [
   /\bmodel\s*:\s*Problem\.name\b/,
   /Model<Problem>/,
   /\bProblem\.collection\b/,
-  // The collection by name: a `$lookup`/reference (`from:`, `foreign:`) or any call that takes it first, e.g. `connection.collection('problems')`, `lookup('problems', ...)`, `each('problems', ...)`.
+  // The collection by name: a `$lookup`/reference (`from:`, `foreign:`) or any
+  // call that takes it first, e.g. `connection.collection('problems')`,
+  // `lookup('problems', ...)`, `each('problems', ...)`.
   /\b(?:from|foreign)\s*:\s*['"]problems['"]/,
   new RegExp(
     `\\b(?!(?:${NOT_COLLECTION_CALLS.join('|')})\\b)\\w+(?:<[^>()]*>)?\\(\\s*['"]problems['"]`,

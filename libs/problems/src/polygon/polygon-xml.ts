@@ -21,7 +21,11 @@ export class XmlError extends Error {
   }
 }
 
-/** Streaming SAX parse into a plain tree: no DTD (so no entity expansion or XXE), hard caps on size, element count and depth, fed in chunks so the first failure stops the work. */
+/**
+ * Streaming SAX parse into a plain tree: no DTD (so no entity expansion or
+ * XXE), hard caps on size, element count and depth, fed in chunks so the first
+ * failure stops the work.
+ */
 export function parseXml(xml: string): XmlElement {
   if (Buffer.byteLength(xml) > XML_LIMITS.maxBytes)
     throw new XmlError(

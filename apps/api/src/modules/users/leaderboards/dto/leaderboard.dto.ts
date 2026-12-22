@@ -6,7 +6,7 @@ import { LEADERBOARD_FIELDS } from '@libs/database';
 import type { LeaderboardField } from '@libs/database';
 
 export const LEADERBOARD_PAGE_SIZE = 100;
-/** Legacy `UserList.all_sorts`. */
+/** Columns that the leaderboard can sort by. */
 export const USER_SORTS = [
   'rating',
   'performancePoints',

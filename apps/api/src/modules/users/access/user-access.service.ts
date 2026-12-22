@@ -31,7 +31,11 @@ const accessOf = (user: AccessFields) => ({
 /** The revision comment of an access change made with an API token; a browser-session change leaves it empty. */
 export const VIA_API_TOKEN_COMMENT = 'via API token';
 
-/** A user's groups, direct permissions and staff/superuser flags. The principal is rebuilt from the user row on every request, so a change applies to the user's next request without a new sign-in. */
+/**
+ * A user's groups, direct permissions and staff/superuser flags. The principal
+ * is rebuilt from the user row on every request, so a change applies to the
+ * user's next request without a new sign-in.
+ */
 @Injectable()
 export class UserAccessService {
   constructor(

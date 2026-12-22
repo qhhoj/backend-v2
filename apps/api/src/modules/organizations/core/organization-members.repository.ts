@@ -50,7 +50,11 @@ const listedMembers = (organizationId: string, search?: string) => ({
   ...(search ? { username: usernamePattern(search) } : {}),
 });
 
-/** Every read and write of `users.organizations` (the membership). Lists go through `{organizations, performancePoints}`; other sorts sort the organization's members in memory. */
+/**
+ * Every read and write of `users.organizations` (the membership). Lists go
+ * through `{organizations, performancePoints}`; other sorts sort the
+ * organization's members in memory.
+ */
 @Injectable()
 export class OrganizationMembersRepository {
   constructor(
@@ -58,7 +62,6 @@ export class OrganizationMembersRepository {
     @InjectModel(Group.name) private readonly groups: Model<Group>,
   ) {}
 
-  /** Legacy `OrganizationUsers`: listed members, ties by id; `search` narrows by username. */
   async members(
     organizationId: string,
     { sort, page, pageSize, search }: MemberPageQuery,
@@ -93,7 +96,10 @@ export class OrganizationMembersRepository {
       .exec();
   }
 
-  /** Those of `userIds` whose username contains `search` (any case); read through `_id`, so the cost is bounded by the ids, not the site. */
+  /**
+   * Those of `userIds` whose username contains `search` (any case); read
+   * through `_id`, so the cost is bounded by the ids, not the site.
+   */
   async idsWithUsername(
     userIds: readonly string[],
     search: string,
@@ -128,7 +134,10 @@ export class OrganizationMembersRepository {
     return slots !== null && (await this.countMembers(organizationId)) >= slots;
   }
 
-  /** True when `slots` is set and admitting `userIds` would pass it; those already members take no new slot, so promoting them always fits. */
+  /**
+   * True when `slots` is set and admitting `userIds` would pass it; those
+   * already members take no new slot, so promoting them always fits.
+   */
   async lacksSlotsFor(
     userIds: readonly string[],
     organizationId: string,
@@ -156,7 +165,11 @@ export class OrganizationMembersRepository {
     );
   }
 
-  /** Compare-and-set on the whole ordered array: false when the memberships changed since `current` was read, so two parallel joins cannot both pass the cap. */
+  /**
+   * Compare-and-set on the whole ordered array: false when the memberships
+   * changed since `current` was read, so two parallel joins cannot both pass
+   * the cap.
+   */
   async joinIfUnchanged(
     userId: string,
     current: readonly string[],
@@ -171,7 +184,7 @@ export class OrganizationMembersRepository {
     return matchedCount === 1;
   }
 
-  /** Admins become members whatever the open-organization cap (legacy `organization_admin_update` signal). */
+  /** Admins become members even above the open-organization cap. */
   async addMembers(
     userIds: readonly string[],
     organizationId: string,
@@ -254,7 +267,10 @@ export class OrganizationMembersRepository {
   }
 }
 
-/** The `organization.adminRoleId` setting when set, else the role named `Org Admin` (legacy `CreateOrganization`'s group). Pure. */
+/**
+ * The role from the `organization.adminRoleId` setting, else the role named
+ * `Org Admin`.
+ */
 export const adminRoleFilter = (
   configuredId: string,
 ): { _id: string } | { name: string } =>

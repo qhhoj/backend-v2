@@ -31,7 +31,10 @@ import { UPLOAD_LIMIT, UPLOAD_WINDOW_SECONDS } from '../core/rate-limits';
 import { RevisionsRepository } from '../../shared/revisions.repository';
 import { ProblemStorageQuota } from '../quota/problem-storage-quota.service';
 
-/** The two problem files kept in media storage: their size field (the storage meter), the global permission a site problem needs, and the media folder. */
+/**
+ * The two problem files kept in media storage: their size field (the storage
+ * meter), the global permission a site problem needs, and the media folder.
+ */
 const PROBLEM_FILES = {
   pdfStatementUrl: {
     bytesField: 'pdfStatementBytes',
@@ -160,7 +163,10 @@ export class ProblemUploadsService {
     return { url };
   }
 
-  /** Removes the PDF statement or the material; nothing to do when there is none. The freed bytes leave the organization's storage at once. */
+  /**
+   * Removes the PDF statement or the material; nothing to do when there is
+   * none. The freed bytes leave the organization's storage at once.
+   */
   async removeFile(
     auth: AuthContext,
     code: string,
@@ -180,7 +186,11 @@ export class ProblemUploadsService {
       this.events.emit('statementChanged', problem._id);
   }
 
-  /** Edit rights, then the field's global permission, waived for an administrator of the problem's organizations (organization problems only). Checked before the upload budget is spent. */
+  /**
+   * Edit rights, then the field's global permission, waived for an
+   * administrator of the problem's organizations (organization problems only).
+   * Checked before the upload budget is spent.
+   */
   private async uploadableProblem(
     principal: Principal,
     code: string,
@@ -214,7 +224,10 @@ export class ProblemUploadsService {
     return readMultipartFile(request, maxBytes);
   }
 
-  /** Checks the organization's storage, saves the new file and records it; the previous file is removed afterwards, the new one if recording fails. */
+  /**
+   * Checks the organization's storage, saves the new file and records it; the
+   * previous file is removed afterwards, the new one if recording fails.
+   */
   private async replaceFile(
     auth: AuthContext,
     problem: ProblemDocument,
@@ -247,7 +260,10 @@ export class ProblemUploadsService {
     return url;
   }
 
-  /** Deletes a file no problem points at (clones share a PDF, and a failed commit may have been applied). Never throws: a leftover file is harmless. */
+  /**
+   * Deletes a file no problem points at (clones share a PDF, and a failed
+   * commit may have been applied). Never throws: a leftover file is harmless.
+   */
   private async deleteIfUnreferenced(
     field: ProblemFileField,
     url: string | null,

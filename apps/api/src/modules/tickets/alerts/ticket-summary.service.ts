@@ -26,9 +26,8 @@ export class TicketSummaryService {
   }
 
   /**
-   * The list's `aboutMine` count under the list's own visibility, so the badge never counts a ticket the list hides (a
-   * curator without `edit_own_contest`). Staff, who may make things without an edit right, and problem or contest
-   * editors are counted; everyone else is spared the lookups on every badge poll.
+   * Counts under the list's visibility, so the badge never includes a hidden
+   * ticket. Users who cannot edit anything skip the lookups.
    */
   private async countAboutMine(principal: Principal): Promise<number> {
     const mayMake =

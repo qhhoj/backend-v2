@@ -30,9 +30,8 @@ const storableFragments = (fragments: LineRange[]): LineRange[] =>
   fragments.filter(isWellFormed).slice(0, DEFAULT_MAX_FRAGMENTS_PER_PAIR);
 
 /**
- * Engine pairs carry submission ids only; the users come from the submissions that were sent.
- * The stored invariants hold here whatever produced the pair (the engine already keeps them): never one user against
- * themself, and well-formed, capped line ranges. Dropping before the cap keeps every group's `pairCount` true.
+ * Takes users from the sent submissions. Drops self-pairs and bad line ranges
+ * before the cap, so each `pairCount` stays true.
  */
 export const toStoredPairs = (
   group: SimilarityGroup,
@@ -88,7 +87,10 @@ const countPerGroup = (
   return counted;
 };
 
-/** `maxPairs` bounds the whole run, not each group: the strongest of the kept and the added pairs, from any group, one per problem and two users. */
+/**
+ * `maxPairs` bounds the whole run, not each group: the strongest of the kept
+ * and the added pairs, from any group, one per problem and two users.
+ */
 export const keepStrongest = (
   kept: StrongestPairs,
   addedPairs: StoredPair[],
@@ -103,7 +105,10 @@ export const keepStrongest = (
   };
 };
 
-/** Each group's `pairCount`, how many of its pairs survived the run-wide cap, and `droppedByCap`, how many the engine's and the run's caps left out. */
+/**
+ * Each group's `pairCount`, how many of its pairs survived the run-wide cap,
+ * and `droppedByCap`, how many the engine's and the run's caps left out.
+ */
 export const withKeptPairCounts = (
   groups: SimilarityGroup[],
   strongest: StrongestPairs,

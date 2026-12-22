@@ -33,7 +33,10 @@ export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const STATEMENT_PDF_MAX_BYTES = 5 * 1024 * 1024;
 /** A problem's downloadable material upload. */
 export const MATERIAL_MAX_BYTES = 20 * 1024 * 1024;
-/** Material file extensions: archives, documents, test data, sources and plain images; never anything a browser would run or render as markup. */
+/**
+ * Material file extensions: archives, documents, test data, sources and plain
+ * images; never anything a browser would run or render as markup.
+ */
 export const MATERIAL_EXTENSIONS: readonly string[] = (
   'zip 7z rar tar gz tgz bz2 xz pdf txt md csv in out ans ' +
   'c cpp cc h hpp py java pas kt rs go doc docx xls xlsx ppt pptx odt ' +

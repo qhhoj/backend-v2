@@ -1,4 +1,7 @@
-/** Colour token keys of contest tags and organization problem tags, defined in every theme file by the frontend; the API never stores a hex. */
+/**
+ * Colour token keys of contest tags and organization problem tags, defined in
+ * every theme file by the frontend; the API never stores a hex.
+ */
 export const TAG_COLORS = [
   'tag-1',
   'tag-2',

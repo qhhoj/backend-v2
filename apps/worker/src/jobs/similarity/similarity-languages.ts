@@ -28,7 +28,10 @@ const PASCAL_COMMENTS = [
   ['//', '\n'],
 ] as const;
 
-/** Where the comment opening at `index` ends (exclusive), or -1. An opener with no closer ahead is text, and so is every later opener of its kind (`unclosed` remembers it), so each closer is searched for at most once per comment. */
+/**
+ * End of the comment at `index`, or -1. `unclosed` remembers openers without a
+ * closer, so each closer is searched at most once per comment.
+ */
 function commentEnd(
   source: string,
   index: number,
@@ -62,8 +65,8 @@ function blankPascalComments(source: string): string {
 }
 
 /**
- * Comments (`{ }`, `(* *)`, `//`) become nothing but keep their newlines; case and runs of blanks do not matter in Pascal.
- * Braces inside string literals are eaten as comments too: that only lowers similarity, it never fails.
+ * Pascal ignores case and extra blanks. Braces in strings are also stripped as
+ * comments, which only lowers similarity.
  */
 export const preparePascal = (source: string): string =>
   blankPascalComments(source)
@@ -72,7 +75,10 @@ export const preparePascal = (source: string): string =>
     .map((line) => line.replace(/\s+/g, ' ').trim())
     .join('\n');
 
-/** Dolos bundles no Pascal grammar: characters are the tokens, so a copy with renamed identifiers scores lower than in the syntax families. */
+/**
+ * Dolos bundles no Pascal grammar: characters are the tokens, so a copy with
+ * renamed identifiers scores lower than in the syntax families.
+ */
 const PASCAL: SimilarityFamily = {
   name: 'pascal',
   language: 'char',
@@ -88,7 +94,10 @@ const C_AND_CPP = syntax('cpp');
 const PYTHON = syntax('python');
 const JAVASCRIPT = syntax('javascript');
 
-/** Keyed by lower-cased `Language.commonName` (legacy catalog: C, C++, Pascal, Python, PyPy, Java, Kotlin, PHP, C#, Go, OCaml, JS, ...). Anything absent has no grammar and is skipped and listed in the run summary. */
+/**
+ * Keyed by lower-cased `Language.commonName`. A language not listed is skipped
+ * and named in the run summary.
+ */
 const FAMILIES = new Map<string, SimilarityFamily>([
   ['c', C_AND_CPP],
   ['c++', C_AND_CPP],

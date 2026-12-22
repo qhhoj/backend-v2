@@ -1,6 +1,9 @@
 import { REVISION_ENTITIES } from '@libs/database';
 
-/** The object kinds whose writes leave a record: every `revisions` kind, plus `setting` (the `settingRevisions` collection). */
+/**
+ * The object kinds whose writes leave a record: every `revisions` kind, plus
+ * `setting` (the `settingRevisions` collection).
+ */
 export const AUDIT_TYPES = [...REVISION_ENTITIES, 'setting'] as const;
 export type AuditType = (typeof AUDIT_TYPES)[number];
 

@@ -1,13 +1,8 @@
 /**
- * A judge-v2 stand-in for the local full stack (`npm run stack:up`, `STACK_JUDGE=fake`): real gRPC
- * via FakeJudge. Answers AC unless the source holds FAKE_JUDGE_SOURCE_WA, then WA.
- *
- * Env: JUDGE_BRIDGE_PORT (required), FAKE_JUDGE_NAME, FAKE_JUDGE_KEY, FAKE_JUDGE_SLOTS (default 2),
- * FAKE_JUDGE_CASES (JSON {code: count}; unknown problem = 1), FAKE_JUDGE_SOURCE_WA, FULLSTACK_CONTROL_DIR.
- *
- * Gates: while `$FULLSTACK_CONTROL_DIR/hold-<stage>` exists the judge waits before sending that stage
- * (`ack` = Accepted, `begin` = GradingStarted, `end` = the cases and Final). Release `hold-ack` within
- * the bridge's accept timeout (20 s) or the bridge aborts that run and assigns it again.
+ * A fake judge for the local full stack. It answers AC, or WA if the source
+ * holds FAKE_JUDGE_SOURCE_WA.
+ * A file `hold-ack`, `hold-begin` or `hold-end` in FULLSTACK_CONTROL_DIR pauses
+ * that stage. Release `hold-ack` within 20 s.
  */
 import { access } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -52,7 +47,10 @@ async function passGate(stage: 'ack' | 'begin' | 'end'): Promise<void> {
   while (await exists(gate)) await sleep(GATE_POLL_MS);
 }
 
-/** Runs the bridge aborted; each answers Final ABORTED, accepted or not, as judge-v2 does (the bridge frees the slot on it). */
+/**
+ * Runs the bridge aborted; each answers Final ABORTED, accepted or not, as
+ * judge-v2 does (the bridge frees the slot on it).
+ */
 const aborted = new Set<string>();
 
 async function grade(judge: FakeJudge, assign: Assign): Promise<void> {

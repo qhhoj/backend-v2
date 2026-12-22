@@ -14,7 +14,7 @@ export class LanguagesQuerier extends BaseCatalogQuerier<Language> {
     super(model, scheduler);
   }
 
-  /** Languages every new problem allows (legacy `include_in_problem`), inactive ones left out. */
+  /** The active languages that every new problem allows. */
   includedInProblems(): Language[] {
     return this.all().filter(
       (language) => language.includeInProblem && language.isActive,

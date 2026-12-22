@@ -47,7 +47,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from contest-final-judge.e2e-spec.ts
 {
   describe('FSO final judging in the api', () => {
     beforeAll(() => api.reset());
@@ -135,7 +134,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from contest-managed-by.e2e-spec.ts
 {
   describe('client-managed contests and clones', () => {
     beforeAll(() => api.reset());
@@ -166,7 +164,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from contest-problem-limits.e2e-spec.ts
 {
   describe('problem limits in the contest overview', () => {
     beforeAll(() => api.reset());
@@ -242,7 +239,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from contest-clone.e2e-spec.ts
 {
   const issueCodesOf = ({ body }: { body: unknown }) =>
     (body as { error: { issues: { code: string }[] } }).error.issues.map(
@@ -509,7 +505,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from contest-official-ranking.e2e-spec.ts
 {
   const CSV = [
     'Username,Full Name,School,Points,A,B',

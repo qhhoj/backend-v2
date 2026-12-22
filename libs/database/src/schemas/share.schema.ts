@@ -11,7 +11,10 @@ export type ShareKind = (typeof SHARE_KINDS)[number];
 /** The submission statuses a frozen copy may hold: a finished run that was judged or failed to compile. */
 export const SHAREABLE_STATUSES = ['D', 'CE'] as const;
 export type ShareableStatus = (typeof SHAREABLE_STATUSES)[number];
-/** Share codes reuse the short-link alphabet (`SHORT_CODE_ALPHABET`), longer because the code is the only secret of an unlisted link. */
+/**
+ * Share codes reuse the short-link alphabet (`SHORT_CODE_ALPHABET`), longer
+ * because the code is the only secret of an unlisted link.
+ */
 export const SHARE_CODE_LENGTH = 10;
 export const SHARE_TITLE_MAX_LENGTH = 100;
 
@@ -39,7 +42,7 @@ export class ShareCase {
 }
 export const ShareCaseSchema = SchemaFactory.createForClass(ShareCase);
 
-/** One batch summary of a frozen copy (legacy `make_batch`). */
+/** The summary of one batch in a frozen copy. */
 @Schema({ _id: false })
 export class ShareBatch {
   @Prop({ required: true }) batch!: number;
@@ -50,7 +53,10 @@ export class ShareBatch {
 }
 export const ShareBatchSchema = SchemaFactory.createForClass(ShareBatch);
 
-/** What a visitor may see of a submission's result, stored at share time: a rejudge or a problem edit changes nothing. */
+/**
+ * What a visitor may see of a submission's result, stored at share time: a
+ * rejudge or a problem edit changes nothing.
+ */
 @Schema({ _id: false })
 export class ShareCopy {
   @Prop({ type: UUID, required: true }) submissionId!: string;

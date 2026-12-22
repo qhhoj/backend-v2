@@ -38,7 +38,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from submission-detail-actions.e2e-spec.ts
 {
   const SUBMISSIONS = '/api/internal/submissions';
 
@@ -223,7 +222,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from submissions-stats.e2e-spec.ts
 {
   const STATS = '/api/internal/submissions/stats';
   interface Stats {
@@ -399,7 +397,8 @@ afterAll(() => api.teardown());
       await clearCache();
       expect((await stats()).judgedToday).toBe(before.judgedToday + 1);
       await api.setSetting('site.timeZone', 'Asia/Ho_Chi_Minh');
-      // After 10:00 UTC both rows also fall on today in Asia/Ho_Chi_Minh: drop them so later counts do not depend on the hour.
+      // After 10:00 UTC both rows also fall on today in Asia/Ho_Chi_Minh: drop
+      // them so later counts do not depend on the hour.
       await api.submissions.deleteMany({
         judgedDate: { $in: [new Date(start.getTime() - 1), start] },
       });
@@ -448,7 +447,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from submissions-events-published.e2e-spec.ts
 {
   const SUBMISSIONS = '/api/internal/submissions';
 
@@ -574,7 +572,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from submission-bulk-rejudge-dry-run.e2e-spec.ts
 {
   const REJUDGE_PATH = '/api/internal/submissions/rejudge';
 

@@ -7,7 +7,9 @@ import { Rating, toUuid, uuidStr } from '@libs/database';
 export interface RatingChange {
   /** The rating after this contest. */
   rating: number;
-  /** `rating` minus the rating before this contest; null on the user's first rated contest (as the profile chart). */
+  /**
+   * `rating` minus the user's previous rating. Null on the first rated contest.
+   */
   delta: number | null;
 }
 
@@ -24,7 +26,10 @@ const PROJECTION = {
   contestEndTime: 1,
 } as const;
 
-/** Reads the `ratings` the rating job wrote; a user's history is ordered `contestEndTime` desc, `contest` desc, as the job orders it. */
+/**
+ * Reads the `ratings` the rating job wrote; a user's history is ordered
+ * `contestEndTime` desc, `contest` desc, as the job orders it.
+ */
 @Injectable()
 export class RatingChangesRepository {
   constructor(
@@ -50,7 +55,7 @@ export class RatingChangesRepository {
     return (await this.withDeltas([row])).get(participationId) ?? null;
   }
 
-  /** Rows of one contest, each with its user's previous rating: the latest rating ordered before this contest (one grouped read over `{user, contestEndTime, contest}`). */
+  /** Reads each user's previous rating in one grouped query. */
   private async withDeltas(
     rows: RatingRow[],
   ): Promise<Map<string, RatingChange>> {

@@ -66,7 +66,10 @@ export class RevisionHistoryService {
     );
   }
 
-  /** Pages whose last revision is a deletion, newest first; a recreated page has a new id, so every `delete` row is a page that is gone. */
+  /**
+   * Pages whose last revision is a deletion, newest first; a recreated page has
+   * a new id, so every `delete` row is a page that is gone.
+   */
   async deleted(page: number): Promise<Paginated<FlatpageDeletedResponse>> {
     const { items, total } = await this.revisions.deletedPage(
       'flatpage',

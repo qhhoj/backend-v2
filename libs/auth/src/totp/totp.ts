@@ -58,7 +58,10 @@ export function totpCode(secret: string, timecode: number): string {
   ).padStart(6, '0');
 }
 
-/** Returns the matched timecode, or null. Timecodes at or below `lastTimecode` are replays. Never throws on hostile `code`. */
+/**
+ * Returns the matched timecode, or null. Timecodes at or below `lastTimecode`
+ * are replays. Never throws on hostile `code`.
+ */
 export function matchTotp(
   secret: string,
   code: unknown,

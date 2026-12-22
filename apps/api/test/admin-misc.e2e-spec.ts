@@ -77,7 +77,6 @@ const afterTargetRead = (change: () => PromiseLike<unknown>) => {
     });
 };
 
-// from user-ban.e2e-spec.ts
 {
   describe('ban and unban', () => {
     beforeAll(() => api.reset());
@@ -358,7 +357,6 @@ const afterTargetRead = (change: () => PromiseLike<unknown>) => {
   });
 }
 
-// from user-admin.e2e-spec.ts
 {
   const BASE = '/api/internal/admin/users';
   const STAFF_KEYS = [
@@ -442,7 +440,8 @@ const afterTargetRead = (change: () => PromiseLike<unknown>) => {
       new RegExp(`(IXSCAN|COUNT_SCAN) \\{ ${key}: 1 \\}`);
 
     it('serves each filter and order from its index', async () => {
-      // The auth guard reads the session's user by _id (an EXPRESS plan) on every request; the list's own reads are not express.
+      // The auth guard reads the session's user by `_id`, an `EXPRESS` plan, on
+      // every request. The list's own reads are not express.
       const cases: Array<{
         query: string;
         find: RegExp;
@@ -481,7 +480,8 @@ const afterTargetRead = (change: () => PromiseLike<unknown>) => {
           count: onIndex('banReason'),
         },
         {
-          // Not banned has no index of its own: the find walks _id, and the count is the whole collection's, as the unfiltered list's is.
+          // Not banned has no index of its own: the find walks _id, and the
+          // count is the whole collection's, as the unfiltered list's is.
           query: '?banned=false',
           find: /IXSCAN \{ _id: 1 \}/,
           mayUseSort: false,
@@ -594,7 +594,6 @@ const afterTargetRead = (change: () => PromiseLike<unknown>) => {
   });
 }
 
-// from judges.e2e-spec.ts
 {
   const JUDGES = '/api/internal/judges';
   describe('/api/internal/judges', () => {
@@ -832,7 +831,8 @@ const afterTargetRead = (change: () => PromiseLike<unknown>) => {
         row('QU', { pinnedJudge: 'judge-ren' }),
         row('G', { judgedOn: 'judge-ren' }),
       ]);
-      // a run handed out before the judge dropped may still resume under the old name
+      // A run handed out before the judge dropped may still resume under the
+      // earlier name.
       await rename('judge-ren', 'judge-new')
         .expect(409)
         .expect(issueCodes(['judge_busy']));
@@ -879,7 +879,6 @@ const afterTargetRead = (change: () => PromiseLike<unknown>) => {
   });
 }
 
-// from integration-clients.e2e-spec.ts
 {
   interface Client {
     id: string;

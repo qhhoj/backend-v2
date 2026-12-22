@@ -3,7 +3,7 @@ import { MINUTE_MS, SECOND_MS } from '@libs/common';
 
 export const LIVE = 0;
 export const SPECTATE = -1;
-/** Legacy `Contest.is_frozen`: only these formats freeze their board. */
+/** Only these formats freeze their board. */
 export const FREEZE_FORMATS: readonly ContestFormatName[] = ['icpc', 'vnoj'];
 
 export interface ContestTimes {
@@ -29,7 +29,6 @@ export type ContestPhase = (typeof CONTEST_PHASES)[number];
 const plus = (date: Date, milliseconds: number) =>
   new Date(date.getTime() + milliseconds);
 
-/** Legacy `can_join` (start ≤ now) and `ended` (end < now). */
 export const contestPhase = (
   contest: Pick<ContestTimes, 'startTime' | 'endTime'>,
   now: Date,
@@ -40,7 +39,10 @@ export const contestPhase = (
       ? 'ended'
       : 'running';
 
-/** Legacy `ContestParticipation.start`: the contest start for live and spectating rows of a contest without a time limit and for a registration not joined yet (legacy's 1970 sentinel), else the join time. */
+/**
+ * Registrations not yet joined count from the contest start, as do live and
+ * spectating rows without a time limit. Other rows count from the join.
+ */
 export const participationStart = (
   contest: ContestTimes,
   participation: ParticipationTimes,
@@ -50,7 +52,6 @@ export const participationStart = (
     ? contest.startTime
     : participation.realStart;
 
-/** Legacy `ContestParticipation.end_time`. */
 export function participationEnd(
   contest: ContestTimes,
   participation: ParticipationTimes,
@@ -75,13 +76,17 @@ export const hasParticipationEnded = (
   now: Date,
 ): boolean => participationEnd(contest, participation) < now;
 
-/** Legacy `frozen_time`, absolute for every participation (virtual ones included); null when the board never freezes. */
+/**
+ * An absolute time, also for virtual rows. Null when the board never freezes.
+ */
 export const frozenTime = (contest: FreezeTimes): Date | null =>
   FREEZE_FORMATS.includes(contest.formatName) && contest.frozenLastMinutes > 0
     ? plus(contest.endTime, -contest.frozenLastMinutes * MINUTE_MS)
     : null;
 
-/** Legacy: stays frozen after the end until the freeze is set to 0. */
+/**
+ * The board stays frozen after the end until an editor sets the freeze to 0.
+ */
 export const isFrozen = (contest: FreezeTimes, now: Date): boolean => {
   const from = frozenTime(contest);
   return from !== null && now >= from;
@@ -99,11 +104,10 @@ export interface RegistrationWindow {
   registrationEnd: Date | null;
 }
 
-/** Legacy `require_registration`. */
 export const requiresRegistration = (window: RegistrationWindow): boolean =>
   window.registrationStart !== null || window.registrationEnd !== null;
 
-/** Legacy `can_register`: inside both bounds (inclusive). */
+/** Both bounds are inclusive. */
 export const isRegistrationOpen = (
   window: RegistrationWindow,
   now: Date,
@@ -120,7 +124,7 @@ export const LIVE_STATUSES = [
 /** Where the viewer's live participation stands: registered and not joined, inside its window, or past its end. */
 export type LiveStatus = (typeof LIVE_STATUSES)[number];
 
-/** A registration never joined ends with the contest, like legacy (it counts in `userCount` too). */
+/** A registration that was never joined is `finished` once the contest ends. */
 export function liveStatusOf(
   contest: ContestTimes,
   live: ParticipationTimes | null,

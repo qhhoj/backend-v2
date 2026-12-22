@@ -11,11 +11,18 @@ import {
 const userKey = (userId: string) => `package:user:${userId}`;
 const problemKey = (userId: string, code: string) =>
   `package:user:${userId}:${code}`;
-/** The users whose request queued or joined the build of one key, so a build refused for the test data's state can give each request back. */
+/**
+ * The users whose request queued or joined the build of one key, so a build
+ * refused for the test data's state can give each request back.
+ */
 const spendersKey = ({ code, key }: ProblemPackageJob) =>
   `package-spent:${code}.${key}`;
 
-/** The editor's package requests: one per request, per user and per problem; given back when the build fails because of the test data's state, which the editor did not cause by asking. */
+/**
+ * The editor's package requests: one per request, per user and per problem;
+ * given back when the build fails because of the test data's state, which the
+ * editor did not cause by asking.
+ */
 @Injectable()
 export class PackageBudget {
   constructor(
@@ -23,7 +30,11 @@ export class PackageBudget {
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  /** The per-user budget first, then the per-problem one; a refusal by either leaves the other budget as it was, so a refused request costs the editor nothing but the counter that refused it. */
+  /**
+   * The per-user budget first, then the per-problem one; a refusal by either
+   * leaves the other budget as it was, so a refused request costs the editor
+   * nothing but the counter that refused it.
+   */
   async spend(userId: string, code: string): Promise<void> {
     const releaseUser = await this.rateLimit.reserve(
       [userKey(userId)],

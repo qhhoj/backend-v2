@@ -24,11 +24,12 @@ export class PolygonConnectionController {
    * Test the Polygon connection
    *
    * @remarks
-   * Needs `judge.change_settings`. Calls Polygon's `problems.list` with the saved
-   * key and secret and answers how many problems the account can read. Errors:
-   * 409 `polygon_not_connected` (key or secret unset), 502
+   * Needs `judge.change_settings`. Calls Polygon's `problems.list` with the
+   * saved key and secret and answers how many problems the account can read.
+   * Errors: 409 `polygon_not_connected` (key or secret unset), 502
    * `polygon_unauthorized` (wrong key or secret), 502 `polygon_clock_skew` (the
-   * server clock is off by more than Polygon allows), 503 `polygon_unavailable`, 429 `rate_limited` (10 tests per user per minute).
+   * server clock is off by more than Polygon allows), 503
+   * `polygon_unavailable`, 429 `rate_limited` (10 tests per user per minute).
    */
   @Post('test')
   @HttpCode(200)

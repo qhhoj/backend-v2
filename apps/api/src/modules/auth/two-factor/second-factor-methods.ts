@@ -3,14 +3,17 @@ import type { UserDocument } from '@libs/auth';
 export const SECOND_FACTOR_METHODS = ['totp', 'webauthn'] as const;
 export type SecondFactorMethod = (typeof SECOND_FACTOR_METHODS)[number];
 
-/** TOTP is enrolled only with a stored key: the flag alone (a migrated row) cannot be passed, so it counts as not enrolled and can be enrolled again. */
+/**
+ * TOTP is enrolled only with a stored key: the flag alone (a migrated row)
+ * cannot be passed, so it counts as not enrolled and can be enrolled again.
+ */
 export const isTotpEnrolled = (
   user: Pick<UserDocument, 'isTotpEnabled' | 'totpKey'>,
 ): boolean => user.isTotpEnabled && !!user.totpKey;
 
 /**
- * The second factors a user can actually pass, derived from stored credentials, not the legacy flags:
- * a migrated user with a legacy flag set but no key would otherwise be locked out for good.
+ * Reads the stored credentials and not only the enabled flags, because a user
+ * with a flag but no key would be locked out.
  */
 export function secondFactorMethods(
   user: Pick<

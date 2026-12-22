@@ -4,7 +4,11 @@ import { baseSchemaOptions, IdProp } from '../schema';
 
 const UUID = MongooseSchema.Types.UUID;
 
-/** One organization's own view of one of its problems: tags and the archived flag. A link exists only for organizations listed in `problem.organizations`; org admins write links, never problem documents. */
+/**
+ * One organization's own view of one of its problems: tags and the archived
+ * flag. A link exists only for organizations listed in `problem.organizations`;
+ * org admins write links, never problem documents.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'organizationProblems' })
 export class OrganizationProblem {
   @IdProp() _id!: string;

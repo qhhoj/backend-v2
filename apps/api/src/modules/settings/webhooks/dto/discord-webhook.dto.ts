@@ -34,6 +34,9 @@ export class DiscordWebhookResponse {
   event!: WebhookSlot;
   /** The URL's host and its last 4 characters (`discord.com/…a1b2`); null when this slot has no URL of its own. */
   target!: string | null;
-  /** The event has no URL of its own and is sent to the `default` one; false for `default` itself and for unsent events. */
+  /**
+   * The event has no URL of its own and is sent to the `default` one; false for
+   * `default` itself and for unsent events.
+   */
   usesDefault!: boolean;
 }

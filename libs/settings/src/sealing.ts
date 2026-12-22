@@ -63,7 +63,9 @@ function openWhole(
   }
 }
 
-/** Opens and validates a stored row; throws when it is corrupt, sealed with another key or no longer valid. */
+/**
+ * Throws when the stored row is corrupt, sealed with another key or invalid.
+ */
 export const readSetting = (
   settingKey: string,
   definition: SettingDefinition<unknown>,
@@ -89,7 +91,11 @@ export function redactSetting(
   };
 }
 
-/** A revision value as an admin may see it: rows written before the setting became secret (`storedPlainBefore`) hold the plain value and are redacted here. */
+/**
+ * A revision value as an admin may see it: rows written before the setting
+ * became secret (`storedPlainBefore`) hold the plain value and are redacted
+ * here.
+ */
 export function shownRevisionValue(
   definition: SettingDefinition<unknown>,
   stored: unknown,
@@ -103,7 +109,10 @@ const isRedactedSecret = (value: unknown): boolean =>
   Object.keys(value).length === 1 &&
   typeof value.set === 'boolean';
 
-/** A revision's `before` without its sealed parts, ready to patch back; undefined for a whole-secret setting (nothing restorable is stored). The merge keeps the current secret, so a restore never brings back an old one. */
+/**
+ * The revision's `before` without secrets, so a restore keeps the current
+ * secret. Undefined when the whole setting is secret.
+ */
 export function restorableValue(
   definition: SettingDefinition<unknown>,
   redactedBefore: unknown,

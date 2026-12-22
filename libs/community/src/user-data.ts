@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { isUuid } from '@libs/database';
 import { DAY_MS } from '@libs/common';
 
-/** Legacy `DMOJ_USER_DATA_DOWNLOAD_RATELIMIT`: one prepare per day while a zip is ready. */
+/** While a zip is ready, a new one can be prepared once in this time. */
 export const USER_DATA_PREPARE_INTERVAL_MS = DAY_MS;
 /** A prepared zip (and its download link) lives seven days; the worker's sweep removes it. */
 export const USER_DATA_TTL_MS = 7 * DAY_MS;

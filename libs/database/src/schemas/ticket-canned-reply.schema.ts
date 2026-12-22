@@ -7,7 +7,10 @@ const UUID = MongooseSchema.Types.UUID;
 export const TICKET_CANNED_REPLY_TITLE_MAX = 60;
 export const TICKET_CANNED_REPLY_BODY_MAX = 8192;
 
-/** A staff-written answer to insert into a ticket reply. `{tên}` and `{bài}` are replaced by the SPA at insertion; the text is stored verbatim. */
+/**
+ * A staff-written answer to insert into a ticket reply. `{tên}` and `{bài}` are
+ * replaced by the SPA at insertion; the text is stored verbatim.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'ticketCannedReplies' })
 export class TicketCannedReply {
   @IdProp() _id!: string;

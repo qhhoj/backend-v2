@@ -9,7 +9,10 @@ import { OrganizationMembersRepository } from '../src/modules/organizations/core
 import { setupApiTest } from './setup';
 import type { ApiTest } from './setup';
 
-/** Admin changes: a new admin must already be a member (unless staff), and the admin role follows organization creation and demotion. */
+/**
+ * Admin changes: a new admin must already be a member (unless staff), and the
+ * admin role follows organization creation and demotion.
+ */
 describe('Organization admin changes', () => {
   let api: ApiTest;
   let roleId: string;

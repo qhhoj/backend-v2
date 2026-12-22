@@ -23,7 +23,7 @@ import {
 } from '@libs/database';
 import { JUDGEABLE_PENDING } from '@libs/judging';
 
-/** A contest's own collections, deleted with it (legacy cascades; submissions are kept, like legacy `SET_NULL`). */
+/** The contest's own collections are deleted with it. Submissions are kept. */
 @Injectable()
 export class ContestRemovalRepository {
   constructor(
@@ -84,7 +84,10 @@ export class ContestRemovalRepository {
     );
   }
 
-  /** Queued, judging or pending final submissions (`{status, contest, _id}` index): their results would land on a deleted contest. */
+  /**
+   * Queued, judging or pending final submissions (`{status, contest, _id}`
+   * index): their results would land on a deleted contest.
+   */
   async hasUnjudgedSubmissions(
     contestId: string,
     session: ClientSession,
@@ -113,7 +116,11 @@ export class ContestRemovalRepository {
     return deletedCount === 1;
   }
 
-  /** Current-contest pointers, then every row keyed by the contest; its submissions leave the contest. One after another: a session runs one operation at a time. */
+  /**
+   * Current-contest pointers, then every row keyed by the contest; its
+   * submissions leave the contest. One after another: a session runs one
+   * operation at a time.
+   */
   async deleteOwnedRows(
     contestId: string,
     session?: ClientSession,

@@ -7,7 +7,11 @@ import type {
 } from '@libs/auth';
 import { AppError } from '@libs/common';
 
-/** The user staff act on: 404 when unknown; 403 for a superuser unless the caller is one, and for the caller themselves when `notSelf` (their own credentials have their own routes). */
+/**
+ * The user staff act on: 404 when unknown; 403 for a superuser unless the
+ * caller is one, and for the caller themselves when `notSelf` (their own
+ * credentials have their own routes).
+ */
 export async function editableTarget(
   users: UsersRepository,
   principal: Principal,
@@ -27,7 +31,11 @@ export async function editableTarget(
   return user;
 }
 
-/** 403 unless the caller holds every shielding permission the target holds (a superuser holds them all): staff change only accounts whose rights they already have. */
+/**
+ * 403 unless the caller holds every shielding permission the target holds (a
+ * superuser holds them all): staff change only accounts whose rights they
+ * already have.
+ */
 export function assertHoldsRightsOf(
   principals: PrincipalService,
   principal: Principal,
@@ -48,7 +56,10 @@ export function assertHoldsRightsOf(
   );
 }
 
-/** `editableTarget` for a change to another account: never yourself, and only an account whose permissions the caller holds too. */
+/**
+ * `editableTarget` for a change to another account: never yourself, and only an
+ * account whose permissions the caller holds too.
+ */
 export async function changeableTarget(
   users: UsersRepository,
   principals: PrincipalService,

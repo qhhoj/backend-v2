@@ -6,7 +6,10 @@ import { OrganizationMembersRepository } from './organization-members.repository
 import { OrganizationsRepository } from './organizations.repository';
 import { MEMBER_SLOTS_WAIT_SECONDS } from './rate-limits';
 
-/** The one `slots` rule for a write that adds a member: a join, a request approval and a signup into an organization. */
+/**
+ * The one `slots` rule for a write that adds a member: a join, a request
+ * approval and a signup into an organization.
+ */
 @Injectable()
 export class MemberAdmission {
   constructor(
@@ -21,7 +24,10 @@ export class MemberAdmission {
     return this.members.isFull(organizationId, organization?.slots ?? null);
   }
 
-  /** Under the organization's member lock, so parallel admissions cannot pass the cap together: throws `full()` when no slot is free, else runs `write`. */
+  /**
+   * Under the organization's member lock, so parallel admissions cannot pass
+   * the cap together: throws `full()` when no slot is free, else runs `write`.
+   */
   admit<Result>(
     organizationId: string,
     full: () => Error | Promise<Error>,

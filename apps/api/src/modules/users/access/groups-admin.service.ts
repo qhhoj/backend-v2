@@ -33,7 +33,10 @@ export function groupChanges(
   return changes;
 }
 
-/** Roles (legacy groups): anyone with the access screens reads them; only a superuser creates or edits one. Every write reloads the in-memory groups, so members' rights change on their next request. */
+/**
+ * Only a superuser creates or edits roles. Every write reloads the in-memory
+ * groups, so members' rights change on their next request.
+ */
 @Injectable()
 export class GroupsAdminService {
   constructor(
@@ -102,7 +105,10 @@ export class GroupsAdminService {
     });
   }
 
-  /** Reloads the groups this instance serves (others follow the change stream), then audits; nothing when nothing changed. */
+  /**
+   * Reloads the groups this instance serves (others follow the change stream),
+   * then audits; nothing when nothing changed.
+   */
   private async settle(
     principal: Principal,
     group: GroupRow,

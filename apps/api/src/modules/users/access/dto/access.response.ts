@@ -4,7 +4,7 @@ import { ApiProperty } from '@nestjs/swagger';
 import type { GroupRow } from '../access.repository';
 
 export class PermissionResponse {
-  /** Legacy Django codename such as `judge.edit_all_problem`. */
+  /** Permission codename, such as `judge.edit_all_problem`. */
   codename!: string;
   @ApiProperty({ enum: PERMISSION_CATEGORIES, enumName: 'PermissionCategory' })
   category!: PermissionCategory;
@@ -15,7 +15,7 @@ export class PermissionResponse {
 export class GroupResponse {
   id!: string;
   name!: string;
-  /** Codenames, including legacy ones the catalog no longer lists. */
+  /** Codenames, including ones that the catalog does not list. */
   permissions!: string[];
   /** Users in the group. */
   memberCount!: number;

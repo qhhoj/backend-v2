@@ -21,7 +21,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from organization-requests.e2e-spec.ts
 {
   /** The stable issue code of a 409: `error.issues[0].code`. */
   const issueCodeOf = ({ body }: { body: unknown }) =>
@@ -384,7 +383,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from organization-request-notifications.e2e-spec.ts
 {
   describe('organization join request notifications', () => {
     beforeAll(() => api.reset());
@@ -448,7 +446,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from organization-request-queue.e2e-spec.ts
 {
   const QUEUE_URL = '/api/internal/admin/organization-requests';
 
@@ -593,7 +590,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from organization-reserved-slug.e2e-spec.ts
 {
   describe('reserved organization slug', () => {
     beforeAll(() => api.reset());

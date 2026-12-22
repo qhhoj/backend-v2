@@ -24,7 +24,7 @@ import {
 import { PAGE_STYLE } from './flatpage-markup';
 
 const PAGE_SIZE = 50;
-/** Legacy flatpage url charset (Django `[-\w/.~]` with Unicode `\w`): nothing that needs escaping in a path. */
+/** Allows only characters that need no escaping in a path. */
 const URL_CHARSET = /^[-\p{L}\p{N}_/.~]+$/u;
 const notFound = () => new AppError('not_found', 404, 'No such page');
 const REVISION_FIELDS = [
@@ -45,7 +45,7 @@ const REVISION_COMMENT = {
   delete: 'Deleted',
 } as const;
 
-/** Staff CRUD for flatpages (legacy `flatpages` admin plus `VersionAdmin` history). Last write wins: no optimistic concurrency. */
+/** Staff editing of flatpages. The last write wins. */
 @Injectable()
 export class FlatpagesAdminService {
   constructor(

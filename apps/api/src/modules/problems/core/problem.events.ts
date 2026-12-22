@@ -9,7 +9,10 @@ export interface ProblemEventMap {
   statementChanged: [problemId: string];
 }
 
-/** In-process notifications for other modules (data dir and PDF cache, rescore, webhooks); listeners run synchronously after the write, and a throwing listener is logged without failing the write or skipping the others. */
+/**
+ * In-process events for other modules. Listeners run synchronously after the
+ * write, and one that throws is only logged.
+ */
 @Injectable()
 export class ProblemEvents {
   private readonly logger = new Logger(ProblemEvents.name);

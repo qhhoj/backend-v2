@@ -37,7 +37,10 @@ export class TicketsService {
     private readonly contests: ContestsRepository,
   ) {}
 
-  /** Legacy `TicketList`: `own` replaces the visibility rule (it is narrower), the rest narrows it; `open` filters both ways (`true` open only, `false` closed only, absent both). */
+  /**
+   * `own` replaces the visibility rule because it is narrower. `open` false
+   * lists closed tickets only.
+   */
   async list(
     principal: Principal,
     query: TicketListQueryDto,
@@ -59,7 +62,11 @@ export class TicketsService {
     return this.page(principal, query.page, allOf(clauses));
   }
 
-  /** The title holds the text (as the problem search reads it: no case, no accents), or the creator's username is the text. A scan of the title, fine at ticket volumes. */
+  /**
+   * The title holds the text (as the problem search reads it: no case, no
+   * accents), or the creator's username is the text. A scan of the title, fine
+   * at ticket volumes.
+   */
   private async matching(text: string): Promise<FilterQuery<Ticket>> {
     const title = {
       title: { $regex: diacriticInsensitivePattern(text), $options: 'i' },
@@ -70,7 +77,10 @@ export class TicketsService {
       : title;
   }
 
-  /** Legacy `ProblemTicketListView`: editors see every ticket of the problem, other viewers of the problem their own; staff see all. */
+  /**
+   * Staff and problem editors see every ticket of the problem, and other
+   * viewers see their own.
+   */
   async problemList(
     principal: Principal,
     code: string,
@@ -78,7 +88,8 @@ export class TicketsService {
   ): Promise<Paginated<TicketListItemResponse>> {
     const problem = await this.problems.findForAccessByCode(code);
     const view = problem && ProblemAccess.accessView(problem);
-    // Legacy `is_editable_by` comes first: an editor in a contest that has not started still sees the list.
+    // Edit rights are checked first, so an editor who is in an unstarted
+    // contest still sees the list.
     const edits = view !== null && ProblemAccess.canEdit(principal, view);
     if (
       !view ||
@@ -106,7 +117,11 @@ export class TicketsService {
     );
   }
 
-  /** The tickets filed from a contest: all of them for its editors and staff, otherwise only the caller's own. 404 when the caller cannot see the contest. */
+  /**
+   * The tickets filed from a contest: all of them for its editors and staff,
+   * otherwise only the caller's own. 404 when the caller cannot see the
+   * contest.
+   */
   async contestList(
     principal: Principal,
     key: string,

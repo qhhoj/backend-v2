@@ -1,7 +1,6 @@
-// Tags HEAD as v<version> through the GitHub REST API (a git push of a tag is refused when the commit's
-// workflow files differ from main's) and creates a GitHub Release whose notes are that version's
-// CHANGELOG.md section; never publishes to npm. Needs gh and GITHUB_TOKEN/GH_TOKEN.
-// Idempotent: a tag already at HEAD is left alone; a tag at another commit is an error.
+// Tags HEAD through the GitHub API, because a git push of a tag is refused when
+// workflow files differ from main. Creates the GitHub Release and needs `gh`
+// and a token.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

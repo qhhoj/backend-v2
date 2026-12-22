@@ -37,15 +37,12 @@ export class ProblemUploadsController {
    * Upload the PDF statement of a problem
    *
    * @remarks
-   * Needs edit rights on the problem and `judge.upload_file_statement`; an
-   * administrator who may create problems for every organization of an
-   * organization-private problem needs no permission. Send one multipart
-   * `file`, a PDF of up to 5 MiB (400 `statement_not_pdf` otherwise). It
-   * replaces the previous PDF statement and returns its `url`. On an
-   * organization problem the file counts against the organization's storage
-   * (403 `quota_exceeded`; a replaced file's bytes are given back). Cached
-   * packages of the problem are dropped. Shares the upload budget of 30 per
-   * hour per user.
+   * Needs edit rights and `judge.upload_file_statement`. Admins who may create
+   * problems in all organizations of an organization-private problem need no
+   * permission. Send one PDF `file` of up to 5 MiB (400 `statement_not_pdf`).
+   * Replaces the old PDF and returns its `url`. Counts against the
+   * organization's storage (403 `quota_exceeded`). Limited to 30 uploads per
+   * hour.
    */
   @ApiFileUpload()
   @Post(':code/statement')
@@ -61,14 +58,12 @@ export class ProblemUploadsController {
    * Upload the downloadable material of a problem
    *
    * @remarks
-   * Needs edit rights on the problem and `judge.upload_problem_material`; an
-   * administrator who may create problems for every organization of an
-   * organization-private problem needs no permission. Send one multipart
-   * `file` of up to 20 MiB with an extension listed in the meta's
-   * `materialExtensions` (400 `material_type_not_allowed` otherwise). It
-   * replaces the previous material and returns its `url`. On an organization
-   * problem the file counts against the organization's storage (403
-   * `quota_exceeded`). Shares the upload budget of 30 per hour per user.
+   * Needs edit rights and `judge.upload_problem_material`. Admins who may
+   * create problems in all organizations of an organization-private problem
+   * need no permission. Send one `file` of up to 20 MiB with an extension from
+   * `materialExtensions` (400 `material_type_not_allowed`). Replaces the old
+   * file and returns its `url`. Storage over quota is 403 `quota_exceeded`.
+   * Limited to 30 uploads per hour.
    */
   @ApiFileUpload()
   @Post(':code/material')

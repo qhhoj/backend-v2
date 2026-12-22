@@ -41,7 +41,10 @@ export class SourceCheckService {
     });
   }
 
-  /** The bundle holds the source at the plan's `sourcePath` and, beside it, the headers a Polygon package shipped, so `#include "testlib.h"` finds the package's own copy. */
+  /**
+   * Puts the package's headers beside the source, so `#include "testlib.h"`
+   * finds its own copy.
+   */
   private async bundleOf(
     { code, headers }: CheckedSource,
     file: string,

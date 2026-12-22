@@ -5,7 +5,6 @@ import { IntQuery, LowercaseUuid, OPAQUE_JSON_OBJECT } from '@libs/common';
 import { GHOST_GAPS } from '@libs/contests';
 import type { GhostGap, ReplayEvent } from '@libs/contests';
 
-/** R2: a property with an initializer is written with its type and `@ApiPropertyOptional()`, or the plugin documents `Object`. */
 export class ReplayQueryDto {
   /** Chunk index, 0 first (it also carries participants, problems and ghosts). */
   @IntQuery(0, 100000)
@@ -15,7 +14,11 @@ export class ReplayQueryDto {
   @IsOptional() @LowercaseUuid() @IsUUID() build?: string;
 }
 
-/** `[seconds, participantIndex, problemIndex, cell, score, cumtime, tiebreaker]`: numbers around one cell object, whose members belong to the format (free-form here, never an empty `items`). */
+/**
+ * `[seconds, participantIndex, problemIndex, cell, score, cumtime,
+ * tiebreaker]`: numbers around one cell object, whose members belong to the
+ * format (free-form here, never an empty `items`).
+ */
 const REPLAY_EVENTS_SCHEMA: ApiPropertyOptions = {
   type: 'array',
   items: {
@@ -58,7 +61,10 @@ export class ReplayGhostResponse {
   caption!: string;
   /** Whether the ghost is shown outside the ranking. */
   isUnranked!: boolean;
-  /** Same named enum as `GhostResponse.gap`; R3: an alias of a union needs the explicit decorator. */
+  /**
+   * What the ghost's results lack for this contest's format, as in
+   * `GhostResponse.gap`.
+   */
   @ApiProperty({ enum: GHOST_GAPS, enumName: 'GhostGap', nullable: true })
   gap!: GhostGap | null;
   /** The ghost's events, in the same shape as the participants' events. */
@@ -77,7 +83,7 @@ export class ReplayResponse {
   chunk!: number;
   /** Number of chunks in the build. */
   chunkCount!: number;
-  /** Chunk 0 only; explicit, so the plugin does not lose the element class behind `| null`. */
+  /** The participants, in chunk 0 only, else null. */
   @ApiProperty({ type: () => [ReplayParticipantResponse], nullable: true })
   participants!: ReplayParticipantResponse[] | null;
   /** Problems in the order that events index; chunk 0 only, else null. */

@@ -25,7 +25,7 @@ import type {
   SubmissionRow,
 } from './similarity.repository';
 
-/** Sources over this many bytes are skipped (the spec's 64 KiB). */
+/** Larger sources are skipped. */
 const SIMILARITY_MAX_SOURCE_BYTES = 64 * 1024;
 /** Sources are read this many at a time. */
 const SOURCE_CHUNK = 200;
@@ -83,7 +83,10 @@ export class SimilarityService {
     private readonly engine: SimilarityEngine,
   ) {}
 
-  /** A comparison that fails is recorded on the run and the job still completes: retrying the same sources would fail the same way. */
+  /**
+   * A comparison that fails is recorded on the run and the job still completes:
+   * retrying the same sources would fail the same way.
+   */
   async run(runId: string): Promise<void> {
     const run = await this.repository.claim(runId);
     if (!run) return this.failStalledAttempt(runId);
@@ -109,10 +112,8 @@ export class SimilarityService {
   }
 
   /**
-   * The run is not queued: gone, finished, or `running` from an attempt whose worker died (BullMQ redelivers a stalled job).
-   * One job per run and one job at a time mean nobody works on that leftover, so it is failed now rather than block its scope
-   * until the api's stale-run release. Should the first attempt be alive after all, its `finish` finds the run no longer running
-   * and writes nothing. `markFailed` touches active runs only, so a finished or unknown run is left alone.
+   * A `running` run here lost its worker, so it is failed now instead of
+   * blocking its scope. A first attempt still alive would write nothing.
    */
   private failStalledAttempt(runId: string): Promise<void> {
     return this.repository.markFailed(runId, 'internal_error');
@@ -216,8 +217,8 @@ export class SimilarityService {
   }
 
   /**
-   * Null when the engine failed on this group alone: one odd group (an unusual parse) must not cost the whole run.
-   * Every other error propagates and fails the run: a deadline (every later group would hit it too) or a worker shutdown.
+   * Null when the engine failed on this group alone, so one odd group does not
+   * fail the run. A deadline or shutdown still propagates.
    */
   private async compareOrNullOnEngineFailure(
     limits: SimilarityLimits,
@@ -261,7 +262,10 @@ export class SimilarityService {
     return { families: [...families.values()], unsupported };
   }
 
-  /** Per language without a grammar, its eligible submissions over every problem of the scope; languages with none are left out. */
+  /**
+   * Per language without a grammar, its eligible submissions over every problem
+   * of the scope; languages with none are left out.
+   */
   private async countUnsupported(
     problemScopes: ProblemScope[],
     unsupported: Map<string, string[]>,

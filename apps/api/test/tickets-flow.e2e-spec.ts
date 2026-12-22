@@ -27,7 +27,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from ticket-timeline.e2e-spec.ts
 {
   describe('ticket timeline', () => {
     beforeAll(() => api.reset());
@@ -156,7 +155,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from ticket-notifications.e2e-spec.ts
 {
   describe('ticket alerts', () => {
     beforeAll(() => api.reset());
@@ -357,7 +355,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from ticket-canned-replies.e2e-spec.ts
 {
   const BASE = '/api/internal/ticket-canned-replies';
 
@@ -411,7 +408,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from tickets-access.e2e-spec.ts
 {
   describe('ticket reads', () => {
     beforeAll(() => api.reset());
@@ -576,7 +572,8 @@ afterAll(() => api.teardown());
       ]);
       expect(await problemList('outsider', 'hidden_one')).toBeNull();
       await as('creator', '/api/internal/problems/nope/tickets').expect(404);
-      // Legacy checks `is_editable_by` first: an editor whose contest has not started keeps the list, staff without edit rights do not.
+      // Edit rights are checked first. An editor of a contest that has not
+      // started keeps the list, and staff without edit rights do not.
       const upcoming = await createContest(api, {
         startTime: hoursFromNow(1),
         endTime: hoursFromNow(2),

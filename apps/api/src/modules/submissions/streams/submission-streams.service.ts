@@ -114,7 +114,10 @@ export class SubmissionStreamsService implements EventChannel, OnModuleInit {
       );
   }
 
-  /** The caps first (429: refused clients skip the detail lookups), then the detail rules (404, 403), then the stream. `state` is read after the stream is registered, so an event published during the lookups is either in it or delivered after it; it may follow an event that already reached the stream, and clients treat the latest status as current. */
+  /**
+   * `state` is read after the stream is registered, so no event is lost. It can
+   * arrive after a newer event, so clients treat the latest status as current.
+   */
   async openSubmission(
     auth: AuthContext | undefined,
     submissionId: string,
@@ -180,7 +183,10 @@ export class SubmissionStreamsService implements EventChannel, OnModuleInit {
     }
   }
 
-  /** One frame per event, written to every matching stream: viewers of the submission get every event (progress only with `caseEvents`); the feed gets ids and status of what the anonymous submission list shows (public, non-organisation-private problems, no contest whose list is hidden), without progress. */
+  /**
+   * Submission viewers get every event, with test cases only if allowed. The
+   * public feed gets only what the anonymous list shows, without progress.
+   */
   deliver(raw: string): void {
     const event = parseSubmissionEvent(raw);
     if (!event) return;
@@ -201,7 +207,10 @@ export class SubmissionStreamsService implements EventChannel, OnModuleInit {
     if (listeners?.size === 0) this.bySubmission.delete(entry.submissionId);
   }
 
-  /** The detail rules again (a visitor's stream as a visitor; the hub closes a stream whose session ended); a 403/404 closes the stream (the hub), an infrastructure error keeps it (logged) until the next tick. The feed has no rules. */
+  /**
+   * Applies the detail rules again. A 403 or 404 closes the stream, and an
+   * infrastructure error keeps it until the next tick.
+   */
   async recheck(
     entry: SubmissionStream,
     principal: Principal | null,
@@ -224,7 +233,10 @@ export class SubmissionStreamsService implements EventChannel, OnModuleInit {
     return entry;
   }
 
-  /** Bounded like the ticket channel: lookups stalled behind a slow database drop events instead of piling them up in memory. */
+  /**
+   * Bounded like the ticket channel: lookups stalled behind a slow database
+   * drop events instead of piling them up in memory.
+   */
   private queueForFeed(event: SubmissionEvent): void {
     if (this.feedPending >= this.limits.feedBacklog) {
       if (!this.feedDropped)
@@ -261,7 +273,11 @@ export class SubmissionStreamsService implements EventChannel, OnModuleInit {
     for (const entry of this.feed) entry.stream.send(frame);
   }
 
-  /** The anonymous submission list's rules: the problem, then the contest (`SubmissionFiltersService.hiddenByContest`), read when the event is delivered so a freeze or a closed list applies at once. */
+  /**
+   * The anonymous submission list's rules: the problem, then the contest
+   * (`SubmissionFiltersService.hiddenByContest`), read when the event is
+   * delivered so a freeze or a closed list applies at once.
+   */
   private async isFeedSubmission(event: SubmissionEvent): Promise<boolean> {
     if (!(await this.isFeedProblem(event.problemId))) return false;
     const contestId = await this.contestOf(event.submissionId);

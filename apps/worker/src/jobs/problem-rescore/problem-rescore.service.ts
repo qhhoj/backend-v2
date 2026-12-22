@@ -21,12 +21,16 @@ export class ProblemRescoreService {
     private readonly contestRescores: JobProducer<ContestRescoreJob>,
   ) {}
 
-  /** Legacy `rescore_problem` with the rounding of `submissionPoints`: each graded submission's points from its case totals and the problem's current points and partial flag, written in chunks; then every user with a graded submission (their points also follow the problem's publicity) and the problem's stats. A second run writes nothing. */
+  /**
+   * Rescores graded submissions from their case totals, then their users and
+   * the problem's stats. A second run writes nothing.
+   */
   async rescore(
     problemId: string,
   ): Promise<{ rescored: number; users: number }> {
     const problem = await this.effectsRepository.findProblem(problemId);
-    // A deleted problem's points no longer count anywhere; the delete's solvers recompute moves its users.
+    // A deleted problem's points count nowhere. The delete's solvers recompute
+    // moves its users.
     if (!problem || problem.deletedAt) return { rescored: 0, users: 0 };
     const userIds = new Set<string>();
     let pending: RescoredRow[] = [];
@@ -55,7 +59,8 @@ export class ProblemRescoreService {
     const users = [...userIds];
     await this.effects.recomputeUsers(users);
     await this.effects.recomputeProblem(problemId);
-    // Legacy `rescore_problem` called `update_contest` per submission: contest points follow the problem's partial flag.
+    // Contest points follow the problem's partial flag, so its contests are
+    // rescored too.
     for (const contestId of await this.repository.contestsListing(problemId))
       await this.contestRescores.add({ contestId });
     return { rescored, users: users.length };

@@ -49,12 +49,19 @@ export interface FakeJudgeOptions {
   ca?: Buffer;
 }
 
-/** Default bound of the waits for a bridge message or ack: they return as soon as it arrives, and a loaded host takes seconds to deliver one. */
+/**
+ * Default bound of the waits for a bridge message or ack: they return as soon
+ * as it arrives, and a loaded host takes seconds to deliver one.
+ */
 const WAIT_MS = 15_000;
 
 const keyOf = (ref: AssignmentRef) => `${ref.submissionId}.${ref.generation}`;
 
-/** A judge-v2 stand-in over real gRPC: records every message the bridge sends, answers pings, numbers each run's messages (seq 1, 2, ...) and sends whatever a test scripts. */
+/**
+ * A judge-v2 stand-in over real gRPC: records every message the bridge sends,
+ * answers pings, numbers each run's messages (seq 1, 2, ...) and sends whatever
+ * a test scripts.
+ */
 export class FakeJudge {
   readonly received: BridgeMessage[] = [];
   /** Session id from Welcome. */
@@ -80,7 +87,8 @@ export class FakeJudge {
     this.closed = new Promise((resolve) =>
       call.on('status', (ended: StatusObject) => {
         this.status = ended;
-        // a judge whose session ended leaves, so its idle socket does not count against the address's unauthenticated cap
+        // a judge whose session ended leaves, so its idle socket does not count
+        // against the address's unauthenticated cap
         if (!this.keepsChannel) client.close();
         this.wake();
         resolve(ended);
@@ -89,8 +97,8 @@ export class FakeJudge {
   }
 
   /**
-   * Opens a Session on a connection of its own and sends nothing (credentials travel as metadata).
-   * Never on a socket grpc-js would share between clients: the bridge destroys a socket with no open session a handshake deadline later, so a session opened on a shared idle socket races that destroy and may end UNAVAILABLE.
+   * Uses a connection of its own. The bridge destroys an idle socket after the
+   * handshake deadline, so a shared socket would race that destroy.
    */
   static open(port: number, options: FakeJudgeOptions): FakeJudge {
     const client = new JudgeLinkClient(
@@ -185,7 +193,10 @@ export class FakeJudge {
     }
   }
 
-  /** Removes and returns the first received message that is not a Ping, waiting for it (transcripts follow arrival order). */
+  /**
+   * Removes and returns the first received message that is not a Ping, waiting
+   * for it (transcripts follow arrival order).
+   */
   async nextMessage(timeoutMs = WAIT_MS): Promise<BridgeMessage> {
     const deadline = Date.now() + timeoutMs;
     for (;;) {
@@ -323,7 +334,10 @@ export class FakeJudge {
     );
   }
 
-  /** FetchGenerationBundle over this judge's credentials: the status and every chunk received, with the biggest chunk's size. */
+  /**
+   * FetchGenerationBundle over this judge's credentials: the status and every
+   * chunk received, with the biggest chunk's size.
+   */
   fetchGenerationBundle(
     generationId: string,
     sessionId = this.sessionId,
@@ -402,7 +416,10 @@ export class FakeJudge {
     return this.closed;
   }
 
-  /** True once the channel's connection is gone (the bridge closed the socket), false if it is still up after `timeoutMs`. */
+  /**
+   * True once the channel's connection is gone (the bridge closed the socket),
+   * false if it is still up after `timeoutMs`.
+   */
   connectionLost(timeoutMs: number): Promise<boolean> {
     const channel = this.client.getChannel();
     const deadline = Date.now() + timeoutMs;

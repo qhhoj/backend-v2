@@ -63,7 +63,10 @@ const IMAGE_URL_PATTERN = /^(|https?:\/\/[^\s"'<>]+|\/(?!\/)[^\s"'<>]*)$/;
 /** Tags one contest may carry. */
 export const MAX_TAGS_PER_CONTEST = 20;
 
-/** No property initializers (see `CreateProblemDto`); defaults come from the schema. `problems` order is the contest order. */
+/**
+ * No property initializers (see `CreateProblemDto`); defaults come from the
+ * schema. `problems` order is the contest order.
+ */
 export class CreateContestDto {
   /**
    * Unique identifier used in URLs: lowercase letters, digits and underscores,
@@ -145,14 +148,21 @@ export class CreateContestDto {
   @IsOptional() @IsBoolean() disallowVirtual?: boolean;
   /** Whether the contest is shown to users who may see it. */
   @IsOptional() @IsBoolean() isVisible?: boolean;
-  /** Only the listed contestants may see it. Clearing it on a visible contest that becomes public needs `judge.change_contest_visibility`. */
+  /**
+   * Only the listed contestants may see it. Clearing it on a visible contest
+   * that becomes public needs `judge.change_contest_visibility`.
+   */
   @IsOptional() @IsBoolean() isPrivate?: boolean;
   /** User ids allowed in a private contest. */
   @IsOptional()
   @LowercaseUuid()
   @IsUUID('7', { each: true })
   privateContestants?: string[];
-  /** Only members of the listed organizations may see it. Clearing it on a visible contest that becomes public needs `judge.change_contest_visibility`. */
+  /**
+   * Only members of the listed organizations may see it. Clearing it on a
+   * visible contest that becomes public needs
+   * `judge.change_contest_visibility`.
+   */
   @IsOptional() @IsBoolean() isOrganizationPrivate?: boolean;
   /** Organization ids tied to the contest. */
   @IsOptional()

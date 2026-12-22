@@ -71,7 +71,10 @@ export class ActivityLogsService {
     });
   }
 
-  /** Refused for the caller's own account or a superuser's unless the caller is a superuser; leaves a `user` revision and a log line with the counts. */
+  /**
+   * Refused for the caller's own account or a superuser's unless the caller is
+   * a superuser; leaves a `user` revision and a log line with the counts.
+   */
   async deleteForUser(auth: AuthContext, username: string): Promise<void> {
     const target = await this.users.findByUsername(username, {
       _id: 1,

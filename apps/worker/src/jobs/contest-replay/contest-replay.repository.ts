@@ -46,7 +46,11 @@ export class ContestReplayRepository {
     private readonly chunks: Model<ContestReplayChunk>,
   ) {}
 
-  /** Live, not disqualified (registrations included, like the live board), oldest id first so participant indexes are stable. Through `{contest, virtual}`. */
+  /**
+   * Live, not disqualified (registrations included, like the live board),
+   * oldest id first so participant indexes are stable. Through
+   * `{contest, virtual}`.
+   */
   liveParticipations(contestId: string): Promise<ReplayParticipation[]> {
     return this.participations
       .find(
@@ -86,7 +90,11 @@ export class ContestReplayRepository {
     );
   }
 
-  /** The last write of a build: readers switch to the new chunks here. Build ids are UUIDv7 taken when a build starts, so a build that started earlier never replaces one that started later (a run re-started after its lock lapsed may finish last); false when the head is newer. */
+  /**
+   * Build ids are UUIDv7 taken at the start of a build, so an older build never
+   * replaces a newer one, even if it finishes last. False when the head is
+   * newer.
+   */
   async replaceHead(head: ReplayHeadInput): Promise<boolean> {
     try {
       await this.heads
@@ -103,7 +111,11 @@ export class ContestReplayRepository {
     }
   }
 
-  /** Chunks of builds that started before `buildId`: the replaced head, and orphans of failed or overtaken runs. A build still being written started later, so it is never touched. */
+  /**
+   * Chunks of builds that started before `buildId`: the replaced head, and
+   * orphans of failed or overtaken runs. A build still being written started
+   * later, so it is never touched.
+   */
   async deleteBuildsBefore(contestId: string, buildId: string): Promise<void> {
     await this.chunks
       .deleteMany({ contest: contestId, buildId: { $lt: buildId } })

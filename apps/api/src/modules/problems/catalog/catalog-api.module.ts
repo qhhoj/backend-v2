@@ -11,6 +11,10 @@ const queriers = [
   LanguagesQuerier,
 ];
 
-/** The cached catalogs (languages, problem types, groups, licenses): one instance each, so an admin edit refreshes the copy every module reads. Import this, not the problems module, to read a catalog. */
+/**
+ * The cached catalogs (languages, problem types, groups, licenses): one
+ * instance each, so an admin edit refreshes the copy every module reads. Import
+ * this, not the problems module, to read a catalog.
+ */
 @Module({ providers: queriers, exports: queriers })
 export class CatalogApiModule {}

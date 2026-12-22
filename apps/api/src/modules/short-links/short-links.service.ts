@@ -51,7 +51,11 @@ export class ShortLinksService {
     @Inject(TUNING) private readonly tuning: ShortCodeTuning,
   ) {}
 
-  /** Anyone signed in gets the one automatic link of an allowed path (idempotent); staff may pick the code and an expiry and have no daily quota. */
+  /**
+   * Anyone signed in gets the one automatic link of an allowed path
+   * (idempotent); staff may pick the code and an expiry and have no daily
+   * quota.
+   */
   async create(
     principal: Principal,
     dto: CreateShortLinkDto,
@@ -199,7 +203,10 @@ export class ShortLinksService {
     );
   }
 
-  /** The path to redirect to. A visit with `isProbe` (a HEAD request from a link preview) redirects like any other but is not counted. The stored path is checked against the allow-list again, so a row written by older code or by hand never becomes a redirect. */
+  /**
+   * A probe, such as a link preview, redirects without being counted. The path
+   * is checked again, so a bad stored row never becomes a redirect.
+   */
   async resolve(
     code: string,
     visit: { ip: string; now?: Date; isProbe?: boolean },

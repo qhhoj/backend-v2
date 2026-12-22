@@ -1,6 +1,8 @@
 import type { CaseStatus, SubmissionCase } from '@libs/database';
 
-/** Legacy `on_grading_end` `status_codes`: a submission's result is its worst case in this order. */
+/**
+ * A submission's result is its worst case, in this order from best to worst.
+ */
 export const CASE_SEVERITY: readonly CaseStatus[] = [
   'SC',
   'AC',
@@ -25,7 +27,10 @@ export interface CaseTotals {
   caseTotal: number;
 }
 
-/** Python 3 `round(value, digits)`: nearest decimal of the exact binary value; only exact ties (0.125, 2.5) go to the even neighbour, where `toFixed` rounds away from zero. Keeps rescored legacy points identical. */
+/**
+ * Rounds exact ties to the even neighbour, unlike `toFixed`. This keeps
+ * rescored points equal to those of rows imported from the old site.
+ */
 export function pythonRound(value: number, digits: number): number {
   const rounded = Number(value.toFixed(digits));
   // Scaling by a power of two is exact: a tie is an odd number of half-units.
@@ -50,7 +55,10 @@ export const earnedAll = (points: number, total: number): boolean =>
 const stepBelow = (total: number, decimals: number): number =>
   Math.max(0, Math.round(total * 10 ** decimals) - 1) / 10 ** decimals;
 
-/** Sums to one decimal like legacy, except that only every point earned reaches the total: a near miss (9.96 of 10) stays a tenth below it, and a full sum takes the rounded total exactly. */
+/**
+ * Sums to one decimal, but only a full score reaches the total: a near miss
+ * such as 9.96 of 10 stays a tenth below it.
+ */
 function roundedSums(
   points: number,
   total: number,
@@ -63,7 +71,10 @@ function roundedSums(
   };
 }
 
-/** Legacy `on_grading_end`: time and memory are the largest over cases; plain cases add their points and totals; a batch adds its smallest points and its largest total; sums are rounded by `roundedSums`. */
+/**
+ * Time and memory are the largest over the cases. A batch adds its smallest
+ * points and its largest total.
+ */
 export function gradeCases(cases: readonly GradableCase[]): CaseTotals {
   let time = 0;
   let memory = 0;
@@ -103,14 +114,20 @@ export function gradeCases(cases: readonly GradableCase[]): CaseTotals {
   };
 }
 
-/** Decimals a submission's points (and an ioi16 cell) keep: legacy `round(…, 3)`. */
+/** Decimals that a submission's points and an ioi16 cell keep. */
 export const POINTS_DECIMALS = 3;
 
-/** Points already rounded to `POINTS_DECIMALS` for a result short of full: at most 0.001 below `fullPoints`, so rounding alone never gives full marks. */
+/**
+ * Points already rounded to `POINTS_DECIMALS` for a result short of full: at
+ * most 0.001 below `fullPoints`, so rounding alone never gives full marks.
+ */
 export const partialPoints = (points: number, fullPoints: number): number =>
   Math.min(points, stepBelow(fullPoints, POINTS_DECIMALS));
 
-/** Legacy `round(casePoints / caseTotal × problem.points, 3)`, except that only cases earning their whole total (as `IS_SOLVED`) reach the problem's points: a near miss stays below them (`partialPoints`). A non-partial problem scores 0 for anything less. The problem-rescore job uses this too. */
+/**
+ * Only cases that earn their whole total reach the problem's points. A near
+ * miss stays below, and a non-partial problem then scores 0.
+ */
 export function submissionPoints(
   casePoints: number,
   caseTotal: number,

@@ -2,7 +2,10 @@ import { isUuid, jsonObjectOf, JUDGE_NAME_PATTERN } from '@libs/database';
 
 /** API → bridge, fire-and-forget (`XADD`); the bridge reads it with `XREAD BLOCK`. */
 export const BRIDGE_COMMANDS_STREAM = 'bridge:commands';
-/** Approximate cap (`MAXLEN ~`): the bridge reads within milliseconds, and its periodic Mongo resync covers anything trimmed or lost. */
+/**
+ * Approximate cap (`MAXLEN ~`): the bridge reads within milliseconds, and its
+ * periodic Mongo resync covers anything trimmed or lost.
+ */
 export const BRIDGE_COMMANDS_MAX_LENGTH = 10000;
 /** Ids per `judge` command, so a bulk rejudge never builds one huge stream entry. */
 export const JUDGE_COMMAND_BATCH = 1000;
@@ -11,7 +14,10 @@ export type BridgeCommand =
   | {
       type: 'judge';
       submissionIds: string[];
-      /** Only this judge may take them (submit with `judgeId`). The bridge reads the contest's banned judges from Mongo. */
+      /**
+       * Only this judge may take them (submit with `judgeId`). The bridge reads
+       * the contest's banned judges from Mongo.
+       */
       judgeName: string | null;
     }
   | { type: 'abort'; submissionId: string }
@@ -27,7 +33,10 @@ const isIdList = (value: unknown, maxLength: number): value is string[] =>
   value.length <= maxLength &&
   value.every((item) => typeof item === 'string' && isUuid(item));
 
-/** Stream entries come from our own api but are still checked before the bridge casts ids into queries; null = ignore. */
+/**
+ * Stream entries come from our own api but are still checked before the bridge
+ * casts ids into queries; null = ignore.
+ */
 // eslint-disable-next-line complexity -- essential: one switch over the bridge commands, each validated in place
 export function parseBridgeCommand(raw: string): BridgeCommand | null {
   const value = jsonObjectOf(raw);

@@ -9,10 +9,16 @@ const ANONYMOUS_KEY = 'active:anonymous';
 const BOTS_KEY = 'active:bots';
 const KEYS = [USERS_KEY, ANONYMOUS_KEY, BOTS_KEY];
 const KEY_TTL_SECONDS = 3600;
-/** Scrapers that rotate their user agent would grow a set without bound inside the window; the oldest members go first. */
+/**
+ * Scrapers that rotate their user agent would grow a set without bound inside
+ * the window; the oldest members go first.
+ */
 const SET_MAX_MEMBERS = 50_000;
 
-/** Legacy realtime snapshot (a Celery job) as three sorted sets scored by last-seen milliseconds: signed-in users by user id, anonymous visitors and bots by session key. Every write and read trims what left the 30 minute window. */
+/**
+ * Three sorted sets scored by last-seen time in milliseconds. Users are keyed
+ * by id, and visitors and bots by session key.
+ */
 @Injectable()
 export class ActiveUsersStore {
   constructor(@Inject(REDIS) private readonly redis: Redis) {}

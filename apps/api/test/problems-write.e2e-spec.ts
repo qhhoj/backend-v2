@@ -37,7 +37,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from problems-editing.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
   const fieldsOf = ({ body }: { body: unknown }) =>
@@ -719,7 +718,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from problem-lifecycle.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
   const DELETE_RIGHTS = ['judge.delete_problem', 'judge.edit_own_problem'];

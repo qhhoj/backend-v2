@@ -19,7 +19,11 @@ export class SubmissionProgressEventResponse {
   problemId!: string;
   /** The SSE event name repeats it. */
   @ApiProperty({ enum: SUBMISSION_EVENT_TYPES }) type!: SubmissionEventType;
-  /** Judging state: `QU` queued, `P` processing, `G` grading, `D` done, `IE` internal error, `CE` compile error, `AB` aborted, `PD` pending final judging at contest end. */
+  /**
+   * Judging state: `QU` queued, `P` processing, `G` grading, `D` done, `IE`
+   * internal error, `CE` compile error, `AB` aborted, `PD` pending final
+   * judging at contest end.
+   */
   @ApiProperty({ enum: SUBMISSION_STATUSES, enumName: 'SubmissionStatus' })
   status!: SubmissionStatus;
   /** The next case being judged on `test-case`, else 0. */
@@ -36,7 +40,11 @@ export class SubmissionFeedEventResponse {
   problemId!: string;
   /** Event type: `queued`, `processing`, `grading-begin` or `done`. */
   @ApiProperty({ enum: FEED_EVENT_TYPES }) type!: SubmissionEventType;
-  /** Judging state: `QU` queued, `P` processing, `G` grading, `D` done, `IE` internal error, `CE` compile error, `AB` aborted, `PD` pending final judging at contest end. */
+  /**
+   * Judging state: `QU` queued, `P` processing, `G` grading, `D` done, `IE`
+   * internal error, `CE` compile error, `AB` aborted, `PD` pending final
+   * judging at contest end.
+   */
   @ApiProperty({ enum: SUBMISSION_STATUSES, enumName: 'SubmissionStatus' })
   status!: SubmissionStatus;
 }
@@ -45,10 +53,19 @@ export class SubmissionFeedEventResponse {
 export class SubmissionStateEventResponse {
   /** Submission id. */
   submissionId!: string;
-  /** Judging state: `QU` queued, `P` processing, `G` grading, `D` done, `IE` internal error, `CE` compile error, `AB` aborted, `PD` pending final judging at contest end. */
+  /**
+   * Judging state: `QU` queued, `P` processing, `G` grading, `D` done, `IE`
+   * internal error, `CE` compile error, `AB` aborted, `PD` pending final
+   * judging at contest end.
+   */
   @ApiProperty({ enum: SUBMISSION_STATUSES, enumName: 'SubmissionStatus' })
   status!: SubmissionStatus;
-  /** Verdict: `AC` accepted, `WA` wrong answer, `TLE` time limit, `MLE` memory limit, `OLE` output limit, `IR` invalid return, `RTE` runtime error, `CE` compile error, `IE` internal error, `SC` short circuited, `AB` aborted, `RJ` rejected; null while unjudged. */
+  /**
+   * Verdict: `AC` accepted, `WA` wrong answer, `TLE` time limit, `MLE` memory
+   * limit, `OLE` output limit, `IR` invalid return, `RTE` runtime error, `CE`
+   * compile error, `IE` internal error, `SC` short circuited, `AB` aborted,
+   * `RJ` rejected; null while unjudged.
+   */
   @ApiProperty({
     enum: SUBMISSION_RESULTS,
     enumName: 'SubmissionResult',

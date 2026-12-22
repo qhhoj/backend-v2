@@ -50,7 +50,10 @@ export class ContestTagsRepository {
     return this.contests.countDocuments({ tags: slug }).exec();
   }
 
-  /** Per slug, how many contests matching `filter` carry it, in one aggregate (the filter is cast first, since `$match` does not cast ids). */
+  /**
+   * Per slug, how many contests matching `filter` carry it, in one aggregate
+   * (the filter is cast first, since `$match` does not cast ids).
+   */
   async countsBySlug(
     filter: FilterQuery<Contest>,
   ): Promise<Map<string, number>> {

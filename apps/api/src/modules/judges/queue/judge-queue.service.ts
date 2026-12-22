@@ -16,7 +16,10 @@ const usableOnline = (judges: JudgeListRow[]): JudgeListRow[] =>
     (judge) => judge.online && !judge.isBlocked && !judge.isDisabled,
   );
 
-/** Legacy judge status page and the admin QU/P/G filter: what waits, at which priority, and whether any judge can drain it. */
+/**
+ * What waits in the queue, at which priority, and whether any judge can take
+ * it.
+ */
 @Injectable()
 export class JudgeQueueService {
   constructor(

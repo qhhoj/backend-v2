@@ -20,7 +20,10 @@ const entryOf = ({ ref, judgeName, abortRequested }: Held): GraceEntry => ({
   abortRequested,
 });
 
-/** Runs held in grace by submission id. Every way out (resume, rejudge, expiry, stop) removes the entry and its timer, so each entry ends exactly once. */
+/**
+ * Runs held in grace by submission id. Every way out (resume, rejudge, expiry,
+ * stop) removes the entry and its timer, so each entry ends exactly once.
+ */
 export class GraceRegistry {
   private readonly held = new Map<string, Held>();
 
@@ -30,7 +33,10 @@ export class GraceRegistry {
     private readonly clock: GraceClock = TIMER_CLOCK,
   ) {}
 
-  /** `abortRequested`: the api aborted the run before the bridge noticed the judge was gone; an abort already recorded for this generation is kept. */
+  /**
+   * `abortRequested`: the api aborted the run before the bridge noticed the
+   * judge was gone; an abort already recorded for this generation is kept.
+   */
   hold(ref: AssignmentRef, judgeName: string, abortRequested = false): void {
     const earlier = this.held.get(ref.submissionId);
     const abortKept =
@@ -73,7 +79,10 @@ export class GraceRegistry {
     return entry !== undefined;
   }
 
-  /** Ends the wait now (also used when a reconnected judge no longer lists the run). */
+  /**
+   * Ends the wait now, for example when a reconnected judge no longer lists the
+   * run.
+   */
   expireNow(submissionId: string): void {
     const entry = this.held.get(submissionId);
     if (!entry) return;

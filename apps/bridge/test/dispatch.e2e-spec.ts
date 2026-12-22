@@ -29,7 +29,10 @@ describe('DispatcherService (with Mongo)', () => {
   /** A unique judge name, so judges left registered by earlier tests never compete. */
   const judgeNamed = (prefix: string, slots = 1) =>
     new RecordingJudge(`${prefix}-${(names += 1)}`, slots);
-  /** Judges stay registered after a test, so `afterEach` closes them: a later test's work goes only to its own judges. */
+  /**
+   * Judges stay registered after a test, so `afterEach` closes them: a later
+   * test's work goes only to its own judges.
+   */
   const brought: RecordingJudge[] = [];
   const online = async (judge: RecordingJudge) => {
     brought.push(judge);
@@ -183,7 +186,10 @@ describe('DispatcherService (with Mongo)', () => {
       jest.restoreAllMocks();
     });
     afterAll(() => redis.quit());
-    /** The reader's blocked XREAD (on this test's Redis db) returns now as if its block had run out, so its next read meets the key as it stands at once, not up to `READ_BLOCK_MS` later; a reader not blocked yet reads the key on its next call anyway. */
+    /**
+     * Ends the reader's blocked XREAD now, so the next read sees the key at
+     * once and not up to `READ_BLOCK_MS` later.
+     */
     const endBlockingRead = async () => {
       const clients = (await redis.client('LIST')) as string;
       const reader = clients

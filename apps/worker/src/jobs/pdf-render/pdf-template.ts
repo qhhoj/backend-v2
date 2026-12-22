@@ -2,14 +2,17 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { escapeHtml, escapeRegExp } from '@libs/common';
 
-/** Apps run from the repo root (`node dist/apps/<app>/main`), so KaTeX's CSS and fonts are addressed from there; webpack rewrites `require.resolve`, hence no resolve. */
+/**
+ * Apps run from the repo root (`node dist/apps/<app>/main`), so KaTeX's CSS and
+ * fonts are addressed from there; webpack rewrites `require.resolve`, hence no
+ * resolve.
+ */
 export const KATEX_DIST_DIR = join(
   process.cwd(),
   'node_modules',
   'katex',
   'dist',
 );
-/** Legacy pdfoid footer. */
 export const PAGE_FOOTER =
   '<div style="width:100%;text-align:center;font-family:sans-serif;font-size:10px;">Page <span class="pageNumber"></span> of <span class="totalPages"></span></div>';
 
@@ -31,7 +34,7 @@ export interface PdfTemplateInput {
 }
 
 const UNITS = ['KB', 'MB', 'GB', 'TB'];
-/** Legacy `kbsimpleformat`: whole numbers, largest unit below 1024. */
+/** Rounds to a whole number in the largest unit below 1024. */
 export function formatKilobytes(kilobytes: number): string {
   let value = kilobytes;
   let unit = 0;
@@ -42,7 +45,11 @@ export function formatKilobytes(kilobytes: number): string {
   return `${Math.round(value)}${UNITS[unit]}`;
 }
 
-/** Chromium loads media straight from the shared volume (no network from a PDF render): `src` and `<link href>` take the file path, in double-quoted, single-quoted and unquoted form. An anchor would be a dead link naming the server's directory, so it gets the site URL instead. `//host` links become https like legacy. */
+/**
+ * A PDF render has no network, so `src` and `<link href>` point at files. An
+ * anchor gets the site URL, because a file path would be dead and would leak a
+ * server path.
+ */
 const absolutify = (
   html: string,
   { mediaUrl, mediaRoot, siteUrl }: PdfTemplateInput,
@@ -96,7 +103,9 @@ tr { page-break-inside: avoid; }
 .math-error { color: #b00; }
 `;
 
-/** Port of legacy `templates/problem/raw.html` with KaTeX's CSS instead of MathJax (the stored HTML already contains the rendered math). */
+/**
+ * The stored HTML already holds rendered math, so only KaTeX's CSS is needed.
+ */
 export function buildPdfHtml(input: PdfTemplateInput): string {
   const title = escapeHtml(input.title);
   const materials = input.materialUrl

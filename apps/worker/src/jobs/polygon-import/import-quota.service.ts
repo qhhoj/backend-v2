@@ -6,7 +6,10 @@ import type { PolygonImportJob } from '@libs/problems';
 import { PolygonImportError } from './polygon-import.error';
 import type { ImportTarget } from './polygon-import.repository';
 
-/** The organization quota of a Polygon download: the storage check of a package downloaded here (a create or an update, such as a sync), and the refund of the credits the api spent on a create when the import fails. */
+/**
+ * The organization quota for Polygon imports: the storage check for a
+ * downloaded package, and the credit refund when a create fails.
+ */
 @Injectable()
 export class ImportQuota {
   constructor(private readonly ledger: QuotaLedger) {}
@@ -40,7 +43,11 @@ export class ImportQuota {
     }
   }
 
-  /** The credits of a failed create go back once (keyed by the job), unless the failure came after the write committed (`finishing`): the problem exists and keeps them spent. */
+  /**
+   * The credits of a failed create go back once (keyed by the job), unless the
+   * failure came after the write committed (`finishing`): the problem exists
+   * and keeps them spent.
+   */
   async refundFailed(
     jobId: string,
     job: PolygonImportJob,

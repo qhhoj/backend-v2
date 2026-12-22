@@ -3,11 +3,19 @@ import { promisify } from 'node:util';
 import { AppError, limiterAddress, limiterNetwork } from '@libs/common';
 import { concurrencyLimit } from './concurrency-limit';
 
-/** PBKDF2 runs on libuv's pool (4 threads by default), shared with file, DNS and zlib work, on a host with 2 cores outside judging: password checks never take more than half of it. */
+/**
+ * PBKDF2 runs on libuv's pool (4 threads by default), shared with file, DNS and
+ * zlib work, on a host with 2 cores outside judging: password checks never take
+ * more than half of it.
+ */
 const MAX_CONCURRENT_HASHES = 2;
 /** A check still waiting for a slot after this long is refused, well inside nginx's 60 s proxy timeout. */
 export const MAX_HASH_WAIT_MS = 20_000;
-/** Checks one requester (a client address) may have running or waiting; more are refused at once, before any hashing. Sized so a 60-student room behind one NAT signs in at once; matches nginx's `limit_conn qhhoj_login 64`. */
+/**
+ * The checks one client address may have running or waiting. It lets a
+ * 60-student room behind one NAT sign in at once and matches nginx's
+ * `limit_conn qhhoj_login 64`.
+ */
 export const MAX_HASHES_PER_REQUESTER = 64;
 const busy = () =>
   new AppError(
@@ -51,9 +59,9 @@ const DUMMY_SALT = 'dummysaltdummysaltdumm';
 export const DUMMY_PASSWORD_HASH = `pbkdf2_sha256$${PASSWORD_ITERATIONS}$${DUMMY_SALT}$${'A'.repeat(43)}=`;
 
 /**
- * `requester` (the client IP) queues the check in that client's lane: slots go to the networks in turn and, inside one,
- * to its clients in turn; a client holding `MAX_HASHES_PER_REQUESTER` checks is refused (429) at once. Without it the
- * check has a lane of its own. A malformed hash costs `iterations` rounds, as a real check would.
+ * `requester` is the client IP. Slots rotate over networks and then clients, so
+ * one client cannot starve others. A malformed hash costs the same work as a
+ * real one.
  */
 export async function verifyPassword(
   password: string,
@@ -74,7 +82,8 @@ export async function verifyPassword(
     !salt ||
     !expectedText
   ) {
-    // Unusable or malformed hash (e.g. Django "!..."): burn the same work as a real check so timing does not reveal it.
+    // An unusable or malformed hash does the same work as a real check, so
+    // timing does not reveal it.
     await pbkdf2Async(
       requester,
       password,

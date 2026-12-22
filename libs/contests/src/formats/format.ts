@@ -18,7 +18,10 @@ export interface ScoringRow {
   status: SubmissionStatus;
   /** ioi16 only: per batch (`'0'` = cases outside batches) the smallest case points; null otherwise. */
   batchPoints: Record<string, number> | null;
-  /** The run graded the pretests only (`submissions.isPretested`, as the judge reported); ioi16 scales such rows by `allDataPoints`. */
+  /**
+   * The run graded the pretests only (`submissions.isPretested`, as the judge
+   * reported); ioi16 scales such rows by `allDataPoints`.
+   */
   isPretested: boolean;
 }
 
@@ -26,16 +29,22 @@ export interface ScoringProblem {
   problemId: string;
   /** The contest problem's points. */
   points: number;
-  /** ioi16 only: the problem data's points a full run awards (`dataPoints`, legacy `points_scaling_factor` divisor); 0 without data cases; null otherwise. */
+  /**
+   * ioi16 only: the data points that a full run awards. It is 0 without data
+   * cases and null for other formats.
+   */
   dataPoints: number | null;
-  /** ioi16 only: legacy `points_scaling_factor` divisor, plain pretests included (`allDataPoints`); divides pretest-only rows. Absent: 0. */
+  /**
+   * ioi16 only: like `dataPoints`, but with the plain pretests. It divides
+   * pretest-only rows, and absent means 0.
+   */
   allDataPoints?: number;
 }
 
 export interface ScoringContext {
   /** `participationStart`. */
   start: Date;
-  /** `ultimate` times from the contest start (legacy). */
+  /** `ultimate` times from the contest start, also for virtual rows. */
   contestStart: Date;
   /** `frozenTime(contest)`: null when the board never freezes. */
   frozenTime: Date | null;
@@ -62,7 +71,7 @@ export type FormatConfig = Record<string, number | boolean>;
 
 /** Method syntax on purpose: a format with a narrower config still fits the registry's `ContestFormat`. */
 export interface ContestFormat<Config extends FormatConfig = FormatConfig> {
-  /** Legacy `validate` plus `config_defaults`; throws `FormatConfigError`. */
+  /** Fills in defaults and throws `FormatConfigError` on an invalid config. */
   parseConfig(raw: unknown): Config;
   score(
     rows: readonly ScoringRow[],

@@ -607,7 +607,8 @@ describe('the session cookie with COOKIE_SECURE', () => {
     fakeClock();
     const id = await idOf();
     const asLegacy = () => legacyRequest(id);
-    // A session issued as __Host- (every new one) is refused under the old name: a planted cookie fails.
+    // A session issued as `__Host-` is refused under the plain cookie name, so
+    // a planted cookie fails.
     await asLegacy().expect(401);
     await api.sessions.update(id, { hostCookie: false });
     const response = await api
@@ -632,7 +633,7 @@ describe('the session cookie with COOKIE_SECURE', () => {
       .get(ME)
       .set('Cookie', `__Host-qhhoj_session=${id}`)
       .expect(200);
-    // The page's parallel requests on load still carry the old name.
+    // The parallel requests of a page load still carry the plain cookie name.
     jest.advanceTimersByTime(LEGACY_COOKIE_GRACE_MS - 1000);
     await asLegacy().expect(200);
   });
@@ -690,7 +691,8 @@ describe('the session cookie with COOKIE_SECURE', () => {
             cookie.startsWith(`${name}=;`) && cookie.includes('Secure'),
         ),
       ).toBe(true);
-    // The old name is expired on the site's domain too, where a sibling subdomain can plant it.
+    // The plain name is also expired on the site's domain, where a sibling
+    // subdomain can plant it.
     expect(
       cookies.some(
         (cookie) =>

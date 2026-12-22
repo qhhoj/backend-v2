@@ -43,7 +43,6 @@ beforeAll(async () => {
 });
 afterAll(() => worker.teardown());
 
-// from contribution-points.e2e-spec.ts
 {
   describe('contribution points', () => {
     beforeAll(() => worker.reset());
@@ -171,7 +170,6 @@ afterAll(() => worker.teardown());
   });
 }
 
-// from organization-points.e2e-spec.ts
 {
   describe('organization points', () => {
     beforeAll(() => worker.reset());
@@ -325,7 +323,6 @@ afterAll(() => worker.teardown());
   });
 }
 
-// from organization-usage-audit.e2e-spec.ts
 {
   describe('organization usage audit', () => {
     beforeAll(() => worker.reset());
@@ -427,7 +424,6 @@ afterAll(() => worker.teardown());
   });
 }
 
-// from problem-solvers.e2e-spec.ts
 {
   describe('problem-solvers-recompute', () => {
     beforeAll(() => worker.reset());

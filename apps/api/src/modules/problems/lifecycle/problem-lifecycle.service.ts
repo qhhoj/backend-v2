@@ -37,7 +37,11 @@ function assertTyped(code: string, confirmCode: string): void {
     throw invalidField('confirmCode', 'Type the problem code to confirm.');
 }
 
-/** Soft delete with a grace period: delete hides at once, restore brings it back until the purge job takes the heavy data (and leaves a tombstone). Submissions are never touched here. */
+/**
+ * Soft delete with a grace period: delete hides at once, restore brings it back
+ * until the purge job takes the heavy data (and leaves a tombstone).
+ * Submissions are never touched here.
+ */
 @Injectable()
 export class ProblemLifecycleService {
   private readonly logger = new Logger(ProblemLifecycleService.name);
@@ -84,7 +88,10 @@ export class ProblemLifecycleService {
     await this.notifyEffects(problem, 'deleted');
   }
 
-  /** The contest check above and `markDeleted` are two steps, so a contest edit can add the problem between them: check again and undo. */
+  /**
+   * The contest check above and `markDeleted` are two steps, so a contest edit
+   * can add the problem between them: check again and undo.
+   */
   private async rollBackIfAdded(problem: ProblemDocument): Promise<void> {
     if (!(await this.contests.isProblemInAnyContest(problem._id))) return;
     await this.problems.restore(problem._id);
@@ -95,7 +102,10 @@ export class ProblemLifecycleService {
     );
   }
 
-  /** Delete and restore both move the solvers' points, and both change who can see the problem as `publicityChanged` does: its listeners drop the public submission feed's cached eligibility at once, rescore, and move the suggester's contribution points (a suggested problem counts only while it is live and public). */
+  /**
+   * Delete and restore move solvers' points and change who sees the problem, so
+   * they also emit `publicityChanged`.
+   */
   private async notifyEffects(
     problem: ProblemDocument,
     reason: SolversRecomputeReason,
@@ -127,7 +137,10 @@ export class ProblemLifecycleService {
     await this.notifyEffects(problem, 'restored');
   }
 
-  /** Superuser only; the worker does the purge, the problem keeps its tombstone and all submissions. The structured line is the record of who asked. */
+  /**
+   * Superuser only; the worker does the purge, the problem keeps its tombstone
+   * and all submissions. The structured line is the record of who asked.
+   */
   async purgeNow(
     auth: AuthContext,
     code: string,
@@ -188,7 +201,10 @@ export class ProblemLifecycleService {
     );
   }
 
-  /** The deleted problem by code. A live problem is `not_deleted` when the caller could see it and 404 when not; an invisible deleted one is 404, a visible one they cannot edit is 403 (the same existence rule as every problem route). */
+  /**
+   * A live problem is `not_deleted` if the caller sees it, else 404. A deleted
+   * one is 404 if invisible and 403 if not editable, so existence never leaks.
+   */
   private async deletedProblemOf(
     principal: Principal,
     code: string,

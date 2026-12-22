@@ -11,7 +11,10 @@ export const MAX_SHORT_PATH_LENGTH = 200;
 const bodyOf = (pattern: RegExp): string =>
   pattern.source.replace(/^\^|\$$/g, '');
 
-/** The SPA's canonical routes (`frontend-v2/src/router/routes.ts`): the only places a short link may lead. No query, no fragment, no scheme, no host: whatever is stored is exactly what the redirect sends. */
+/**
+ * The only paths a short link may lead to, matching the SPA routes. No query,
+ * fragment or host, so the redirect sends exactly what is stored.
+ */
 const SHAPES: readonly RegExp[] = [
   new RegExp(`^/problems/${bodyOf(PROBLEM_CODE_PATTERN)}$`),
   new RegExp(
@@ -22,7 +25,11 @@ const SHAPES: readonly RegExp[] = [
   new RegExp(`^/organizations/${bodyOf(ORGANIZATION_SLUG_PATTERN)}$`),
 ];
 
-/** The path itself when it has an allowed shape, else null. JavaScript's `$` without the `m` flag matches only at the very end, so a trailing newline does not slip through. */
+/**
+ * The path itself when it has an allowed shape, else null. JavaScript's `$`
+ * without the `m` flag matches only at the very end, so a trailing newline does
+ * not slip through.
+ */
 export function shortTargetOf(path: unknown): string | null {
   if (typeof path !== 'string' || path.length > MAX_SHORT_PATH_LENGTH)
     return null;

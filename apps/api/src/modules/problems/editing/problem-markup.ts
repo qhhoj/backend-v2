@@ -21,7 +21,9 @@ export function renderField(
   }
 }
 
-/** The one place that maps a statement text to its render style: unsanitized (`problem-full`) only on a full-markup problem and only for text a holder of `judge.problem_full_markup` trusted (`isMarkupTrusted`, see `markupTrustAfterSave`). */
+/**
+ * Unsanitized `problem-full` needs both a full-markup problem and trusted text.
+ */
 export function styleOf(
   problem: Pick<Problem, 'isFullMarkup'>,
   isMarkupTrusted: boolean,
@@ -34,9 +36,8 @@ export const isTrustedMarkupWriter = (principal: Principal): boolean =>
   hasPermission(principal, 'judge.problem_full_markup');
 
 /**
- * Whether a statement text is trusted after a save. Trust changes only on request (`requested`), and only a holder of
- * `judge.problem_full_markup` may change it (anyone else gets 403); a save without a request never raises it: text changed
- * by a writer without the permission becomes untrusted, any other save keeps the stored trust.
+ * Only a `judge.problem_full_markup` holder may request a trust change. A
+ * writer without it who changes the text makes it untrusted.
  */
 export function markupTrustAfterSave({
   isWriterTrusted,

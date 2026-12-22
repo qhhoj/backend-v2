@@ -26,7 +26,10 @@ const ORGANIZATIONS = '/api/internal/organizations';
 const listed = ({ body }: { body: unknown }, field: string) =>
   (body as { data: Record<string, string>[] }).data.map((row) => row[field]);
 
-/** Who may use the admin editors: object rights and permissions decide, never the staff flag (none of these users is staff). */
+/**
+ * Who may use the admin editors: object rights and permissions decide, never
+ * the staff flag (none of these users is staff).
+ */
 describe('admin access for authors who are not staff', () => {
   let api: ApiTest;
   let catalog: Catalog;

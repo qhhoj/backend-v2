@@ -23,9 +23,15 @@ export interface SessionData {
   /** Login time (ms): the session ends `auth.sessionMaxDays` after it, however often it is used. */
   createdAt: number;
   cookieIssuedAt: number;
-  /** The cookie was issued as `__Host-qhhoj_session`: the old name is refused for this session from then on. False only on a session from before 2026-11-16. */
+  /**
+   * True once the cookie was issued as `__Host-`. The plain name is then
+   * refused, except in a short grace window.
+   */
   hostCookie: boolean;
-  /** When an old-name request marked `hostCookie` (ms); 0 for a session created as `__Host-`. Starts the old name's grace window. */
+  /**
+   * When a plain-name request set `hostCookie` (ms), which starts the grace
+   * window. It is 0 for a session created as `__Host-`.
+   */
   hostCookieMarkedAt: number;
   pendingTotpSecret: string | null;
   webauthnChallenge: string | null;
@@ -56,7 +62,10 @@ const withDefaults = (json: string): SessionData => ({
   ...(JSON.parse(json) as SessionData),
 });
 
-/** Writes ARGV[2] only while the record is still ARGV[1]; the sliding expiry of the session and of its user index is refreshed. */
+/**
+ * Writes ARGV[2] only while the record is still ARGV[1]; the sliding expiry of
+ * the session and of its user index is refreshed.
+ */
 const SWAP_LUA = `
 if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
 redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
@@ -208,7 +217,10 @@ export class SessionService {
       );
   }
 
-  /** Reads, edits and writes back unless the record changed in between, then retries; null when the session is gone or `edit` declines. */
+  /**
+   * Reads, edits and writes back unless the record changed in between, then
+   * retries; null when the session is gone or `edit` declines.
+   */
   private async change<Result>(
     id: string,
     edit: (session: SessionData) => SessionEdit<Result> | null,

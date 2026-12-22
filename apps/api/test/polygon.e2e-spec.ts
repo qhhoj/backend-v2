@@ -102,7 +102,10 @@ describe('Polygon routes', () => {
   let importer: TestSession, admin: TestSession, plain: TestSession;
   let importerId: string;
 
-  /** Problem 1 `alice/sum` (full package READY), 2 `bob/graph` (newer build running), 3 `bob/none` (no package), 4 deleted. */
+  /**
+   * Problem 1 `alice/sum` (full package READY), 2 `bob/graph` (newer build
+   * running), 3 `bob/none` (no package), 4 deleted.
+   */
   const sharedProblems = () =>
     polygon
       .reply('problems.list', ({ id, owner, name }) => ({
@@ -160,7 +163,7 @@ describe('Polygon routes', () => {
     importer = await loginAs(api, importerId);
     admin = await loginAs(
       api,
-      // The Polygon settings are superuser-only (decision 416).
+      // The Polygon settings are for superusers only.
       (await createUserWith(api, 'admin', { isSuperuser: true }))._id,
     );
     plain = await loginAs(api, (await createUserWith(api, 'plain'))._id);

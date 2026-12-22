@@ -36,7 +36,6 @@ interface TicketTarget {
   contest: string | null;
 }
 
-/** Legacy `NewProblemTicketView`, `NewIssueTicketView` and `TicketForm`; ticket bodies use the `user` style (legacy `ticket`). */
 @Injectable()
 export class TicketCreationService {
   constructor(
@@ -54,7 +53,11 @@ export class TicketCreationService {
     private readonly alerts: TicketNotificationsService,
   ) {}
 
-  /** The problem must be visible to the filer (with their contest scope); assignees are the contest authors when the filer is in a contest that has the problem, else the problem's authors. */
+  /**
+   * The problem must be visible to the filer (with their contest scope);
+   * assignees are the contest authors when the filer is in a contest that has
+   * the problem, else the problem's authors.
+   */
   async forProblem(
     principal: Principal,
     code: string,
@@ -88,7 +91,10 @@ export class TicketCreationService {
     });
   }
 
-  /** A question to a contest's organisers, about the contest or one of its problems (by code). The contest must be visible to the filer, and the problem one of its problems the filer can see; assignees are the contest's authors and curators, and its editors read it. */
+  /**
+   * A question to the contest's organisers. The contest's authors and curators
+   * become the assignees.
+   */
   async forContest(
     principal: Principal,
     key: string,
@@ -116,7 +122,10 @@ export class TicketCreationService {
     });
   }
 
-  /** 404 unless the contest's problem list is open to the filer (otherwise the answer would tell which problems it has) and the code names one of its problems that the filer can see: as anywhere else, or as a contestant currently in this contest. */
+  /**
+   * 404 unless the filer can see the contest's problem list, or the answer
+   * would reveal which problems it has.
+   */
   private async contestProblemId(
     principal: Principal,
     contest: ContestDocument,

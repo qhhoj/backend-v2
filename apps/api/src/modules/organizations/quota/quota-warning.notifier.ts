@@ -28,7 +28,11 @@ export class QuotaWarningNotifier {
     private readonly usage: Model<OrganizationUsage>,
   ) {}
 
-  /** Claim first, send second: the atomic `$addToSet` (guarded by `$ne`) makes parallel crossings send one notification, and a failed send is logged and not retried. Never throws. */
+  /**
+   * Claim first, send second: the atomic `$addToSet` (guarded by `$ne`) makes
+   * parallel crossings send one notification, and a failed send is logged and
+   * not retried. Never throws.
+   */
   async warnOnce(key: WarningKey, meter: QuotaMeterName): Promise<void> {
     try {
       const claim = await this.usage

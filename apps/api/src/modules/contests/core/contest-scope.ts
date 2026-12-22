@@ -3,7 +3,10 @@ import { uuidStr } from '@libs/database';
 import type { Contest } from '@libs/database';
 import type { ContestScope } from '../../problems/core/problem-access';
 
-/** What being inside a contest does to problem access: once it started every contest problem is visible, whatever its own publicity. The one rule behind `CurrentContestService.scopeFrom` and the problem limits. */
+/**
+ * Once a contest has started, all its problems are visible to someone inside
+ * it, even private ones.
+ */
 export function contestScopeOf(contest: Contest, now: Date): ContestScope {
   return {
     contestId: uuidStr(contest._id),

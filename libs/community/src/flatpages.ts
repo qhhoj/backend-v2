@@ -3,7 +3,10 @@ import { FLATPAGE_URL_MAX_LENGTH } from '@libs/database';
 
 export { FLATPAGE_URL_MAX_LENGTH };
 
-/** The stored form of a flatpage url: leading slash, no trailing slash (`/about`, `/help/faq`); null when no page can have that url (empty, dot segments, control characters, too long). Legacy urls were `/about/`. */
+/**
+ * The stored form has a leading slash and no trailing one (`/help/faq`).
+ * Returns null when no page can have the URL.
+ */
 export function normalizeFlatpageUrl(raw: string): string | null {
   if (raw.length > FLATPAGE_URL_MAX_LENGTH || hasControlCharacter(raw))
     return null;

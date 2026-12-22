@@ -744,7 +744,7 @@ describe('creating problems and contests for an organization', () => {
   });
 
   describe('the organizations the viewer may create in', () => {
-    /** Every live organization of this spec, whatever its listing. */
+    /** Every organization that is not deleted, whatever its listing. */
     const liveSlugs = async () =>
       (await api.organizations.find({ deletedAt: null }).lean())
         .map((organization) => organization.slug)

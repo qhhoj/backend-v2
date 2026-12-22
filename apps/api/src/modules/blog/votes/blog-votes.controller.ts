@@ -16,11 +16,10 @@ export class BlogVotesController {
    * Vote on a blog post
    *
    * @remarks
-   * Sets the caller's vote on a post they can see: `score` is 1, -1, or 0 to
-   * withdraw, and a new vote replaces the old one. Returns the new total and
-   * the caller's vote. Authors cannot vote on their own post (403
-   * `forbidden`), and voters need enough solved problems and an unmuted
-   * account. Limited to 60 votes per minute per user across posts and
+   * Signed-in callers only. `score` is 1, -1, or 0 to withdraw, and a new vote
+   * replaces the old one. Returns the new total and your vote. Authors cannot
+   * vote on their own post (403 `forbidden`), and voters need enough solved
+   * problems and no mute. Limited to 60 votes per minute, shared by posts and
    * comments. Votes change the author's contribution points.
    */
   @Put()

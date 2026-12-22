@@ -335,7 +335,10 @@ describe('ZipArchive', () => {
     expect(descriptorsOpenOn(directory)).toEqual([]);
   });
 
-  /** Makes every file close take one extra turn of the event loop, as it does under load, so a close that is not awaited is caught every run. */
+  /**
+   * Makes every file close take one extra turn of the event loop, as it does
+   * under load, so a close that is not awaited is caught every run.
+   */
   const slowCloses = () => {
     const realOpen = fsPromises.open;
     const opens = jest.fn(async (...args: Parameters<typeof realOpen>) => {

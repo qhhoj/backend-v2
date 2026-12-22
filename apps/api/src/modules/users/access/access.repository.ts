@@ -15,13 +15,16 @@ const rowOf = (group: Group): GroupRow => ({
   permissions: group.permissions,
 });
 
-/** Additions and removals of one array field, applied atomically one after the other, so a concurrent `$addToSet` elsewhere is never undone. */
+/**
+ * Additions and removals of one array field, applied atomically one after the
+ * other, so a concurrent `$addToSet` elsewhere is never undone.
+ */
 export interface SetChange {
   add?: string[];
   remove?: string[];
 }
 
-/** Groups (legacy Django `auth_group`, shown as roles) and the user fields the access screens write. */
+/** Groups are shown as roles. */
 @Injectable()
 export class AccessRepository {
   constructor(
@@ -93,7 +96,10 @@ export class AccessRepository {
     await this.changeSets(this.users, id, sets, flags);
   }
 
-  /** `$set` and `$addToSet` in one update, then `$pull`: Mongo refuses `$addToSet` and `$pull` on one field in one update. */
+  /**
+   * `$set` and `$addToSet` in one update, then `$pull`: Mongo refuses
+   * `$addToSet` and `$pull` on one field in one update.
+   */
   private async changeSets<Doc>(
     model: Model<Doc>,
     id: string,

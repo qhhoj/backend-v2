@@ -22,7 +22,10 @@ const DESCRIPTIONS: Record<FeedKind, string> = {
   problems: `Recently added ${SITE_NAME} problems`,
 };
 
-/** Legacy `judge/feed.py`, for a signed-out viewer only: personal published posts, comments on pages anyone may read, public problems (legacy fed organization posts too). One cached document per kind and format, never per viewer. */
+/**
+ * Feeds show only what a signed-out visitor may read, so one cached document
+ * per kind and format serves everyone.
+ */
 @Injectable()
 export class FeedsService {
   constructor(

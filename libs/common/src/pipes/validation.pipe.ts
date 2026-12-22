@@ -6,7 +6,11 @@ import { ValidationFailedError } from '../errors/validation-failed.error';
 const snakeCase = (name: string) =>
   name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
 
-/** One issue per failing constraint; the code is the decorator's `context.code` or the snake_cased constraint name; nested DTO errors get dotted keys (`languageLimits.0.timeLimit`). */
+/**
+ * One issue per failing constraint; the code is the decorator's `context.code`
+ * or the snake_cased constraint name; nested DTO errors get dotted keys
+ * (`languageLimits.0.timeLimit`).
+ */
 function flattenIssues(errors: ValidationError[], prefix = ''): FieldIssue[] {
   return errors.flatMap((error) => {
     const field = `${prefix}${error.property}`;

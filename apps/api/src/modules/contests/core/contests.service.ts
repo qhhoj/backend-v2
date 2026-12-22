@@ -62,7 +62,11 @@ function phaseClauses(
   return clauses;
 }
 
-/** The admin index's filters; `visible=false` adds nothing a viewer could not already list, since `visibleFilter` shows hidden contests only to their insiders. */
+/**
+ * The admin index's filters; `visible=false` adds nothing a viewer could not
+ * already list, since `visibleFilter` shows hidden contests only to their
+ * insiders.
+ */
 function staffClauses(
   principal: Principal | null,
   query: ContestListQueryDto,
@@ -112,7 +116,10 @@ export class ContestsService {
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  /** Legacy `ContestList` over `get_visible_contests`; upcoming soonest first, the rest newest first unless `sort` says otherwise; each row carries the signed-in viewer's own state, and the editor block for contests they may edit. */
+  /**
+   * Upcoming contests come first by soonest start, then the rest newest first,
+   * unless `sort` says otherwise.
+   */
   async list(
     principal: Principal | null,
     query: ContestListQueryDto,
@@ -214,8 +221,8 @@ export class ContestsService {
   }
 
   /**
-   * An editor reads the participant counts from the rows themselves: the stored counts drift when rows are written outside
-   * the participation services (seeds, imports). A drift is written back, so the lists and the public page follow.
+   * Stored participant counts drift when seeds or imports write rows. An
+   * editor's read counts the rows and writes a difference back.
    */
   private async refreshCounts(contest: ContestDocument): Promise<void> {
     const counts = await this.participations.countsOf(uuidStr(contest._id));

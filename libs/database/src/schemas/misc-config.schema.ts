@@ -5,7 +5,10 @@ export const MISC_CONFIG_KEY_MAX = 30;
 /** Not a schema bound; the staff API refuses longer values. */
 export const MISC_CONFIG_VALUE_MAX = 20_000;
 
-/** Legacy `MiscConfig`: key/value text; keys are unique here (legacy kept the last row per key). Served publicly by `GET /site`: never store secrets. */
+/**
+ * Key and value text, served publicly by `GET /site`, so never store secrets
+ * here.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'miscConfig' })
 export class MiscConfig {
   @IdProp() _id!: string;

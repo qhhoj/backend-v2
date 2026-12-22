@@ -29,7 +29,10 @@ export class OrganizationProblemListQueryDto {
   @IsOptional()
   @IsIn(ARCHIVE_FILTERS)
   archived: ArchiveFilter = 'false';
-  /** The `q` query parameter (a longer property name keeps the `id-length` lint rule); `name: 'q'` documents the wire name. */
+  /**
+   * The `q` query parameter (a longer property name keeps the `id-length` lint
+   * rule); `name: 'q'` documents the wire name.
+   */
   @ApiPropertyOptional({ name: 'q' })
   @Expose({ name: 'q' })
   @IsOptional()

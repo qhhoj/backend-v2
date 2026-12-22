@@ -24,7 +24,7 @@ export class LeaderboardEntryResponse {
   rating!: number | null;
   /** Points earned from community contributions. */
   contributionPoints!: number;
-  /** The user's first listed organization, whoever views (legacy prefetched listed ones only). */
+  /** The user's first listed organization, the same for every viewer. */
   organization!: OrganizationSummaryResponse | null;
 
   static from(

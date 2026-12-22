@@ -6,7 +6,10 @@ import { ContestBoardCacheService } from './contest-board-cache.service';
 import { ContestsRepository } from './contests.repository';
 import { ParticipationsRepository } from './participations.repository';
 
-/** How long a count may lag behind the ranking when nothing purges it: at most one aggregate per contest and frozen view per window. */
+/**
+ * How long a count may lag behind the ranking when nothing purges it: at most
+ * one aggregate per contest and frozen view per window.
+ */
 export const SOLVER_COUNTS_CACHE_SECONDS = 30;
 
 /** Solver counts for the contest detail, read through Redis. */

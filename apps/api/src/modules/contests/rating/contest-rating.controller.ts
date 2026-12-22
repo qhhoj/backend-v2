@@ -15,11 +15,10 @@ export class ContestRatingController {
    * Rate a contest
    *
    * @remarks
-   * Requires `judge.contest_rating` and edit rights on the contest. Queues
-   * rating of an ended contest, which gives ratings to its participants; a
-   * contest that is no longer rated loses its ratings and the later contests
-   * are re-rated. Returns 202. Fails with 409 `conflict` if the contest has
-   * not ended or its ranking is still frozen.
+   * Requires `judge.contest_rating` and edit rights on the contest. Queues the
+   * rating of an ended contest. A contest that is not rated any more loses its
+   * ratings, and later contests are rated again. Returns 202, or 409 `conflict`
+   * if the contest has not ended or its ranking is still frozen.
    */
   @Post(':key/rate')
   @HttpCode(202)

@@ -1,8 +1,8 @@
 import type { Checker, Grader, JsonObject } from '@libs/database';
 
 /**
- * The arguments each checker and grader accepts, as the judge reads them. A save is refused with the first
- * problem found, so a bad configuration never reaches the judge as an UNSUPPORTED or failed submission.
+ * The arguments that each checker and grader accepts, as the judge reads them.
+ * A bad configuration is refused on save.
  */
 type Rule = (value: unknown) => string | null;
 
@@ -97,7 +97,10 @@ function firstProblem(
   return null;
 }
 
-/** Why `args` do not fit `checker`, or null. A custom checker's `files` and `lang` are ignored (the upload sets them). */
+/**
+ * Why `args` do not fit `checker`, or null. A custom checker's `files` and
+ * `lang` are ignored (the upload sets them).
+ */
 export function checkerArgsProblem(
   checker: Checker,
   args: JsonObject | null,

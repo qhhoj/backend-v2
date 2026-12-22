@@ -22,8 +22,8 @@ interface CatalogQuerier {
 }
 
 /**
- * Staff list, create and update for one catalog (types, groups, licenses). No delete: problems reference the rows (see
- * decisions). Every write is a revision and resyncs this process's querier at once; other processes follow the change
+ * Staff list, create and update for one catalog. There is no delete, because
+ * problems reference the rows. Other processes pick up a write from the change
  * stream.
  */
 export abstract class CatalogAdminService<Row extends { _id: string }> {

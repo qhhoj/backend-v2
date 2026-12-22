@@ -52,9 +52,9 @@ export class ShareWriterService {
   ) {}
 
   /**
-   * 403 for a muted user, 409 `conflict` (issue `share_limit`) at `ACTIVE_SHARE_LIMIT` unexpired shares, 429 over the
-   * create budgets; a create that fails after the claim gives its hits back. The count and the insert run under the
-   * user's lock, so parallel creates cannot pass the cap together.
+   * The share count and the insert run under the user's lock, so parallel
+   * creates cannot pass the cap. A failed create gives its rate-limit hits
+   * back.
    */
   async insert(
     principal: Principal,

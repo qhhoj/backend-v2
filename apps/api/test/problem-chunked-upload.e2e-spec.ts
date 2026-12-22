@@ -336,7 +336,10 @@ describe('chunked data upload', () => {
       ).not.toBeNull();
     });
 
-    /** A complete whose process dies inside the charged write: the write fails and its refund never happens, so the charge stays held. */
+    /**
+     * A complete whose process dies inside the charged write: the write fails
+     * and its refund never happens, so the charge stays held.
+     */
     async function crashInsideWrite(code: string, id: string) {
       const mocks = [
         failStampOnce(),

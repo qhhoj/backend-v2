@@ -75,10 +75,12 @@ export class JudgesController {
    * Register a judge server
    *
    * @remarks
-   * Needs `judge.change_judge` and a browser session, not while impersonating (API tokens are refused); each change is recorded in the change log. `name` uses letters, digits, `_`, `.` or `-` (at
-   * most 50) and is what the judge sends when it connects. Returns the judge and
-   * its `authKey`, shown only this once (only a hash is stored). Responds 409
-   * `conflict` (issue `name_taken`) when the name exists.
+   * Needs `judge.change_judge` and a browser session, not while impersonating
+   * (API tokens are refused); each change is recorded in the change log. `name`
+   * uses letters, digits, `_`, `.` or `-` (at most 50) and is what the judge
+   * sends when it connects. Returns the judge and its `authKey`, shown only
+   * this once (only a hash is stored). Responds 409 `conflict` (issue
+   * `name_taken`) when the name exists.
    */
   @SessionOnly()
   @NoImpersonation()
@@ -94,13 +96,11 @@ export class JudgesController {
    * Update a judge server
    *
    * @remarks
-   * Needs `judge.change_judge` and a browser session, not while impersonating (API tokens are refused); each change is recorded in the change log. Send only the fields to change: `isBlocked`,
-   * `blockReason`, `isDisabled` and `description`. Blocking disconnects the
-   * judge and refuses it until unblocked; `blockReason` is kept only while the
-   * judge is blocked and cleared on unblock.
-   * Disabling tells a connected judge to stop taking work, enabling lets it
-   * resume. Responds 404 `not_found` (issue `judge_not_found`)
-   * for an unknown name.
+   * Requires `judge.change_judge` and a browser session, not while
+   * impersonating. Send only the fields to change. Blocking disconnects the
+   * judge and refuses it until it is unblocked, and `blockReason` is kept only
+   * while blocked. A disabled judge takes no work. 404 `not_found` (issue
+   * `judge_not_found`) for an unknown name. The change is logged.
    */
   @SessionOnly()
   @NoImpersonation()
@@ -117,13 +117,12 @@ export class JudgesController {
    * Rename a judge server
    *
    * @remarks
-   * Needs `judge.change_judge` and a browser session, not while impersonating (API tokens are refused); each change is recorded in the change log. Only an offline judge can be renamed: 409
-   * `conflict` (issue `judge_online`) while it is connected, and (issue
-   * `judge_busy`) while submissions handed to it are still in flight. The new
-   * name follows the creation rule; 409 (issue `name_taken`) when it exists.
-   * The judge reconnects only with its config set to the new name; a session
-   * still opening under the old name is dropped. Queued and pending final
-   * submissions pinned to it follow. 404 `not_found` for an unknown name.
+   * Requires `judge.change_judge` and a browser session, not while
+   * impersonating. Only an offline judge can be renamed: 409 `conflict` with
+   * issue `judge_online` or `judge_busy`, and 409 with `name_taken` when the
+   * name exists. Set the new name in the judge's config so that it can
+   * reconnect. Pinned submissions move with it. 404 `not_found` for an unknown
+   * name.
    */
   @SessionOnly()
   @NoImpersonation()
@@ -141,10 +140,11 @@ export class JudgesController {
    * Delete a judge server
    *
    * @remarks
-   * Needs `judge.change_judge` and a browser session, not while impersonating (API tokens are refused); each change is recorded in the change log. Only an offline judge can be deleted: 409
-   * `conflict` (issue `judge_online`) while it is connected, 404 `not_found` for
-   * an unknown name. Queued submissions pinned to it fall back to any judge.
-   * Answers 204.
+   * Needs `judge.change_judge` and a browser session, not while impersonating
+   * (API tokens are refused); each change is recorded in the change log. Only
+   * an offline judge can be deleted: 409 `conflict` (issue `judge_online`)
+   * while it is connected, 404 `not_found` for an unknown name. Queued
+   * submissions pinned to it fall back to any judge. Answers 204.
    */
   @SessionOnly()
   @NoImpersonation()
@@ -161,9 +161,10 @@ export class JudgesController {
    * Issue a new authentication key for a judge
    *
    * @remarks
-   * Needs `judge.change_judge` and a browser session, not while impersonating (API tokens are refused); each change is recorded in the change log. The old key stops working and a connected judge
-   * is disconnected; it can only reconnect with the new `authKey`, returned only
-   * this once. Responds 404 `not_found` for an unknown name.
+   * Requires `judge.change_judge` and a browser session, not while
+   * impersonating. The old key stops working and a connected judge is
+   * disconnected. The new `authKey` is returned only this once. 404 `not_found`
+   * for an unknown name.
    */
   @SessionOnly()
   @NoImpersonation()
@@ -180,9 +181,11 @@ export class JudgesController {
    * Disconnect a judge server
    *
    * @remarks
-   * Needs `judge.change_judge` and a browser session, not while impersonating (API tokens are refused); each change is recorded in the change log. Asks the bridge to disconnect the judge; it may
-   * reconnect. With `force` every session and socket of the judge is retired at
-   * once. Answers 204; 404 `not_found` for an unknown name.
+   * Needs `judge.change_judge` and a browser session, not while impersonating
+   * (API tokens are refused); each change is recorded in the change log. Asks
+   * the bridge to disconnect the judge; it may reconnect. With `force` every
+   * session and socket of the judge is retired at once. Answers 204; 404
+   * `not_found` for an unknown name.
    */
   @SessionOnly()
   @NoImpersonation()

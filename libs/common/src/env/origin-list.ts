@@ -1,6 +1,6 @@
 /**
- * An exact browser origin as the Origin header sends it: https, lowercase host, no port, no path, no wildcard. No port,
- * because nginx passes `Host $host` (port dropped) and the guard compares it with the origin's host: a port could never pass.
+ * No port is allowed: nginx passes `Host $host` without it, so an origin with a
+ * port could never match.
  */
 const ORIGIN_SHAPE = /^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*$/;
 

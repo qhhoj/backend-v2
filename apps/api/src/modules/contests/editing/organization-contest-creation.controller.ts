@@ -20,13 +20,12 @@ export class OrganizationContestCreationController {
    * Create a contest for an organization
    *
    * @remarks
-   * Organization administrators (or `judge.edit_all_organization` holders)
-   * who hold `judge.create_private_contest`; no `judge.add_contest` needed.
-   * The contest is private to this organization: `organizations` and
-   * `isOrganizationPrivate` in the body are ignored and set by the server.
-   * Every other rule of `POST /contests` applies: the creator becomes an
-   * author, gated fields stay gated, and the organization's quota is charged.
-   * 404 for an unknown organization, 403 `forbidden` without the rights.
+   * Requires `judge.create_private_contest` and administration of the
+   * organization, or `judge.edit_all_organization`. `judge.add_contest` is not
+   * needed. The server makes the contest private to the organization and
+   * ignores `organizations` and `isOrganizationPrivate`. The other rules of
+   * `POST /contests` apply, and the organization's quota is charged. 404 for an
+   * unknown organization, 403 `forbidden` without the rights.
    */
   @Post(':slug/contests')
   async create(

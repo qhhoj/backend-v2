@@ -33,9 +33,8 @@ export class ProblemPdfService {
   ) {}
 
   /**
-   * Cached file, or a render job (one per problem and language, `onDemandState`). A failed one answers 503 with Retry-After for its fail window instead of an endless 202. A statement change or rename removes it earlier (`ProblemDataLifecycleService`).
-   * A pending or active job is answered for free; only a new enqueue spends the ip budget.
-   * `shouldEnqueue: false` (HEAD) only peeks at the cache: no job, no rate-limit budget.
+   * A failed render answers 503 with Retry-After for a while, not an endless
+   * 202. Only a new job spends the IP budget, and HEAD never starts one.
    */
   async locate(
     principal: Principal | null,

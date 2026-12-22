@@ -46,7 +46,10 @@ export interface RunOutcome {
 /** Which submissions to one problem a run compares. */
 export interface ProblemScope {
   problemId: string;
-  /** Contest scope: the contest's live and spectating submissions to this problem. Null: every submission to the problem. */
+  /**
+   * Contest scope: the contest's live and spectating submissions to this
+   * problem. Null: every submission to the problem.
+   */
   contestSubmissionIds: string[] | null;
 }
 
@@ -160,9 +163,8 @@ export class SimilarityRepository {
   }
 
   /**
-   * Marks the run done, replaces the scope's earlier runs and stores the new pairs, all or nothing.
-   * False, with nothing written, when the run is no longer running: the api released it as abandoned (and a newer run may already
-   * own the scope), so its late results must not delete the earlier ones.
+   * False, with nothing written, when the api already released the run as
+   * abandoned. A late result must not delete a newer run's data.
    */
   async finish(run: SimilarityRun, outcome: RunOutcome): Promise<boolean> {
     try {
@@ -196,7 +198,10 @@ export class SimilarityRepository {
       .exec();
   }
 
-  /** Language and result filters on top of the scope; only results whose source compiled and ran (`SIMILARITY_RESULTS`). */
+  /**
+   * Language and result filters on top of the scope; only results whose source
+   * compiled and ran (`SIMILARITY_RESULTS`).
+   */
   private eligibleFilter(
     scope: ProblemScope,
     languageIds: string[],
@@ -222,7 +227,10 @@ export class SimilarityRepository {
     );
   }
 
-  /** Live and spectating participations only: virtual participations run after the contest, when its solutions may already be public. */
+  /**
+   * Live and spectating participations only: virtual participations run after
+   * the contest, when its solutions may already be public.
+   */
   private async contestSubmissionIdsByProblem(
     contestId: string,
   ): Promise<Map<string, string[]>> {

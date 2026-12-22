@@ -74,7 +74,10 @@ describe('contest rating', () => {
     });
     return participation;
   };
-  /** What an edit of a contest's end triggers: its rescore, whose follow-up re-rates; resolves once the rating queue is idle. */
+  /**
+   * What an edit of a contest's end triggers: its rescore, whose follow-up
+   * re-rates; resolves once the rating queue is idle.
+   */
   const rescoreAndRerate = async (contestId: string) => {
     await rescores.rescore(contestId);
     await waitUntil(async () => {

@@ -8,7 +8,10 @@ import {
 import { UserSummaryResponse } from '../../../shared/dto/user-summary.response';
 
 export class TicketLinkResponse {
-  /** problem for a ticket about a problem, general for a site issue, contest for a question to a contest's organisers. */
+  /**
+   * problem for a ticket about a problem, general for a site issue, contest for
+   * a question to a contest's organisers.
+   */
   @ApiProperty({ enum: TICKET_LINK_TYPES })
   type!: TicketLinkType;
   /** Id of the problem, issue or contest. */
@@ -17,7 +20,10 @@ export class TicketLinkResponse {
   key!: string | null;
   /** The problem or contest name, or the issue url. */
   title!: string;
-  /** SPA path for a problem or contest, the absolute url for a general issue; empty when the problem or contest is gone. */
+  /**
+   * SPA path for a problem or contest, the absolute url for a general issue;
+   * empty when the problem or contest is gone.
+   */
   url!: string;
 }
 
@@ -106,11 +112,18 @@ export class TicketTimelineEntryResponse {
 }
 
 export class TicketDetailResponse extends TicketListItemResponse {
-  /** Staff-only internal notes: set for those who may edit them (`can.editNotes`: staff and assignees), null for every other reader. */
+  /**
+   * Staff-only internal notes: set for those who may edit them
+   * (`can.editNotes`: staff and assignees), null for every other reader.
+   */
   notes!: string | null;
   /** The ticket's messages, oldest first. */
   messages!: TicketMessageResponse[];
-  /** Messages and state changes by time (equal instants: message first); `marked-good` and `unmarked-good` only for those who may mark the ticket good (`can.markGood`). */
+  /**
+   * Messages and state changes by time (equal instants: message first);
+   * `marked-good` and `unmarked-good` only for those who may mark the ticket
+   * good (`can.markGood`).
+   */
   timeline!: TicketTimelineEntryResponse[];
   /** What the caller may do with the ticket. */
   can!: TicketPermissionsResponse;

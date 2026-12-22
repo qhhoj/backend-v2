@@ -76,7 +76,10 @@ export interface PackageManifest {
 const plain = <Value>(value: Value): Value =>
   JSON.parse(JSON.stringify(value)) as Value;
 
-/** The one name of the uploaded material: the manifest states it and the zip entry uses it, so the two cannot differ. */
+/**
+ * The one name of the uploaded material: the manifest states it and the zip
+ * entry uses it, so the two cannot differ.
+ */
 export const materialName = (url: string | null): string | null =>
   url ? safeFileName(url.split('/').pop() ?? '') : null;
 

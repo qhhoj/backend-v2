@@ -23,7 +23,10 @@ export interface CachedPdf {
   mtimeMs: number;
 }
 
-/** `<PDF_CACHE_ROOT>/<code>.<lang>.pdf`, written by the worker and served by the api; a statement change or code rename deletes every language of the problem. */
+/**
+ * `<PDF_CACHE_ROOT>/<code>.<lang>.pdf`, written by the worker and served by the
+ * api; a statement change or code rename deletes every language of the problem.
+ */
 @Injectable()
 export class PdfCacheService {
   private readonly root: string;
@@ -40,7 +43,11 @@ export class PdfCacheService {
     return this.resolveInside(`${code}.${lang}.pdf`);
   }
 
-  /** The cached file opened for reading (caller closes it), or null when there is none; holding the handle means a later deletion cannot break a response that already started. */
+  /**
+   * The cached file opened for reading (caller closes it), or null when there
+   * is none; holding the handle means a later deletion cannot break a response
+   * that already started.
+   */
   async open(
     code: string,
     lang: StatementLanguage,
@@ -53,7 +60,10 @@ export class PdfCacheService {
     });
   }
 
-  /** The PDFs the cache holds for the problem right now, in language order: the one read the package build and the package key both use. */
+  /**
+   * The PDFs the cache holds for the problem right now, in language order: the
+   * one read the package build and the package key both use.
+   */
   async listing(code: string): Promise<CachedPdf[]> {
     const found: CachedPdf[] = [];
     for (const language of STATEMENT_LANGUAGES) {

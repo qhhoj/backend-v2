@@ -5,7 +5,10 @@ import { RenderLimitError } from './render-limit.error';
 const full = (text: string) => renderMarkdown(text, 'problem-full');
 const KATEX_INLINE = /^<p>a <span class="katex">.*<\/span> b<\/p>\n$/s;
 
-/** Normal runs here take ~0.1s; a quadratic or lost-limit scan takes many seconds. 5s (~50x) separates them and tolerates a slow shared runner. */
+/**
+ * Normal runs here take ~0.1s; a quadratic or lost-limit scan takes many
+ * seconds. 5s (~50x) separates them and tolerates a slow shared runner.
+ */
 const CATASTROPHIC_MS = 5_000;
 const timeOf = (action: () => void) => {
   const started = performance.now();
@@ -21,7 +24,11 @@ const SAMPLES = 3;
 /** Fastest of a few runs: noise (GC, CPU steal) only adds time, so the minimum is the closest to the real cost. */
 const bestTimeOf = (action: () => void) =>
   Math.min(...Array.from({ length: SAMPLES }, () => timeOf(action)));
-/** Linear work grows ~5x for 5x the input and quadratic ~25x; 12 sits between them. Each size is warmed up once and then timed by its best of 3 runs, so one slow run cannot fail the check. */
+/**
+ * Linear work grows ~5x for 5x the input and quadratic ~25x; 12 sits between
+ * them. Each size is warmed up once and then timed by its best of 3 runs, so
+ * one slow run cannot fail the check.
+ */
 const expectLinear = (render: (count: number) => string, count: number) => {
   timeOf(() => render(count));
   const small = bestTimeOf(() => render(count));

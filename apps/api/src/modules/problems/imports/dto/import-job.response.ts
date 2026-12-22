@@ -30,13 +30,23 @@ export class ClampedLimitResponse {
 
 /** How the package was converted: what to check against Polygon before a contest. */
 export class ImportSummaryResponse {
-  /** The package's checker (`std::wcmp.cpp`, or a custom checker's source path); null for an interactive problem without one. */
+  /**
+   * The package's checker (`std::wcmp.cpp`, or a custom checker's source path);
+   * null for an interactive problem without one.
+   */
   polygonChecker!: string | null;
-  /** What judges answers: `standard` (hcmp) or `bridged` (the package's own testlib checker), or the checker a sync kept; an interactive problem runs it on what the interactor wrote. */
+  /**
+   * What judges answers: `standard` (hcmp) or `bridged` (the package's own
+   * testlib checker), or the checker a sync kept; an interactive problem runs
+   * it on what the interactor wrote.
+   */
   @ApiProperty({ enum: CHECKERS, enumName: 'Checker' })
   checker!: Checker;
   interactive!: boolean;
-  /** An interactive problem whose checker is not run, because a sync kept a local grader where the interactor alone decides. */
+  /**
+   * An interactive problem whose checker is not run, because a sync kept a
+   * local grader where the interactor alone decides.
+   */
   checkerIgnored!: boolean;
   /** Distinct tests. */
   tests!: number;
@@ -63,7 +73,11 @@ export class ImportAttentionResponse {
   message!: string;
 }
 
-/** What a sync did with the settings a setter may edit on QHHOJ (`checker`: type, arguments and source; `grader`: grader, arguments, interactor and header). Settings the package leaves as they are appear in neither list. */
+/**
+ * What a sync did with the settings a setter may edit on QHHOJ (`checker`:
+ * type, arguments and source; `grader`: grader, arguments, interactor and
+ * header). Settings the package leaves as they are appear in neither list.
+ */
 export class LocalEditsResponse {
   /** Edited on QHHOJ since the last import: the problem keeps its value. */
   @ApiProperty({
@@ -95,7 +109,11 @@ export class ImportResultResponse {
   attention!: ImportAttentionResponse | null;
 }
 
-/** Where a running job is; `done`/`total` count downloaded bytes while `downloading` (`total` null when Polygon sent no size) and are null for the other steps. */
+/**
+ * Where a running job is; `done`/`total` count downloaded bytes while
+ * `downloading` (`total` null when Polygon sent no size) and are null for the
+ * other steps.
+ */
 export class ImportProgressResponse {
   @ApiProperty({
     enum: ['downloading', 'statements', 'generating', 'tests'],
@@ -119,9 +137,17 @@ export class ImportJobResponse {
     nullable: true,
   })
   purpose!: PolygonSyncPurpose | null;
-  /** BullMQ state: waiting | active | completed | failed | delayed (waiting for its retry) | prioritized (an automatic sync). */
+  /**
+   * BullMQ state: waiting | active | completed | failed | delayed (waiting for
+   * its retry) | prioritized (an automatic sync).
+   */
   state!: string;
-  /** Step for a progress display: queued, then downloading (Polygon imports only), statements, generating (the tests of a Polygon standard package, on a judge), tests, and done or failed. Only a running job shows a progress step. */
+  /**
+   * Step for a progress display: queued, then downloading (Polygon imports
+   * only), statements, generating (the tests of a Polygon standard package, on
+   * a judge), tests, and done or failed. Only a running job shows a progress
+   * step.
+   */
   @ApiProperty({ enum: IMPORT_STEPS })
   step!: ImportStep;
   /** Progress of the running step; null unless the job runs. */
@@ -136,9 +162,17 @@ export class ImportJobResponse {
   errorCode!: PolygonImportErrorCode | null;
   @ApiImportErrorParams()
   errorParams!: ImportErrorParams | null;
-  /** The same request may pass later (Polygon or the judges were out, the problem changed meanwhile): offer "try again". False for failures the options or the package must fix. */
+  /**
+   * The same request may pass later (Polygon or the judges were out, the
+   * problem changed meanwhile): offer "try again". False for failures the
+   * options or the package must fix.
+   */
   retryable!: boolean;
-  /** Where a failed job stopped: `checking` (before any work), a progress step, `saving` (the database write) or `finishing` (data files after the write); null unless failed, and for jobs that failed before it was recorded. */
+  /**
+   * Where a failed job stopped: `checking` (before any work), a progress step,
+   * `saving` (the database write) or `finishing` (data files after the write);
+   * null unless failed, and for jobs that failed before it was recorded.
+   */
   @ApiProperty({
     enum: POLYGON_SYNC_STEPS,
     enumName: 'PolygonSyncStep',

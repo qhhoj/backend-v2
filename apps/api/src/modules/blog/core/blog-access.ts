@@ -35,7 +35,6 @@ const has = (principal: Principal | null, permission: Permission) =>
 const isAuthor = (principal: Principal | null, post: BlogAccessView) =>
   principal !== null && post.authors.includes(principal.userId);
 
-/** Legacy `is_editable_by`: `edit_all_post`; an organization post's author who admins it and has `edit_organization_post`; a personal post's author. */
 const canEdit = (principal: Principal | null, post: BlogAccessView) =>
   has(principal, 'judge.edit_all_post') ||
   (isAuthor(principal, post) &&
@@ -43,14 +42,16 @@ const canEdit = (principal: Principal | null, post: BlogAccessView) =>
       (post.organizationAdminIds.includes(principal!.userId) &&
         has(principal, 'judge.edit_organization_post'))));
 
-/** Legacy `BlogPostDelete`: edit rights plus `delete_blogpost`. */
 const canDelete = (principal: Principal | null, post: BlogAccessView) =>
   canEdit(principal, post) && has(principal, 'judge.delete_blogpost');
 
 const isPublished = (post: BlogAccessView, now: Date) =>
   post.visible && post.publishOn <= now;
 
-/** Legacy `can_see`: a published personal post is public; a published organization post needs membership; anything else needs edit rights. */
+/**
+ * A published personal post is public, a published organization post needs
+ * membership, and anything else needs edit rights.
+ */
 const canSee = (principal: Principal | null, post: BlogAccessView, now: Date) =>
   (isPublished(post, now) &&
     (post.organizationId === null ||
@@ -58,14 +59,14 @@ const canSee = (principal: Principal | null, post: BlogAccessView, now: Date) =>
         principal.organizationIds.includes(post.organizationId)))) ||
   canEdit(principal, post);
 
-/** Published personal posts: the homepage lists and the blog feed (legacy fed organization posts too). */
+/** Published personal posts, for the homepage lists and the blog feed. */
 const publishedPersonalFilter = (now: Date): FilterQuery<BlogPost> => ({
   organization: null,
   visible: true,
   publishOn: { $lte: now },
 });
 
-/** Legacy `UserBlogPage`: personal posts; the author and superusers also see drafts. */
+/** Personal posts only. The author and superusers also see the drafts. */
 const authorTabFilter = (
   principal: Principal | null,
   authorId: string,
@@ -75,7 +76,10 @@ const authorTabFilter = (
     ? { authors: authorId, organization: null }
     : { authors: authorId, ...publishedPersonalFilter(now) };
 
-/** Legacy `OrganizationHome`: `edit_all_post` sees every post, admins published ones plus their own they may edit (legacy also listed other admins' scheduled ones), members published ones, anyone else none (null). */
+/**
+ * `edit_all_post` sees every post. Admins see published posts and their own
+ * editable ones, members see published posts, and others get null.
+ */
 function organizationFilter(
   principal: Principal | null,
   organization: OrganizationAccessView,
@@ -103,9 +107,8 @@ function organizationFilter(
 }
 
 /**
- * "My drafts": the viewer's own drafts and scheduled posts that they may still edit. `organizationIds` are the
- * organizations the viewer admins; organization posts count only with `edit_organization_post`, or any with
- * `edit_all_post` (the `canEdit` rule).
+ * The viewer's drafts and scheduled posts that they can still edit.
+ * `organizationIds` are the organizations the viewer administers.
  */
 const ownDraftsFilter = (
   principal: Principal,

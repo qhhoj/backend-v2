@@ -6,7 +6,6 @@ import { UserSummaryResponse } from '../../shared/dto/user-summary.response';
 import { ActiveUsersStore } from '../capture/active-users.store';
 import type { LiveActivityResponse } from './dto/activity.response';
 
-/** Legacy `active_users_view`: a Redis read instead of a cached Celery snapshot. */
 @Injectable()
 export class ActivityLiveService {
   constructor(

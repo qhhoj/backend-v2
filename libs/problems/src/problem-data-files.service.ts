@@ -30,7 +30,10 @@ import type { DataRootsConfig } from '@libs/common';
 import { PROBLEM_CODE_PATTERN } from '@libs/database';
 
 export const INIT_FILE = 'init.yml';
-/** The judge's cache key for `<code>/`: the problem's `dataVersion`, written last. Dot-prefixed, so no client file (`safeName`) can take the name. */
+/**
+ * The judge's cache key for `<code>/`: the problem's `dataVersion`, written
+ * last. Dot-prefixed, so no client file (`safeName`) can take the name.
+ */
 export const DATA_VERSION_FILE = '.data-version';
 /** judge-v2 waits while this exists: up before the first file change of a data write, down after the stamp. */
 export const DATA_WRITING_MARKER = '.data-version.writing';
@@ -42,13 +45,22 @@ const DATA_WRITE_LOCK_SECONDS = 60;
 const STALE_UPLOAD_MS = HOUR_MS;
 /** Creating a missing problem directory: a rename holds the lock for a move and one Mongo write. */
 const STAGE_DIRECTORY_LOCK_SECONDS = 10;
-/** The worker removes a package when its job ends; one left past a failed job's retention (a day) belongs to a lost job. */
+/**
+ * The worker removes a package when its job ends; one left past a failed job's
+ * retention (a day) belongs to a lost job.
+ */
 const STALE_IMPORT_MS = 2 * DAY_MS;
 
-/** Whether the problem a write was started for still has the code it read; run under that code's data lock, where no rename can change it. */
+/**
+ * Whether the problem a write was started for still has the code it read; run
+ * under that code's data lock, where no rename can change it.
+ */
 export type HoldsCode = () => Promise<boolean>;
 
-/** A write whose problem was renamed after it read the code (409 `conflict`, issue `problem_renamed`): it must not create a directory at the old code. */
+/**
+ * A write on a problem renamed after it read the code must not create a
+ * directory at the old code.
+ */
 const codeChanged = () =>
   conflictIssue(
     'code',
@@ -56,14 +68,25 @@ const codeChanged = () =>
     'The problem was renamed meanwhile; reload it and try again.',
   );
 
-/** Whether `<code>/` holds a finished data write of `dataVersion`: `writing` while a write's marker is up; `unsaved` when the stamp is behind (a write stopped after its Mongo write, so files may be half moved; the next save heals it). A stamp ahead (a database-only restore) is finished, as judges read it. No stamp means no save ever finished there (production 2026-11-19: 7 folders, each a bare `init.yml`); it counts as finished here (a package holds what is there), and submits are refused by `hasTests`. */
+/**
+ * `writing` means a write's marker is up, and `unsaved` means the stamp is
+ * behind, so the next save must heal it. A newer or missing stamp counts as
+ * finished, and `hasTests` refuses submits without one.
+ */
 export type DataState = 'finished' | 'writing' | 'unsaved';
 
-/** Redis lock held for the whole of one data change of `code` (the judge's marker is up meanwhile); the bridge reads it to hold a submission waiting for that problem's data. */
+/**
+ * Redis lock held for the whole of one data change of `code` (the judge's
+ * marker is up meanwhile); the bridge reads it to hold a submission waiting for
+ * that problem's data.
+ */
 export const problemDataLockKey = (code: string): string =>
   `problem-data-lock:${code}`;
 
-/** `<PROBLEM_DATA_ROOT>/<code>/` is the judge contract: init.yml, the archive and the checker/grader sources, all flat single segments. */
+/**
+ * `<PROBLEM_DATA_ROOT>/<code>/` is the judge contract: init.yml, the archive
+ * and the checker/grader sources, all flat single segments.
+ */
 @Injectable()
 export class ProblemDataFilesService {
   private readonly root: string;
@@ -120,10 +143,9 @@ export class ProblemDataFilesService {
   }
 
   /**
-   * Runs one data change. Its order is the contract with the judges: the lock, the writing marker,
-   * Mongo (`dataVersion` + 1), `init.yml`, the other files, and the version stamp last.
-   * A judge waits while the marker is up or the stamp is older than the version it was given.
-   * With `holdsCode`, a problem renamed since the caller read it is refused before any file is made.
+   * The order is the contract with the judges: lock, writing marker, Mongo,
+   * `init.yml`, other files, version stamp. A judge waits while the marker is
+   * up or the stamp is old.
    */
   withDataWrite<T>(
     code: string,
@@ -185,7 +207,10 @@ export class ProblemDataFilesService {
     );
   }
 
-  /** The stamped version, or null when the directory has none (no save ever finished there) or the stamp is not a number. */
+  /**
+   * The stamped version, or null when the directory has none (no save ever
+   * finished there) or the stamp is not a number.
+   */
   async readDataVersion(code: string): Promise<number | null> {
     const path = this.dataVersionPath(code);
     await assertRealPathInside(this.root, path);
@@ -251,7 +276,11 @@ export class ProblemDataFilesService {
     });
   }
 
-  /** Frees a code a refused write left an empty `<code>/` at: the empty directory is removed under the code's data lock; one that holds anything (a stamp, data a failed rename stranded) stays. */
+  /**
+   * Frees a code a refused write left an empty `<code>/` at: the empty
+   * directory is removed under the code's data lock; one that holds anything (a
+   * stamp, data a failed rename stranded) stays.
+   */
   async removeEmptyDirectory(code: string): Promise<void> {
     const found = await lstat(this.directoryOf(code)).catch(() => null);
     if (!found?.isDirectory()) return;
@@ -267,7 +296,10 @@ export class ProblemDataFilesService {
     );
   }
 
-  /** Drops a problem's whole directory (the purge) under the data lock and the judges' writing marker, so no upload or judge read interleaves; a missing directory is nothing to do. A symlinked directory is refused even when it points inside the root: the marker would be written into, and left on, the link's target. */
+  /**
+   * A symlinked directory is refused even inside the root, because the writing
+   * marker would be left on the link's target.
+   */
   async removeDirectory(code: string): Promise<void> {
     const directory = this.directoryOf(code);
     if ((await lstat(directory).catch(() => null))?.isSymbolicLink())
@@ -278,7 +310,11 @@ export class ProblemDataFilesService {
     });
   }
 
-  /** Bytes of the regular files directly in the problem's data directory (staged `.upload-*` files and subdirectories do not count); 0 when the directory is missing. */
+  /**
+   * Bytes of the regular files directly in the problem's data directory (staged
+   * `.upload-*` files and subdirectories do not count); 0 when the directory is
+   * missing.
+   */
   async bytesOf(code: string): Promise<number> {
     const directory = this.directoryOf(code);
     await assertRealPathInside(this.root, directory);
@@ -301,7 +337,11 @@ export class ProblemDataFilesService {
     return sizes.reduce((total, size) => total + size, 0);
   }
 
-  /** Moves a problem's whole directory; the target is reserved first so an existing one is never merged into, and a missing source is nothing to move. Call it inside `withRenameLocks`: no writer then holds either lock, so a writing marker that came along was left by a dead process and is dropped (judges would wait on it). */
+  /**
+   * Call inside `withRenameLocks`. The target is reserved first, so that two
+   * directories never merge. A leftover writing marker comes from a dead
+   * process and is dropped.
+   */
   async rename(oldCode: string, newCode: string): Promise<void> {
     const oldDirectory = this.directoryOf(oldCode);
     const newDirectory = this.directoryOf(newCode);
@@ -324,7 +364,10 @@ export class ProblemDataFilesService {
     await rm(this.markerPath(newCode), { force: true });
   }
 
-  /** A fresh temporary path inside the problem directory, for streaming uploads before they are validated. With `holdsCode`, a missing directory is created only while the problem still has `code` (see `ensureDirectory`). */
+  /**
+   * A temporary path inside the problem directory, for uploads that are not yet
+   * validated.
+   */
   async stageUpload(code: string, holdsCode?: HoldsCode): Promise<string> {
     await this.ensureDirectory(code, holdsCode);
     const stagedPath = this.resolveInside(
@@ -335,7 +378,11 @@ export class ProblemDataFilesService {
     return stagedPath;
   }
 
-  /** A missing directory is created under the data lock, and only while the problem still has `code` (`holdsCode`, else 409 `conflict`), so it is never recreated behind a rename that moved it away; waits out a rename, a longer data write gets the 409 `busy` conflict. An existing directory needs no lock (judges' submissions are not held): staging a file never creates its directory. */
+  /**
+   * Creates a missing directory under the data lock, and only while the problem
+   * still has `code`, so a rename cannot be undone. An existing one needs no
+   * lock.
+   */
   private async ensureDirectory(
     code: string,
     holdsCode?: HoldsCode,
@@ -411,14 +458,20 @@ export class ProblemDataFilesService {
     await rename(stagedPath, target);
   }
 
-  /** Where the package of import job `jobId` lives: the api writes it there and the worker, which is given only the job id, reads it from the same place. */
+  /**
+   * Where the package of import job `jobId` lives: the api writes it there and
+   * the worker, which is given only the job id, reads it from the same place.
+   */
   importPackagePathOf(jobId: string): string {
     return this.resolveInside(
       `${IMPORTS_DIRECTORY}/${this.safeName(jobId)}.zip`,
     );
   }
 
-  /** Uploaded Polygon packages wait here for the worker; the api streams straight into this path. Packages of lost jobs are swept on the way. */
+  /**
+   * Uploaded Polygon packages wait here for the worker; the api streams
+   * straight into this path. Packages of lost jobs are swept on the way.
+   */
   async importPackagePath(jobId: string): Promise<string> {
     const path = this.importPackagePathOf(jobId);
     await mkdir(dirname(path), { recursive: true });

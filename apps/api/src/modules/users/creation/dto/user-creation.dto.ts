@@ -35,7 +35,10 @@ export class NewUserDto {
   @Transform(trim)
   @IsMailAddress()
   email?: string;
-  /** Initial password; it must pass the signup policy. Absent: one is generated (and returned once), unless `invite` is set. */
+  /**
+   * Initial password; it must pass the signup policy. Absent: one is generated
+   * (and returned once), unless `invite` is set.
+   */
   @IsOptional() @IsString() @MinLength(1) @MaxLength(4096) password?: string;
   /** Mail a link to choose a password instead of setting one (needs `email`, no `password`). */
   @IsOptional() @IsBoolean() invite?: boolean;

@@ -12,9 +12,12 @@ import { SUBMISSION_RESULTS } from '@libs/database';
 import type { SubmissionResult } from '@libs/database';
 
 export class PrepareDataDto {
-  /** Legacy `submission_problem_glob`; default `*`. */
+  /** Glob on problem codes that limits the submissions; default `*`. */
   @IsOptional() @Matches(PROBLEM_GLOB_PATTERN) problemGlob?: string;
-  /** Legacy `submission_results`; empty or absent: every result. */
+  /**
+   * Keep only submissions with these results; empty or absent keeps every
+   * result.
+   */
   @ApiPropertyOptional({
     enum: SUBMISSION_RESULTS,
     enumName: 'SubmissionResult',

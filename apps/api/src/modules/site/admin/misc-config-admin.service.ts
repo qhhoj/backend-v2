@@ -16,7 +16,9 @@ const MISC_CONFIG_NAMESPACE = '0f0c7a3e-5b8a-4c1e-9d2f-6a7b8c9d0e1f';
 /** Derived from the key: a deleted and recreated key gets a new row id but keeps its history. */
 const configEntityId = (key: string): string => v5(key, MISC_CONFIG_NAMESPACE);
 
-/** Staff writes for misc config, which `GET /site` serves to everyone: never a secret. Each write that changes a value records a revision (legacy `MiscConfig` had reversion history). */
+/**
+ * `GET /site` serves this config to everyone, so never store a secret in it.
+ */
 @Injectable()
 export class MiscConfigAdminService {
   constructor(

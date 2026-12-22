@@ -1,7 +1,7 @@
 import type { CaseStatus } from '@libs/database';
 import type { RemoteRun } from './external-judge-types';
 
-/** The remote verdicts the legacy `STATUS_MAP` graded, in v2 case statuses. */
+/** Maps remote verdicts to case statuses. */
 const VERDICTS: Record<string, CaseStatus> = {
   AC: 'AC',
   WA: 'WA',
@@ -40,7 +40,10 @@ export const SUBMIT_FAILED_MESSAGE =
 const INTERNAL_ERROR_MESSAGE =
   'The external judge failed to judge this submission';
 
-/** Points on a 0-100 scale: the run is graded as one case worth 100, so `submissionPoints` turns it into the problem's points. */
+/**
+ * Points on a 0-100 scale: the run is graded as one case worth 100, so
+ * `submissionPoints` turns it into the problem's points.
+ */
 export const EXTERNAL_CASE_TOTAL = 100;
 
 export interface ExternalCase {
@@ -61,7 +64,10 @@ export type ExternalOutcome =
   | { kind: 'compile-error'; log: string }
   | { kind: 'internal-error'; message: string };
 
-/** Still judging unless the answer says `processing: false` and neither status is a processing one (legacy poll guard: an empty status is not final). */
+/**
+ * A run is final only when `processing` is false and neither status is a
+ * processing one. An empty status is not final.
+ */
 export function isProcessing(run: RemoteRun): boolean {
   return (
     run.processing !== false ||
@@ -94,8 +100,9 @@ const clampPercent = (value: number): number =>
   Math.min(100, Math.max(0, value));
 
 /**
- * A remote answer in v2 terms (legacy `finalize_external_submission`): a full score is AC whatever the verdict; on a partial problem a
- * score gives proportional points, and turns an IE or CE verdict into WA; an unknown final verdict is IE.
+ * A full score is AC whatever the verdict. On a partial problem a score gives
+ * proportional points and turns IE or CE into WA. An unknown final verdict is
+ * IE.
  */
 export function mapExternalResult(
   run: RemoteRun,

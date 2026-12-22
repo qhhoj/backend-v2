@@ -12,7 +12,11 @@ export class PolygonAutoSyncRepository {
     @InjectModel(Problem.name) private readonly problems: Model<Problem>,
   ) {}
 
-  /** Live problems linked with auto-sync on, as plain objects with string ids (they go into job data). The `$type` filter matches the unique partial index on the link's problem id, so the scan uses it. */
+  /**
+   * Live problems linked with auto-sync on, as plain objects with string ids
+   * (they go into job data). The `$type` filter matches the unique partial
+   * index on the link's problem id, so the scan uses it.
+   */
   async autoSyncProblems(): Promise<AutoSyncProblem[]> {
     const rows = await this.problems
       .find(

@@ -4,18 +4,27 @@ import { baseSchemaOptions, IdProp } from '../schema';
 
 const UUID = MongooseSchema.Types.UUID;
 
-/** Legacy `BlogPost`. `organization` null: a personal or site post; set: visible only to that organization's members (and editors). */
+/**
+ * With no `organization` the post is personal or site-wide. With one, only its
+ * members and editors see it.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'blogPosts' })
 export class BlogPost {
   @IdProp() _id!: string;
   @Prop({ required: true, minlength: 1, maxlength: 100 }) title!: string;
-  /** Cosmetic (routes use the id): the author's username or the organization slug, legacy. */
+  /**
+   * Cosmetic, because routes use the id: the author's username or the
+   * organization slug.
+   */
   @Prop({ required: true, maxlength: 128 }) slug!: string;
   @Prop({ type: [UUID], default: [] }) authors!: string[];
   @Prop({ type: UUID, default: null }) organization!: string | null;
-  /** Authors self-publish (legacy). */
+  /** Authors publish their own posts. */
   @Prop({ default: false }) visible!: boolean;
-  /** Set when `judge.edit_all_post` hides a post it does not author; while set, only `judge.edit_all_post` makes the post visible again. */
+  /**
+   * Set when `judge.edit_all_post` hides a post it does not author; while set,
+   * only `judge.edit_all_post` makes the post visible again.
+   */
   @Prop({ default: false }) isHiddenByModerator!: boolean;
   @Prop({ default: false }) sticky!: boolean;
   /** Shown on the homepage newsfeed. */

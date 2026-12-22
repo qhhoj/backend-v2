@@ -1,13 +1,15 @@
 /**
- * The work of one test generation, built by the worker from a Polygon standard package (or, with no tests, a compile
- * check of an uploaded checker or interactor) and sent by the bridge as the proto `GenerateTests` (field for field,
- * camelCase). Stored as `TestGeneration.plan`.
+ * The work of one test generation or compile check. The worker builds it, and
+ * the bridge sends it as the proto `GenerateTests`, field for field.
  */
 export type GenerationRole =
   'GENERATOR' | 'VALIDATOR' | 'SOLUTION' | 'CHECKER' | 'INTERACTOR';
 
 export interface GenerationProgram {
-  /** Unique in the plan; a generator's name is the first token of its tests' commands. */
+  /**
+   * Unique in the plan. A generator's name is the first token of its tests'
+   * commands.
+   */
   name: string;
   role: GenerationRole;
   /** A judge-v2 language key (`CPP17`, `PY3`, ...). */
@@ -54,12 +56,14 @@ export interface GenerationPlan {
 
 /** The judge feature a judge advertises in Hello when it runs generations. */
 export const GENERATE_FEATURE = 'generate.polygon';
-/** The judge feature for compile checks: a plan with no tests whose programs are only compiled (proto minor 3). */
+/**
+ * Judge feature for compile checks: a plan with no tests, whose programs are
+ * only compiled.
+ */
 export const COMPILE_FEATURE = 'generate.compile';
 export type GenerationFeature =
   typeof GENERATE_FEATURE | typeof COMPILE_FEATURE;
 
-/** The feature a judge needs to run `plan`: a plan without tests is a compile check. */
 export const featureOf = (
   plan: Pick<GenerationPlan, 'tests'>,
 ): GenerationFeature =>

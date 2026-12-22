@@ -1,6 +1,6 @@
 /**
- * Specs that need MongoDB or Redis (`*.db.spec.ts`, `*.e2e-spec.ts`). One in-memory replica set serves the whole run
- * (global-setup.js); Redis comes from TEST_REDIS_URL. CI runs them on main, not on pull requests.
+ * Tests that need MongoDB or Redis. One in-memory replica set serves the run
+ * and Redis comes from TEST_REDIS_URL. CI does not run them on pull requests.
  */
 const shared = require('./shared');
 

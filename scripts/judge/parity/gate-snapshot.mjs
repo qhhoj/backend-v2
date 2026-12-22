@@ -1,7 +1,7 @@
-// Read-only snapshot of one problem's submissions for the migration gate.
-//   QHHOJ_MONGO_URL=mongodb://... node gate-snapshot.mjs --problem <code> --out <file>
-// The URL comes from the environment only (no flag: argv shows in `ps`; use a read-only Mongo role), never from the repo. The export holds contestant
-// source: write it to a private directory, never into a repository.
+// QHHOJ_MONGO_URL=mongodb://... node gate-snapshot.mjs --problem <code> --out
+// <file>
+// The URL comes only from the environment, because argv shows in `ps`. The
+// output holds contestant source, so never commit it.
 import { pathToFileURL } from 'node:url';
 import { parseArguments, writePrivate } from './gate-args.mjs';
 import { MongoClient } from 'mongodb';
@@ -62,7 +62,15 @@ async function* submissionRows(db, problemId) {
     .collection('submissions')
     .find({ problem: problemId })
     .sort({ _id: 1 })
-    .project({ cases: 1, language: 1, result: 1, points: 1, casePoints: 1, caseTotal: 1, judgedDataVersion: 1 });
+    .project({
+      cases: 1,
+      language: 1,
+      result: 1,
+      points: 1,
+      casePoints: 1,
+      caseTotal: 1,
+      judgedDataVersion: 1,
+    });
   let batch = [];
   for await (const submission of cursor) {
     batch.push(submission);
@@ -95,14 +103,18 @@ async function main() {
   const args = parseArguments(process.argv.slice(2));
   const url = process.env.QHHOJ_MONGO_URL;
   if (!url || !args.problem || !args.out) {
-    throw new Error('usage: QHHOJ_MONGO_URL=... gate-snapshot.mjs --problem <code> --out <file>');
+    throw new Error(
+      'usage: QHHOJ_MONGO_URL=... gate-snapshot.mjs --problem <code> --out <file>',
+    );
   }
   const client = new MongoClient(url, { readPreference: 'secondaryPreferred' });
   try {
     await client.connect();
     const snapshot = await snapshotProblem(readOnly(client.db()), args.problem);
     writePrivate(args.out, JSON.stringify(snapshot));
-    console.log(`${snapshot.rows.length} submissions of ${snapshot.problem} (dataVersion ${snapshot.dataVersion}) -> ${args.out}`);
+    console.log(
+      `${snapshot.rows.length} submissions of ${snapshot.problem} (dataVersion ${snapshot.dataVersion}) -> ${args.out}`,
+    );
   } finally {
     await client.close();
   }

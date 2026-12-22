@@ -1,7 +1,10 @@
 import { batchMinima, ioi16Format } from './ioi16';
 import { context, row } from './scoring-fixtures';
 
-/** A run that did not grade its whole batch (AB, IE, still judging) earns no batch points: its stored cases are partial. */
+/**
+ * A run that did not grade its whole batch (AB, IE, still judging) earns no
+ * batch points: its stored cases are partial.
+ */
 describe('ioi16 ignores batch points of unfinished runs', () => {
   const problems = [{ problemId: 'P', points: 100, dataPoints: 100 }];
   // batch 1 = cases 1-3 worth 40; only case 1 (AC, 40) was reported before the run ended

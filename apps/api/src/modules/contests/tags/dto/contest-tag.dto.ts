@@ -52,7 +52,7 @@ export class CreateContestTagDto {
   @Length(1, 40)
   name!: string;
 
-  /** A union alias: the plugin drops it without the explicit decorator (R3). */
+  /** Colour of the tag. */
   @ApiProperty({ enum: TAG_COLORS, enumName: 'TagColor' })
   @IsIn(TAG_COLORS)
   color!: TagColor;

@@ -20,7 +20,10 @@ export const loggableNameOf = (metadata: Metadata): string => {
 export const addressOf = (peer: string): string =>
   peer.slice(0, peer.lastIndexOf(':'));
 
-/** Metadata `x-judge-name` and `x-judge-key`, checked before any message is read: `JudgesRepository.authenticate` (sha256 compared in constant time, a dummy hash for unknown names, blocked refused). Null: refuse the call. */
+/**
+ * Checks `x-judge-name` and `x-judge-key` before any message is read. Null
+ * means the call must be refused.
+ */
 export async function authenticateCall(
   metadata: Metadata,
   judges: Pick<JudgesRepository, 'authenticate'>,

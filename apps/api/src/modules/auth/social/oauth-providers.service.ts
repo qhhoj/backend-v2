@@ -5,7 +5,11 @@ import { GithubOAuthProvider } from './github.oauth-provider';
 import { GoogleOAuthProvider } from './google.oauth-provider';
 import type { OAuthProvider } from './oauth-provider';
 
-/** The providers an admin enabled, rebuilt from the settings on every call: the objects are cheap, and a change (enable, disable, rotated secret) applies at once. */
+/**
+ * The providers an admin enabled, rebuilt from the settings on every call: the
+ * objects are cheap, and a change (enable, disable, rotated secret) applies at
+ * once.
+ */
 @Injectable()
 export class OAuthProvidersService {
   constructor(

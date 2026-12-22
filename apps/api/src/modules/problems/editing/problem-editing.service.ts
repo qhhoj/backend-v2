@@ -42,7 +42,9 @@ import {
 import { ProblemsService } from '../core/problems.service';
 import { RevisionsRepository } from '../../shared/revisions.repository';
 
-/** What a submission or a user's points are worth depends on these (legacy rescored on each). */
+/**
+ * A change to one of these changes what submissions and user points are worth.
+ */
 const RESCORE_FIELDS = ['points', 'partial', 'isOrganizationPrivate'] as const;
 /** Revision comment when the edit carries no `changeMessage`. */
 const DEFAULT_EDIT_COMMENT = 'Edited from site';
@@ -114,7 +116,10 @@ const rerenderedTranslations = (
     ),
   }));
 
-/** Renders into `fields` (mutating it): the description when it, its trust or the markup mode changed, and every translation (each by its own trust) when the mode flipped; true when anything was rendered. */
+/**
+ * Mutates `fields`. A markup mode change renders every translation again.
+ * Returns true when anything was rendered.
+ */
 function renderStatementsInto(
   fields: ProblemFields,
   original: ProblemDocument,
@@ -191,10 +196,17 @@ function statementGuard(
   return guard;
 }
 
-/** Stable code (and log prefix) of a rename whose save failed and whose data could not be put back: the problem cannot be judged until an operator moves the directory to the stored code. */
+/**
+ * Stable code (and log prefix) of a rename whose save failed and whose data
+ * could not be put back: the problem cannot be judged until an operator moves
+ * the directory to the stored code.
+ */
 export const RENAME_DATA_STRANDED = 'rename_data_stranded';
 
-/** The 500 the editor sees, naming the stored code (null: the problem could not be read or is gone) and where the data is. */
+/**
+ * The 500 the editor sees, naming the stored code (null: the problem could not
+ * be read or is gone) and where the data is.
+ */
 function strandedDataError(
   oldCode: string,
   movedCode: string,
@@ -227,7 +239,11 @@ export class ProblemEditingService {
     private readonly storage: ProblemStorageQuota,
   ) {}
 
-  /** `organization`: an organization create (`POST /organizations/:slug/problems`), which sets the organization fields itself and needs the code prefix. */
+  /**
+   * `organization`: an organization create
+   * (`POST /organizations/:slug/problems`), which sets the organization fields
+   * itself and needs the code prefix.
+   */
   async create(
     auth: AuthContext,
     dto: CreateProblemDto,
@@ -363,7 +379,11 @@ export class ProblemEditingService {
     return { updated, isChanged };
   }
 
-  /** Saves and reads the problem back. A code change moves the data directory first, under the data locks of both codes (see `withRenameLocks`), then saves: a taken or failed move saves nothing and a failed save puts the directory back where the stored code says, so judges always find the data at the stored code. */
+  /**
+   * A code change moves the data directory first, under the locks of both
+   * codes. A failed save moves it back, so judges always find the data at the
+   * stored code.
+   */
   private async save(
     principal: Principal,
     original: ProblemDocument,
@@ -387,7 +407,11 @@ export class ProblemEditingService {
     return updated;
   }
 
-  /** A save that threw may still have landed (a lost reply): the directory goes back only while the stored code is still the old one, a soft-deleted problem included (a delete takes no data lock and a restore must find its data). When it cannot be made to match the stored code, the edit fails loudly (`strandedDataError`). */
+  /**
+   * A save that threw may still have landed, so the directory goes back only if
+   * the stored code is still the old one. A soft-deleted problem counts,
+   * because a restore needs its data.
+   */
   private async restoreDataDirectory(
     original: ProblemDocument,
     movedCode: string,
@@ -411,7 +435,11 @@ export class ProblemEditingService {
     }
   }
 
-  /** A move into an organization (see `newlyChargedOrganization`) pays the problem credit like a create, refunded when the save fails; a new charged organization must fit the problem's bytes. */
+  /**
+   * A move into an organization (see `newlyChargedOrganization`) pays the
+   * problem credit like a create, refunded when the save fails; a new charged
+   * organization must fit the problem's bytes.
+   */
   private async saveCharged(
     principal: Principal,
     original: ProblemDocument,
@@ -431,7 +459,11 @@ export class ProblemEditingService {
     );
   }
 
-  /** Saves only while what the edit was checked against or rendered from is still stored, else 409. A holder of `judge.change_public_visibility` may publish anyway, so their flag edits never conflict. */
+  /**
+   * Saves only while what the edit was checked against or rendered from is
+   * still stored, else 409. A holder of `judge.change_public_visibility` may
+   * publish anyway, so their flag edits never conflict.
+   */
   private async guardedUpdate(
     principal: Principal,
     original: ProblemDocument,

@@ -5,7 +5,7 @@ import { CHECKER_LANGUAGE_BY_EXTENSION, extensionOf } from '@libs/problems';
 import type { SourceCheckJob } from '@libs/problems';
 import type { GenerationEnd } from '../polygon-import/test-generation.service';
 
-/** Never run in a compile check, but the plan carries limits; these match the generators'. */
+/** A compile check runs nothing, but the plan needs limits. */
 const UNUSED_LIMITS: ProgramLimits = {
   timeS: 10,
   wallS: 20,
@@ -26,7 +26,11 @@ export type StoredHeaders = Partial<
   Pick<ProblemData, 'customHeader' | 'helperHeaders'>
 >;
 
-/** The headers bundled beside the checked source: a checker compiles with the problem's uploaded header too (`customCheckerHeadersOf`), an interactor only with a package's. */
+/**
+ * The headers bundled beside the checked source: a checker compiles with the
+ * problem's uploaded header too (`customCheckerHeadersOf`), an interactor only
+ * with a package's.
+ */
 export const headersOf = (
   kind: SourceCheckJob['kind'],
   data: StoredHeaders = {},
@@ -35,7 +39,7 @@ export const headersOf = (
     ? customCheckerHeadersOf(data)
     : (data.helperHeaders ?? []);
 
-/** The compile-only plan for one uploaded checker or interactor, or null when the judge has no compiler for its extension. */
+/** Null when the judge has no compiler for the file's extension. */
 export function compileCheckPlan({
   kind,
   file,

@@ -1,6 +1,9 @@
 import { isUuid, jsonObjectOf } from '@libs/database';
 
-/** Redis pub/sub, best effort: the api publishes, every api process fans out to ticket streams. Ids only; the page reads the content. */
+/**
+ * Redis pub/sub, best effort: the api publishes, every api process fans out to
+ * ticket streams. Ids only; the page reads the content.
+ */
 export const TICKET_EVENTS_CHANNEL = 'ticket-events';
 export const TICKET_EVENT_TYPES = [
   'new-ticket',

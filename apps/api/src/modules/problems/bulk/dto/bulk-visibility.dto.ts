@@ -24,7 +24,10 @@ export class BulkVisibilityDto {
   codes!: string[];
   /** true publishes every listed problem, false makes it private. */
   @IsBoolean() isPublic!: boolean;
-  /** When publishing, also set the publication date to now so the problems sort as new. Needs `judge.edit_all_problem`. Ignored when making private. */
+  /**
+   * When publishing, also set the publication date to now so the problems sort
+   * as new. Needs `judge.edit_all_problem`. Ignored when making private.
+   */
   @IsOptional() @IsBoolean() setDateToNow?: boolean;
   /** Why, kept as the comment of each revision written. Up to 500 characters. */
   @IsOptional()

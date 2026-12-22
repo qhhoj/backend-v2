@@ -11,7 +11,11 @@ interface PrincipalSource {
   organizations: readonly Parameters<typeof uuidStr>[0][];
 }
 
-/** The one place a `Principal` is assembled from a user row and the groups they belong to (the api's `PrincipalService` and the worker's publish editor both call it). */
+/**
+ * The one place a `Principal` is assembled from a user row and the groups they
+ * belong to (the api's `PrincipalService` and the worker's publish editor both
+ * call it).
+ */
 export function buildPrincipal(
   user: PrincipalSource,
   groups: readonly { permissions: readonly string[] }[],

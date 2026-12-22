@@ -28,7 +28,11 @@ const resetMac = (
     )
     .digest();
 
-/** Stateless token bound to the current password hash, last login and credential epoch, so a password change, a login or a credential revocation (such as a staff e-mail change) invalidates it. */
+/**
+ * Stateless token bound to the current password hash, last login and credential
+ * epoch, so a password change, a login or a credential revocation (such as a
+ * staff e-mail change) invalidates it.
+ */
 export function createPasswordResetToken(
   owner: ResetTokenOwner,
   tokenSecret: string,

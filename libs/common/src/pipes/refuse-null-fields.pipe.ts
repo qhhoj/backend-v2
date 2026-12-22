@@ -1,7 +1,11 @@
 import type { PipeTransform } from '@nestjs/common';
 import { ValidationFailedError } from '../errors/validation-failed.error';
 
-/** For PATCH bodies: `PartialType` makes every field `@IsOptional`, which also lets an explicit `null` through to the update. Refuses `null` on every field except `nullableFields`; runs after the global validation pipe. */
+/**
+ * `PartialType` makes every PATCH field optional, which also lets `null`
+ * through. This refuses `null` except on `nullableFields`, after the global
+ * validation pipe.
+ */
 export class RefuseNullFieldsPipe implements PipeTransform<object, object> {
   constructor(private readonly nullableFields: readonly string[] = []) {}
 

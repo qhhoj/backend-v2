@@ -17,7 +17,10 @@ import { viewerProblemResults } from './viewer-problem-results';
 const isScoring = (participation: ParticipationDocument) =>
   participation.virtual >= LIVE;
 
-/** The participation whose results the detail shows: the current one when it scores (live or virtual), else the live one. */
+/**
+ * The participation whose results the detail shows: the current one when it
+ * scores (live or virtual), else the live one.
+ */
 const scoringParticipationOf = (
   viewer: ContestViewer,
 ): ParticipationDocument | null =>

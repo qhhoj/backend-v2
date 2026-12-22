@@ -31,7 +31,10 @@ const staticLister: Lister = {
     Promise.resolve(page === 1 ? STATIC_PATHS.map((path) => ({ path })) : []),
 };
 
-/** Public problems, contests, published personal posts and listed users, as a signed-out visitor sees them; cached for an hour. */
+/**
+ * Public problems, contests, published personal posts and listed users, as a
+ * signed-out visitor sees them; cached for an hour.
+ */
 @Injectable()
 export class SitemapService {
   private readonly listers: Record<SitemapKind, Lister>;

@@ -49,7 +49,11 @@ export class PasswordResetService {
     @Inject(ENV) private readonly env: ApiConfig,
   ) {}
 
-  /** Also serves active accounts with an unusable (`!`) hash: the reset sets their first password. Always resolves the same way whether or not the email is known; mails go out in the background so timing does not reveal it. */
+  /**
+   * The reset also sets the first password of an account that has none. Mail
+   * goes out in the background, so timing does not reveal whether an address is
+   * known.
+   */
   async request(email: string, ip: string): Promise<void> {
     assertMailAvailable(this.mailer);
     // Never released: every request spends budget.
@@ -72,7 +76,10 @@ export class PasswordResetService {
       );
   }
 
-  /** Staff-sent reset link for one known account; spends the same per-email budget as a public request, and mail failures reach the caller. */
+  /**
+   * Staff-sent reset link for one known account; spends the same per-email
+   * budget as a public request, and mail failures reach the caller.
+   */
   async sendTo(user: UserDocument): Promise<void> {
     assertMailAvailable(this.mailer);
     await this.rateLimit.reserve(
@@ -113,8 +120,9 @@ export class PasswordResetService {
     );
     if (issues.length)
       throw new ValidationFailedError('Password rejected', issues);
-    // Reset is the recovery path: a leaked API token must not survive it; the mailbox chose this password.
-    // Matching the epoch the link was checked against refuses it if a revocation (an e-mail change) landed during the hash.
+    // A reset also revokes the API token, so a leaked token does not survive
+    // recovery. The epoch match refuses the link if credentials were revoked
+    // during the hash.
     const changed = await this.users.revokeCredentials(
       user._id,
       {
