@@ -359,6 +359,41 @@ describe('contest rescore', () => {
     expect((await participationOf(participation._id)).score).toBe(200);
   });
 
+  it('keeps the points of a regrade that lands meanwhile with the same points as before', async () => {
+    const { contest, participation, full } = await contestWith();
+    const results = worker.module.get(ContestResultsRepository);
+    const caseTotals = results.caseTotals.bind(results);
+    await worker.submissions.updateOne({ _id: full._id }, { casePoints: 0 });
+    const spy = jest
+      .spyOn(results, 'caseTotals')
+      .mockImplementationOnce(async (ids) => {
+        const totals = await caseTotals(ids);
+        await worker.submissions.updateOne(
+          { _id: full._id },
+          { casePoints: 4 },
+        );
+        await results.setContestSubmissionPoints(full._id, 100);
+        return totals;
+      });
+    try {
+      await rescores.rescore(contest._id);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await pointsOf(full._id)).toBe(100);
+    expect((await participationOf(participation._id)).score).toBe(100);
+  });
+
+  it('leaves the points of a submission that is being judged again to its verdict', async () => {
+    const { contest, full } = await contestWith();
+    await worker.submissions.updateOne(
+      { _id: full._id },
+      { status: 'QU', result: null, casePoints: 0, caseTotal: 0 },
+    );
+    await rescores.rescore(contest._id);
+    expect(await pointsOf(full._id)).toBe(100);
+  });
+
   it('follows a problem rescore into the contests that list the problem', async () => {
     const { problem, participation, quarter } = await contestWith();
     const elsewhere = await contestWith();

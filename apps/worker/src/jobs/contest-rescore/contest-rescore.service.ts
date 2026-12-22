@@ -12,14 +12,12 @@ import type {
   ContestReplayJob,
   ContestRescoreScope,
 } from '@libs/contests';
-import { uuidStr } from '@libs/database';
+import { UNFINISHED_STATUSES, uuidStr } from '@libs/database';
 import type { ScoringContest } from '../submission-effects/contest-results.repository';
 import { ContestResultsRepository } from '../submission-effects/contest-results.repository';
 import { SubmissionEffectsService } from '../submission-effects/submission-effects.service';
 import { ContestRescoreRepository } from './contest-rescore.repository';
 import { PARTICIPATION_PARALLELISM } from '../parallelism';
-
-/** Participations recomputed at once. */
 
 @Injectable()
 export class ContestRescoreService {
@@ -78,6 +76,8 @@ export class ContestRescoreService {
         const entry = entries.get(problemId);
         const caseTotals = totals.get(id);
         if (!entry || !caseTotals) return [];
+        // Its case totals are not final yet: the verdict's own job writes the points.
+        if (UNFINISHED_STATUSES.includes(caseTotals.status)) return [];
         const points = contestSubmissionPoints(
           caseTotals,
           entry,
@@ -86,7 +86,7 @@ export class ContestRescoreService {
         );
         return points === row.points
           ? []
-          : [{ id, previous: row.points, points }];
+          : [{ id, readAt: row.updatedAt, points }];
       });
       rescored += await this.repository.setPoints(changes);
     }
