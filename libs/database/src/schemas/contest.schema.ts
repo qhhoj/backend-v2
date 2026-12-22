@@ -114,7 +114,7 @@ export class Contest {
   @Prop({ type: String, default: 'V', enum: SCOREBOARD_VISIBILITIES })
   scoreboardVisibility!: ScoreboardVisibility;
   @Prop({ type: [UUID], default: [] }) viewContestScoreboard!: string[];
-  /** Seconds; 0 disables the ranking cache. */
+  /** Seconds a shared board is cached; at least 5. */
   @Prop({ default: 0, min: 0 }) scoreboardCacheTimeout!: number;
   @Prop({ default: false }) showSubmissionList!: boolean;
   @Prop({ default: 3, min: 0, max: MAX_POINTS_PRECISION })

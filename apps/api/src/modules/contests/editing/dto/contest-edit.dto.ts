@@ -185,7 +185,7 @@ export class CreateContestDto {
   @LowercaseUuid()
   @IsUUID('7', { each: true })
   viewContestScoreboard?: string[];
-  /** Seconds; 0 disables the ranking cache. */
+  /** Seconds a shared board is cached; at least 5. */
   @IsOptional() @IsInt() @Min(0) @Max(86400) scoreboardCacheTimeout?: number;
   /**
    * Whether contestants see everyone's submissions while the contest runs.
