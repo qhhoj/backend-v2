@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
-import { Revision } from '@libs/database';
-import { RevisionsRepository } from '../../shared/revisions.repository';
+import { Revision, uuidStr } from '@libs/database';
 import type {
   BatchAction,
   SubmissionBatchFilterDto,
@@ -24,12 +23,17 @@ export interface BatchLogEntry {
 @Injectable()
 export class BatchLogRepository {
   constructor(
-    private readonly revisionLog: RevisionsRepository,
     @InjectModel(Revision.name) private readonly revisions: Model<Revision>,
   ) {}
 
-  append({ action, userId, count, filter }: BatchLogEntry): Promise<void> {
-    return this.revisionLog.append({
+  /** Returns the entry's id, for `setCount`. */
+  async append({
+    action,
+    userId,
+    count,
+    filter,
+  }: BatchLogEntry): Promise<string> {
+    const entry = await this.revisions.create({
       entity: BATCH_LOG_ENTITY,
       entityId: BATCH_LOG_ID,
       action,
@@ -40,6 +44,13 @@ export class BatchLogRepository {
       },
       comment: '',
     });
+    return uuidStr(entry._id);
+  }
+
+  async setCount(id: string, count: number): Promise<void> {
+    await this.revisions
+      .updateOne({ _id: id }, { $set: { 'changes.count.after': count } })
+      .exec();
   }
 
   /** Newest first; only `userId`'s runs when given. */

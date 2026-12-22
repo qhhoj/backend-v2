@@ -73,6 +73,16 @@ const matchClauses = (
   ...valueClauses(dto),
 });
 
+/** Submissions made from `now` on are left out, so the run resets no more than the count that allowed it. */
+const beforeRun = (
+  dto: SubmissionBatchFilterDto,
+  now: Date,
+): SubmissionBatchFilterDto => ({
+  ...dto,
+  dateTo:
+    dto.dateTo && new Date(dto.dateTo) < now ? dto.dateTo : now.toISOString(),
+});
+
 /** What a bulk rejudge resets: judged rows, and locked ones (`isSubmissionLocked`) only with `force`. */
 export function rejudgeFilter(
   refs: BatchRefs,
@@ -80,7 +90,7 @@ export function rejudgeFilter(
   now = new Date(),
 ): FilterQuery<Submission> {
   return {
-    ...matchClauses(refs, dto),
+    ...matchClauses(refs, beforeRun(dto, now)),
     status: { $nin: [...UNJUDGED_STATUSES] },
     ...(dto.force
       ? {}
