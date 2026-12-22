@@ -56,21 +56,26 @@ export class BridgeService implements OnApplicationBootstrap, OnModuleDestroy {
     await this.judges.setAllOffline();
   }
 
-  /** Mongo is the truth: queued submissions no command announced (Redis failure, trimmed stream) still reach a judge, P/G rows nobody holds go back to the queue, and the queue is read again. A tick still running when the next fires is skipped; a failure waits for the next tick. */
+  /** Mongo is the truth: queued submissions no command announced (Redis failure, trimmed stream) still reach a judge, P/G rows nobody holds go back to the queue, and the queue is read again. A tick still running when the next fires is skipped; a failed step is logged and the others still run. */
   private async resync(): Promise<void> {
     if (this.resyncing) return;
     this.resyncing = true;
-    try {
-      await this.reconcileJudges();
-      await this.requeueStranded();
-      await this.unpinAbsent();
-      await this.dispatch.resyncQueue();
-      await this.dispatch.resyncGenerations();
-    } catch (error) {
-      this.logger.error(`Queue resync failed: ${(error as Error).message}`);
-    } finally {
-      this.resyncing = false;
-    }
+    const steps: Array<[name: string, run: () => Promise<void>]> = [
+      ['judge access', () => this.reconcileJudges()],
+      ['stranded runs', () => this.requeueStranded()],
+      ['absent pins', () => this.unpinAbsent()],
+      ['queue', () => this.dispatch.resyncQueue()],
+      ['generations', () => this.dispatch.resyncGenerations()],
+    ];
+    for (const [name, run] of steps)
+      try {
+        await run();
+      } catch (error) {
+        this.logger.error(
+          `Resync step "${name}" failed: ${(error as Error).message}`,
+        );
+      }
+    this.resyncing = false;
   }
 
   /** Queued rows pinned to a judge that stayed away past `pinFallbackMs` go to any judge; the queue step after this one applies it. */
