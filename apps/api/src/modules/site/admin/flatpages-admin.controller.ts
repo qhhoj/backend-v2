@@ -39,7 +39,7 @@ import {
   PageListQueryDto,
   SiteIdParamDto,
 } from './dto/site-admin-params.dto';
-import { FlatpageHistoryService } from './flatpage-history.service';
+import { RevisionHistoryService } from './revision-history.service';
 import { FlatpagesAdminService } from './flatpages-admin.service';
 
 @ApiTags('Admin: site & settings')
@@ -47,7 +47,7 @@ import { FlatpagesAdminService } from './flatpages-admin.service';
 export class FlatpagesAdminController {
   constructor(
     private readonly pages: FlatpagesAdminService,
-    private readonly history: FlatpageHistoryService,
+    private readonly history: RevisionHistoryService,
   ) {}
 
   /**

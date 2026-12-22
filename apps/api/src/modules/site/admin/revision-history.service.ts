@@ -25,9 +25,9 @@ import { PAGE_STYLE } from './flatpage-markup';
 
 const PAGE_SIZE = 20;
 
-/** Read-only history of flatpages and the sanitised preview for their editors. */
+/** History of flatpages and misc config keys, and the flatpage preview. */
 @Injectable()
-export class FlatpageHistoryService {
+export class RevisionHistoryService {
   constructor(
     private readonly revisions: RevisionsRepository,
     private readonly users: UsersRepository,
