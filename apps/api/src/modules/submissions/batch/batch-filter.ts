@@ -1,8 +1,8 @@
 import { hasPermission } from '@libs/auth';
 import type { Principal } from '@libs/auth';
-import { IN_FLIGHT_STATUSES, UNFINISHED_STATUSES } from '@libs/database';
 import type { Submission } from '@libs/database';
 import type { FilterQuery } from 'mongoose';
+import { UNJUDGED_STATUSES } from '../core/submission-access';
 import type { SubmissionBatchFilterDto } from './dto/submission-batch.dto';
 
 /** Where a batch reaches: one contest's submissions, one problem's, or the whole site. `canEdit` is the edit right on that contest or problem. */
@@ -73,7 +73,7 @@ const matchClauses = (
   ...valueClauses(dto),
 });
 
-/** What a bulk rejudge resets: never rows a judge holds or pending final-submission rows (contest judging owns them), and locked rows (`isSubmissionLocked`) only with `force`. */
+/** What a bulk rejudge resets: judged rows, and locked ones (`isSubmissionLocked`) only with `force`. */
 export function rejudgeFilter(
   refs: BatchRefs,
   dto: SubmissionBatchFilterDto & { force?: boolean },
@@ -81,7 +81,7 @@ export function rejudgeFilter(
 ): FilterQuery<Submission> {
   return {
     ...matchClauses(refs, dto),
-    status: { $nin: [...IN_FLIGHT_STATUSES, 'PD'] },
+    status: { $nin: [...UNJUDGED_STATUSES] },
     ...(dto.force
       ? {}
       : { $or: [{ lockedAfter: null }, { lockedAfter: { $gte: now } }] }),
@@ -95,6 +95,6 @@ export function rescoreFilter(
 ): FilterQuery<Submission> {
   return {
     ...matchClauses(refs, dto),
-    status: { $nin: [...UNFINISHED_STATUSES, 'PD'] },
+    status: { $nin: [...UNJUDGED_STATUSES] },
   };
 }

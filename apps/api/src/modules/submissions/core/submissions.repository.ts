@@ -8,7 +8,6 @@ import type {
 } from 'mongoose';
 import {
   ContestSubmission,
-  IN_FLIGHT_STATUSES,
   isUuid,
   newId,
   Submission,
@@ -25,7 +24,7 @@ import {
   SOLVED_FILTER,
 } from '@libs/judging';
 import type { OverriddenScore } from '../actions/score-override';
-import { NOT_OVERRIDABLE_STATUSES } from './submission-access';
+import { UNJUDGED_STATUSES } from './submission-access';
 import type { CaseHead } from './test-summary';
 
 export type SubmissionDocument = HydratedDocument<Submission>;
@@ -222,13 +221,13 @@ export class SubmissionsRepository {
     return modifiedCount === 1;
   }
 
-  /** Back to QU at `priority` with every result cleared (`requeueUpdate`), except while a judge holds it (P/G) or it awaits its contest's end (PD). Returns how many were reset. */
+  /** Back to QU at `priority` with every result cleared; rows judging has yet to finish stay. Returns how many were reset. */
   async resetForJudging(ids: string[], priority: number): Promise<number> {
     const { modifiedCount } = await this.submissions
       .updateMany(
         {
           _id: { $in: ids },
-          status: { $nin: [...IN_FLIGHT_STATUSES, 'PD'] },
+          status: { $nin: [...UNJUDGED_STATUSES] },
         },
         requeueUpdate(priority),
       )
@@ -270,7 +269,7 @@ export class SubmissionsRepository {
         {
           _id: id,
           judgeGeneration,
-          status: { $nin: [...NOT_OVERRIDABLE_STATUSES] },
+          status: { $nin: [...UNJUDGED_STATUSES] },
         },
         { $set: { status: 'D', ...fields, ...effectsDue() } },
       )

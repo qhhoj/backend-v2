@@ -44,8 +44,8 @@ export class SubmissionActionsController {
    * Needs `judge.rejudge_submission` and edit rights on the problem (403
    * `forbidden`). Resets the submission and queues it again at rejudge priority.
    * Responds 409 `conflict` when the submission is locked after a contest, is a
-   * pending final submission or is being judged, and 409 `problem_deleted` when
-   * the problem is deleted. Answers 204.
+   * pending final submission or is still queued or being judged, and 409
+   * `problem_deleted` when the problem is deleted. Answers 204.
    */
   @Post(':id/rejudge')
   @HttpCode(204)
