@@ -16,6 +16,7 @@ import {
   parseSubmissionEvent,
   SUBMISSION_EVENTS_CHANNEL,
 } from '@libs/judging';
+import { ContestFinalJudgeRepository } from '../src/jobs/contest-final-judge/contest-final-judge.repository';
 import { ContestFinalJudgeService } from '../src/jobs/contest-final-judge/contest-final-judge.service';
 import { SubmissionEffectsService } from '../src/jobs/submission-effects/submission-effects.service';
 import {
@@ -174,6 +175,31 @@ describe('FSO final judging', () => {
       2,
     );
     expect(await statusesOf(waiting.ids)).toEqual(['QU', 'QU']);
+  });
+
+  it('sweeps on past a contest that cannot be judged, which stays due', async () => {
+    const unreadable = await fsoContest();
+    const first = await pending(unreadable, 1);
+    const second = await pending(await fsoContest(), 1);
+    const repository = worker.module.get(ContestFinalJudgeRepository);
+    const findContest = repository.findContest.bind(repository);
+    const failing = jest
+      .spyOn(repository, 'findContest')
+      .mockImplementation((id) =>
+        id === unreadable._id
+          ? Promise.reject(new Error('unreadable contest'))
+          : findContest(id),
+      );
+    try {
+      expect(await service.sweep()).toBe(1);
+    } finally {
+      failing.mockRestore();
+    }
+    expect(await statusesOf([...first.ids, ...second.ids])).toEqual([
+      'PD',
+      'QU',
+    ]);
+    expect(await service.sweep()).toBe(1);
   });
 
   it('leaves a rejected pending submission rejected', async () => {

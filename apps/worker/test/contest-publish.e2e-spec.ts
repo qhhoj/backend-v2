@@ -361,4 +361,26 @@ describe('automatic publish after the contest', () => {
     expect(await isPublic(dueProblem)).toBe(true);
     expect(await isPublic(otherProblem)).toBe(false);
   });
+
+  it('sweeps on past a contest that cannot be published, which stays due', async () => {
+    const editor = await seedUser(worker, { permissions: RIGHTS });
+    const problems = [
+      await seedProblem(worker, { isPublic: false, authors: [editor._id] }),
+      await seedProblem(worker, { isPublic: false, authors: [editor._id] }),
+    ];
+    for (const problem of problems) await contestOf(editor._id, [problem]);
+    const failing = jest
+      .spyOn(worker.module.get(ContestPublishRepository), 'findContest')
+      .mockRejectedValueOnce(new Error('unreadable contest'));
+    try {
+      expect(await service.sweep()).toBe(1);
+    } finally {
+      failing.mockRestore();
+    }
+    expect((await Promise.all(problems.map(isPublic))).sort()).toEqual([
+      false,
+      true,
+    ]);
+    expect(await service.sweep()).toBe(1);
+  });
 });

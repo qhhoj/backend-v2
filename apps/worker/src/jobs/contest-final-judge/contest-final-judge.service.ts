@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { REDIS, runCoalesced } from '@libs/common';
 import { contestPhase, finalSubmissionFormat } from '@libs/contests';
@@ -14,6 +14,8 @@ import { ContestFinalJudgeRepository } from './contest-final-judge.repository';
 
 @Injectable()
 export class ContestFinalJudgeService {
+  private readonly logger = new Logger(ContestFinalJudgeService.name);
+
   constructor(
     private readonly repository: ContestFinalJudgeRepository,
     private readonly commands: BridgeCommandsService,
@@ -85,7 +87,15 @@ export class ContestFinalJudgeService {
   async sweep(now = new Date()): Promise<number> {
     let requeued = 0;
     for (const contestId of await this.repository.pendingContestIds())
-      requeued += await this.judgeFinal(contestId, { isManual: false, now });
+      try {
+        requeued += await this.judgeFinal(contestId, { isManual: false, now });
+      } catch (error) {
+        // Its rows stay pending for the next sweep and must not hold back the contests after it.
+        this.logger.error(
+          `Final judging of contest ${contestId} failed`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
     return requeued;
   }
 }
