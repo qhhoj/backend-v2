@@ -17,24 +17,17 @@ export class AccountBans {
   ) {}
 
   /**
-   * Bans an unbanned account: banned rank, unlisted, inactive (the active flag is remembered for `unban`), API token
-   * cleared, every session and minted feed key revoked, so an unban brings none of them back. False when the account
-   * was already banned (compare-and-set on the reason).
+   * Bans an unbanned account and ends its sessions and minted feed keys, so an unban brings none of them back.
+   * `record` runs before that clean-up, with the row as it was. False when the account was already banned.
    */
-  async ban(user: UserDocument, reason: string): Promise<boolean> {
-    const won = await this.users.revokeCredentials(
-      user._id,
-      {
-        banReason: reason,
-        displayRank: 'banned',
-        isUnlisted: true,
-        isActive: false,
-        isActiveBeforeBan: user.isActive,
-        apiTokenHash: null,
-      },
-      { banReason: null },
-    );
-    if (!won) return false;
+  async ban(
+    user: UserDocument,
+    reason: string,
+    record?: (before: UserDocument) => Promise<void>,
+  ): Promise<boolean> {
+    const before = await this.users.ban(user._id, reason);
+    if (!before) return false;
+    await record?.(before);
     await this.sessions.destroyAllForUser(user._id);
     await this.feedKeys.revokeMintedBy(user._id, new Date());
     return true;

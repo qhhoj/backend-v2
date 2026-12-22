@@ -1,4 +1,7 @@
-import { CONTEST_CHEATING_BAN_REASON } from '../src/modules/users/moderation/account-bans.service';
+import {
+  AccountBans,
+  CONTEST_CHEATING_BAN_REASON,
+} from '../src/modules/users/moderation/account-bans.service';
 
 import { authed, createUserWith, loginAs } from './problem-fixtures';
 
@@ -60,6 +63,19 @@ beforeAll(async () => {
   api = await setupApiTest();
 });
 afterAll(() => api.teardown());
+
+/** Runs `change` right after the next request has read the user it is about to write. */
+const afterTargetRead = (change: () => PromiseLike<unknown>) => {
+  const users = api.app.get(UsersRepository);
+  const read = users.findByUsername.bind(users);
+  return jest
+    .spyOn(users, 'findByUsername')
+    .mockImplementationOnce(async (...args) => {
+      const user = await read(...args);
+      await change();
+      return user;
+    });
+};
 
 // from user-ban.e2e-spec.ts
 {
@@ -166,6 +182,39 @@ afterAll(() => api.teardown());
         ['ban', 'spam'],
         ['unban', 'spam'],
       ]);
+    });
+
+    it('unban restores the active flag the account had when the ban was saved', async () => {
+      const moderator = await loginAs(
+        api,
+        (
+          await createUserWith(api, 'moderator4', {
+            permissions: ['judge.ban_user'],
+          })
+        )._id,
+      );
+      const signup = await createUserWith(api, 'signup', { isActive: false });
+      const target = afterTargetRead(() =>
+        api.users.updateOne({ _id: signup._id }, { isActive: true }),
+      );
+      try {
+        await authed(
+          api.http().post('/api/internal/users/signup/ban'),
+          moderator,
+        )
+          .send({ reason: 'spam' })
+          .expect(204);
+      } finally {
+        target.mockRestore();
+      }
+      await authed(
+        api.http().post('/api/internal/users/signup/unban'),
+        moderator,
+      ).expect(204);
+      expect(await api.users.findById(signup._id).lean()).toMatchObject({
+        banReason: null,
+        isActive: true,
+      });
     });
 
     it('never bans yourself, a superuser, or without ban_user', async () => {
@@ -1345,6 +1394,99 @@ afterAll(() => api.teardown());
         .expect(409)
         .expect(issueCodes(['user_banned']));
     });
+
+    it.each([
+      ['activation', { isActive: true }],
+      ['rank', { displayRank: 'teacher' }],
+      ['listing', { isUnlisted: false }],
+    ])(
+      'lifts a ban only by the unban action: a profile edit of the %s leaves a banned account as it is',
+      async (field, body) => {
+        const name = `banned_${field}`;
+        const user = await createUserWith(api, name, {
+          isActive: false,
+          deactivatedAt: new Date(),
+          isUnlisted: true,
+        });
+        const target = afterTargetRead(() =>
+          api.app.get(AccountBans).ban(user, 'spam'),
+        );
+        try {
+          await authed(api.http().patch(`${USER(name)}/profile`), admin)
+            .send(body)
+            .expect(409);
+        } finally {
+          target.mockRestore();
+        }
+        expect(await api.users.findById(user._id).lean()).toMatchObject({
+          banReason: 'spam',
+          displayRank: 'banned',
+          isUnlisted: true,
+          isActive: false,
+        });
+      },
+    );
+
+    it.each([
+      ['ban', 'post', '/api/internal/users/NAME/ban', { reason: 'spam' }],
+      [
+        'reset_two_factor',
+        'post',
+        '/api/internal/users/NAME/reset-two-factor',
+        {},
+      ],
+      [
+        'staff_set_password',
+        'post',
+        `${USER('NAME')}/password`,
+        { currentPassword: OLD, newPassword: 'fresh passphrase 1' },
+      ],
+      [
+        'staff_remove_social_links',
+        'delete',
+        `${USER('NAME')}/social-links`,
+        {},
+      ],
+      [
+        'staff_edit',
+        'patch',
+        `${USER('NAME')}/profile`,
+        { currentPassword: OLD, email: 'moved@example.com' },
+      ],
+      ['staff_edit', 'patch', `${USER('NAME')}/profile`, { isActive: false }],
+    ] as const)(
+      'keeps the audit row of a saved %s (%s %s) when the session clean-up fails',
+      async (action, method, path, body) => {
+        const name = `audited_${newId().slice(-8)}`;
+        const user = await createUserWith(api, name);
+        const staff = await loginAs(
+          api,
+          (
+            await createUserWith(api, `staff_${newId().slice(-8)}`, {
+              permissions: [
+                'judge.change_profile',
+                'auth.change_user',
+                'judge.ban_user',
+              ],
+            })
+          )._id,
+        );
+        const cleanUp = jest
+          .spyOn(api.sessions, 'destroyAllForUser')
+          .mockRejectedValueOnce(new Error('Redis is down'));
+        try {
+          await authed(api.http()[method](path.replace('NAME', name)), staff)
+            .send(body)
+            .expect(500);
+        } finally {
+          cleanUp.mockRestore();
+        }
+        const rows = await api.revisions
+          .find({ entity: 'user', entityId: user._id })
+          .lean();
+        expect(rows.map((row) => row.action)).toEqual([action]);
+      },
+    );
 
     it('keeps every former name when two renames follow each other at once', async () => {
       const users = api.app.get(UsersRepository);
