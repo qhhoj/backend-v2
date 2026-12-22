@@ -327,6 +327,7 @@ export class SubmissionsService {
     return submissionActions(principal, {
       isOwner: uuidStr(submission.user) === principal?.userId,
       status: submission.status,
+      isRejected: submission.result === 'RJ',
       rejudgedDate: submission.rejudgedDate,
       lockedAfter: submission.lockedAfter,
       canEditProblem,

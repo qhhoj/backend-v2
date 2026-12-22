@@ -235,6 +235,7 @@ export const isSubmissionLocked = (
 export interface SubmissionActionFacts {
   isOwner: boolean;
   status: SubmissionStatus;
+  isRejected: boolean;
   rejudgedDate: Date | null;
   lockedAfter: Date | null;
   /** `ProblemAccess.canEdit` on the submission's problem (no contest scope). */
@@ -330,7 +331,7 @@ export function submissionActions(
     canRejudge:
       mayRejudgeSubmission(principal, facts.canEditProblem) &&
       !isSubmissionLocked(facts.lockedAfter, now) &&
-      isJudged(facts.status),
+      (isJudged(facts.status) || (facts.status === 'PD' && facts.isRejected)),
     canReject:
       mayRejectSubmission(principal, facts.canEditProblem) &&
       !UNFINISHED_STATUSES.includes(facts.status),
