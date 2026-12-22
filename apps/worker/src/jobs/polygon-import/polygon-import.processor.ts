@@ -10,12 +10,12 @@ import type {
 } from '@libs/problems';
 import type { PolygonSyncStep } from '@libs/database';
 import { DiscordWebhooksService } from '@libs/community';
+import { AnnouncementRepository } from './follow-up/announcement.repository';
 import { importFailureOf, recordedErrorOf } from './import-failure';
 import type { ImportFailure } from './import-failure';
 import { ImportQuota } from './import-quota.service';
 import { ImportTracker } from './import-tracker';
 import { SyncDeferredError } from './polygon-import.error';
-import { PolygonImportRepository } from './polygon-import.repository';
 import { PolygonImportService } from './polygon-import.service';
 import { PolygonSyncRunsRepository } from './polygon-sync-runs.repository';
 
@@ -27,8 +27,8 @@ export class PolygonImportProcessor extends JobProcessor<
 >(problemJobs.polygonImport, problemJobs.autoSyncImport) {
   constructor(
     private readonly imports: PolygonImportService,
-    private readonly repository: PolygonImportRepository,
-    private readonly runs: PolygonSyncRunsRepository,
+    private readonly history: PolygonSyncRunsRepository,
+    private readonly announcements: AnnouncementRepository,
     private readonly quota: ImportQuota,
     private readonly discord: DiscordWebhooksService,
   ) {
@@ -76,7 +76,7 @@ export class PolygonImportProcessor extends JobProcessor<
       await this.recordFailure(job, 'finishing', { code, params, message });
     } else
       await this.bestEffort('Sync run', () =>
-        this.runs.record(job.id ?? '', job.data, {
+        this.history.record(job.id ?? '', job.data, {
           result: 'ok',
           problemId: result.problemId,
         }),
@@ -125,10 +125,10 @@ export class PolygonImportProcessor extends JobProcessor<
       this.quota.refundFailed(job.id ?? '', job.data, step),
     );
     await this.bestEffort('Sync failure', () =>
-      this.repository.recordSyncFailure(job.data, failure),
+      this.history.recordFailureOnLink(job.data, failure),
     );
     await this.bestEffort('Sync run', () =>
-      this.runs.record(job.id ?? '', job.data, {
+      this.history.record(job.id ?? '', job.data, {
         result: 'failed',
         step,
         failure,
@@ -140,7 +140,7 @@ export class PolygonImportProcessor extends JobProcessor<
     job: PolygonImportJob,
     problemId: string,
   ): Promise<void> {
-    const announcement = await this.repository.announcementOf(
+    const announcement = await this.announcements.find(
       problemId,
       job.requesterId,
     );

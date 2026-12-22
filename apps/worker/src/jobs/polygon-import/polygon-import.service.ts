@@ -1,32 +1,20 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createReadStream } from 'node:fs';
 import { rm } from 'node:fs/promises';
-import { InjectJob, JobProducer, StorageService } from '@libs/common';
-import { STATEMENT_LANGUAGES } from '@libs/database';
-import { judgingJobs } from '@libs/judging';
-import type { ProblemRescoreJob } from '@libs/judging';
-import {
-  PdfCacheService,
-  ProblemDataFilesService,
-  problemJobs,
-} from '@libs/problems';
-import type {
-  PdfRenderJob,
-  PolygonImportJob,
-  PolygonImportResult,
-} from '@libs/problems';
+import { StorageService } from '@libs/common';
+import { ProblemDataFilesService } from '@libs/problems';
+import type { PolygonImportJob, PolygonImportResult } from '@libs/problems';
 import { ImportChecks } from './check/import-checks.service';
-import { ImportSourceChecks } from './follow-up/import-source-checks';
+import { ImportFollowUp } from './follow-up/import-follow-up.service';
 import {
   generatedTestsPathOf,
   StandardPackageTests,
 } from './generate/standard-package-tests';
-import { dataFilesFailed, runSteps } from './import-attention';
+import { dataFilesFailed } from './import-attention';
 import type { ImportAttention } from './import-attention';
 import { ImportQuota } from './import-quota.service';
 import { importSummaryOf } from './import-summary';
 import { ImportTracker } from './import-tracker';
-import { PolygonImportRepository } from './polygon-import.repository';
 import type {
   AppliedImport,
   CommittedImport,
@@ -35,6 +23,7 @@ import type {
   ImportTarget,
   ReadPackage,
 } from './polygon-import.types';
+import { PolygonSyncRunsRepository } from './polygon-sync-runs.repository';
 import type { LocalSettings } from './read/local-edits';
 import { LocalSettingsReader } from './read/local-settings-reader.service';
 import { PackageDownload } from './read/package-download.service';
@@ -44,10 +33,7 @@ import { PolygonPackage, repackTests } from './read/polygon-package';
 import { SavedImages } from './read/saved-images';
 import { CommittedImportRepository } from './write/committed-import.repository';
 import { DataFilesWriter } from './write/data-files-writer.service';
-import type {
-  StagedFile,
-  WrittenImport,
-} from './write/data-files-writer.service';
+import type { StagedFile } from './write/data-files-writer.service';
 import { ProblemWriter } from './write/problem-writer.service';
 
 /** What the job found before it opened the package. */
@@ -83,25 +69,20 @@ export class PolygonImportService {
   private readonly logger = new Logger(PolygonImportService.name);
 
   constructor(
+    private readonly history: PolygonSyncRunsRepository,
     private readonly checks: ImportChecks,
+    private readonly quota: ImportQuota,
     private readonly downloads: PackageDownload,
     private readonly localSettings: LocalSettingsReader,
     private readonly pandoc: PandocService,
     private readonly reader: PackageReader,
-    private readonly storage: StorageService,
-    private readonly dataFiles: ProblemDataFilesService,
-    private readonly pdfCache: PdfCacheService,
-    private readonly repository: PolygonImportRepository,
+    private readonly standardTests: StandardPackageTests,
     private readonly committedImports: CommittedImportRepository,
     private readonly problemWriter: ProblemWriter,
     private readonly filesWriter: DataFilesWriter,
-    private readonly standardTests: StandardPackageTests,
-    private readonly quota: ImportQuota,
-    private readonly sourceChecks: ImportSourceChecks,
-    @InjectJob(problemJobs.pdf)
-    private readonly renders: JobProducer<PdfRenderJob>,
-    @InjectJob(judgingJobs.problemRescore)
-    private readonly rescores: JobProducer<ProblemRescoreJob>,
+    private readonly followUp: ImportFollowUp,
+    private readonly dataFiles: ProblemDataFilesService,
+    private readonly storage: StorageService,
   ) {}
 
   /**
@@ -113,7 +94,7 @@ export class PolygonImportService {
     job: PolygonImportJob,
     tracker = new ImportTracker(),
   ): Promise<PolygonImportResult> {
-    const synced = await this.repository.syncedMeanwhile(job, run.queuedAt);
+    const synced = await this.history.syncedMeanwhile(job, run.queuedAt);
     if (synced) return { problemId: synced, code: job.code };
     const packagePath = this.dataFiles.importPackagePathOf(run.id);
     try {
@@ -127,11 +108,11 @@ export class PolygonImportService {
       }
       const local = await this.localSettings.read(job.code, target?.settings);
       return await this.importPackage(packagePath, job, {
+        run,
         target,
         local,
-        tracker,
-        run,
         committed: null,
+        tracker,
       });
     } finally {
       await rm(packagePath, { force: true });
@@ -155,14 +136,14 @@ export class PolygonImportService {
       return await this.importPackage(
         this.dataFiles.importPackagePathOf(run.id),
         job,
-        { target: null, local: null, tracker, run, committed },
+        { run, target: null, local: null, committed, tracker },
       );
     } catch (error) {
       this.logger.error(
         `Polygon import of ${job.code}: committed, but finishing it failed`,
         error instanceof Error ? error.stack : String(error),
       );
-      await this.refreshAfterCommit(job, problemId);
+      await this.followUp.afterCommit(job, problemId);
       return { problemId, code: job.code, attention: dataFilesFailed() };
     }
   }
@@ -209,7 +190,11 @@ export class PolygonImportService {
           return applied;
         },
       );
-      const attention = await this.afterDataWrite(job, written, read.imported);
+      const attention = await this.followUp.afterDataWrite(
+        job,
+        written,
+        read.imported,
+      );
       return resultOf(job, written.applied, read, attention);
     } finally {
       if (!keepsSaved) {
@@ -249,43 +234,5 @@ export class PolygonImportService {
     }
     await this.checks.assertNoRunningContest(job, run.queuedAt);
     return this.problemWriter.write(job, { jobId: run.id, imported, target });
-  }
-
-  /** What the commit alone makes stale, whether or not the data files are in place. Never throws. */
-  private async refreshAfterCommit(
-    job: PolygonImportJob,
-    problemId: string,
-  ): Promise<ImportAttention> {
-    // A create has no submissions yet.
-    if (job.mode === 'update') await this.rescores.enqueue({ problemId });
-    return runSteps(job.code, [
-      ['dropping the cached PDFs', () => this.dropPdfs(job.code)],
-    ]);
-  }
-
-  /** The checker and interactor are compiled on a judge only once the data files are in place. */
-  private async afterDataWrite(
-    job: PolygonImportJob,
-    { applied, attention }: WrittenImport,
-    imported: ImportedProblem,
-  ): Promise<ImportAttention> {
-    const pdfAttention = await this.refreshAfterCommit(job, applied.problemId);
-    if (attention || pdfAttention) return attention ?? pdfAttention;
-    await this.sourceChecks.checkAfterImport(applied, imported);
-    return undefined;
-  }
-
-  /**
-   * The editor drops cached PDFs and queued render jobs (a failed one would
-   * keep answering 503) on a statement change; the worker does the same
-   * directly.
-   */
-  private async dropPdfs(code: string): Promise<void> {
-    await this.pdfCache.delete(code);
-    await Promise.all(
-      STATEMENT_LANGUAGES.map((lang) =>
-        this.renders.remove(this.renders.idOf({ code, lang })),
-      ),
-    );
   }
 }

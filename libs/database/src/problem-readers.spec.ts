@@ -86,7 +86,15 @@ const PROBLEM_READERS: Record<string, readonly [Treatment, string]> = {
     'S',
     'a deleted problem keeps its code and its Polygon link, so another problem may take neither',
   ],
-  'apps/worker/src/jobs/polygon-import/polygon-import.repository.ts': [
+  'apps/worker/src/jobs/polygon-import/check/running-contests.repository.ts': [
+    'S',
+    'an automatic sync waits for the running contests of the problem its code names, whatever its state; the import itself refuses a deleted one',
+  ],
+  'apps/worker/src/jobs/polygon-import/follow-up/announcement.repository.ts': [
+    'S',
+    'announces the problem that the same job created a moment ago',
+  ],
+  'apps/worker/src/jobs/polygon-import/polygon-sync-runs.repository.ts': [
     'F+S',
     'only a live problem counts as synced meanwhile; a failed sync is recorded on the link whatever the state of its problem',
   ],
@@ -97,10 +105,6 @@ const PROBLEM_READERS: Record<string, readonly [Treatment, string]> = {
   'apps/worker/src/jobs/polygon-import/write/imported-problem.repository.ts': [
     'S',
     'the writer refuses a deleted target in the same transaction, before it writes',
-  ],
-  'apps/worker/src/jobs/polygon-import/check/running-contests.repository.ts': [
-    'S',
-    'an automatic sync waits for the running contests of the problem its code names, whatever its state; the import itself refuses a deleted one',
   ],
   'apps/worker/src/jobs/polygon-autosync/polygon-autosync.repository.ts': [
     'F',
