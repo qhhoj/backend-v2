@@ -24,6 +24,4 @@ export class TagProblem {
 }
 export const TagProblemSchema = SchemaFactory.createForClass(TagProblem);
 ciIndex(TagProblemSchema, 'code');
-TagProblemSchema.index({ name: 1 });
-TagProblemSchema.index({ judge: 1 });
 TagProblemSchema.index({ 'tags.tagId': 1 });
