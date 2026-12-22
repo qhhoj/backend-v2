@@ -138,9 +138,11 @@ function labelFor(
 ): AuditEntryResponse['object'] {
   const needed = LABEL_PERMISSION[record.type];
   const shown = !needed || hasPermission(viewer, needed);
+  // A config key's id is a hash of the key; its writer stores the key as the note.
+  const label = record.type === 'miscConfig' ? record.comment : found.label;
   return {
     id: record.objectId,
-    label: shown ? found.label : null,
+    label: shown ? label : null,
     deleted: found.deleted,
   };
 }
