@@ -21,7 +21,7 @@ const FULL_MARKUP_PERMISSION: Permission = 'judge.problem_full_markup';
  */
 const MAX_SYNC_DEFERRAL_MS = 7 * DAY_MS;
 
-/** Everything that can refuse an import before its package is opened. */
+/** Whether the stored problem, the requester and the running contests allow an import. */
 @Injectable()
 export class ImportChecks {
   constructor(

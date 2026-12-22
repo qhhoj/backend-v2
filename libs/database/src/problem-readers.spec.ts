@@ -104,7 +104,7 @@ const PROBLEM_READERS: Record<string, readonly [Treatment, string]> = {
   ],
   'apps/worker/src/jobs/polygon-import/write/imported-problem.repository.ts': [
     'S',
-    'the writer refuses a deleted target in the same transaction, before it writes',
+    'the writer refuses a deleted target in the same transaction, before it writes; the data size is recorded right after that commit',
   ],
   'apps/worker/src/jobs/polygon-autosync/polygon-autosync.repository.ts': [
     'F',
