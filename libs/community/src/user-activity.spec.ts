@@ -41,6 +41,26 @@ describe('user activity rules', () => {
     );
   });
 
+  it('redacts share codes in paths and referers, not the fixed share routes', () => {
+    const redacted = {
+      '/api/internal/shares/abcdefghjk': '/api/internal/shares/:token',
+      '/api/internal/shares/abcdefghjk/raw': '/api/internal/shares/:token/raw',
+      '/api/internal/shares/abcdefghjk/reports/settle':
+        '/api/internal/shares/:token/reports/settle',
+      'https://oj.example/c/abcdefghjk': 'https://oj.example/c/:token',
+    };
+    for (const [path, expected] of Object.entries(redacted))
+      expect(redactCredentials(path)).toBe(expected);
+    for (const path of [
+      '/api/internal/shares',
+      '/api/internal/shares/reports',
+      '/api/internal/shares/submissions',
+      '/api/internal/shares/pastes',
+      '/api/internal/contests/c/ranking',
+    ])
+      expect(redactCredentials(path)).toBe(path);
+  });
+
   it('skips noise, the staff API itself and the SPA polls, tracks everything else', () => {
     for (const path of [
       '/healthz',

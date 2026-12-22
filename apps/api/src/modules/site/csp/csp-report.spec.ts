@@ -51,6 +51,21 @@ describe('parseCspReports', () => {
     ]);
   });
 
+  it('redacts link credentials in every reported address', () => {
+    const [violation] = parseCspReports({
+      'csp-report': {
+        'document-uri': 'https://oj.test/reset-password/live-token?x=1',
+        'source-file': 'https://oj.test/c/abcdefghjk',
+        'blocked-uri': 'https://oj.test/api/internal/shares/abcdefghjk/raw',
+      },
+    });
+    expect(violation).toMatchObject({
+      page: 'https://oj.test/reset-password/:token',
+      source: 'https://oj.test/c/:token',
+      blocked: 'https://oj.test/api/internal/shares/:token/raw',
+    });
+  });
+
   it('caps field length and the number of reports', () => {
     const body = Array.from({ length: 50 }, () => ({
       type: 'csp-violation',
