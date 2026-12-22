@@ -5,7 +5,6 @@ import { ACTIVITY_PAGE_SIZE } from '@libs/community';
 import { User, UserActivity, UserSession, uuidStr } from '@libs/database';
 import type { FilterQuery, Model } from 'mongoose';
 
-const FRAGMENT_USERS_MAX = 100;
 /** `{ at }` only: the `{at}`, `{userId, at}` and `{ip, at}` indexes serve it as a backward scan with no sort stage. A tie-breaker on `_id` would force a blocking sort of the whole window. Rows of one millisecond may repeat or skip across a page boundary; acceptable for logs. */
 const NEWEST_FIRST = { at: -1 } as const;
 
@@ -36,11 +35,10 @@ export class ActivityLogsRepository {
     @InjectModel(User.name) private readonly users: Model<User>,
   ) {}
 
-  /** At most 100 users whose name contains `fragment`; staff search, not a public lookup. */
+  /** Every user whose name contains `fragment`: a cap would silently hide rows. */
   async userIdsMatching(fragment: string): Promise<string[]> {
     const rows = await this.users
       .find({ username: new RegExp(escapeRegExp(fragment), 'i') }, { _id: 1 })
-      .limit(FRAGMENT_USERS_MAX)
       .lean()
       .exec();
     return rows.map((row) => uuidStr(row._id));
