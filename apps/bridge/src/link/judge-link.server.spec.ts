@@ -5,8 +5,7 @@ import type { Socket } from 'node:net';
 import { JudgeMessage } from '@libs/judge-proto';
 import type { BridgeMessage } from '@libs/judge-proto';
 import { DEFAULT_BRIDGE_TIMINGS } from '../bridge-timings';
-import { TIMER_ACCEPT_CLOCK } from './accept-clock';
-import { TIMER_HANDSHAKE_CLOCK } from './handshake-clock';
+import { TIMER_CLOCK } from '../clock';
 import { JudgeLinkServer } from './judge-link.server';
 import { MAX_FAILED_AUTH_PER_ADDRESS } from './link-limits';
 
@@ -59,7 +58,10 @@ function deferredCheck() {
   return { authenticate, pass: (value = IDENTITY) => pass(value) };
 }
 
-/** Hello handling up to the Welcome: the online write after it never finishes, so the dispatcher never registers the session. */
+/**
+ * Hello handling up to the Welcome: the online write after it never finishes,
+ * so the dispatcher never registers the session.
+ */
 const welcomeOnly = {
   dispatch: { resume: () => Promise.resolve({ resume: [], abort: [] }) },
   judges: { markSessionOnline: () => new Promise(() => undefined) },
@@ -69,8 +71,8 @@ function setup(authenticate: jest.Mock) {
   const server = new JudgeLinkServer(
     {} as never,
     DEFAULT_BRIDGE_TIMINGS,
-    TIMER_ACCEPT_CLOCK,
-    TIMER_HANDSHAKE_CLOCK,
+    TIMER_CLOCK,
+    TIMER_CLOCK,
     { authenticate, ...welcomeOnly.judges } as never,
     welcomeOnly.dispatch as never,
     {} as never,
@@ -80,6 +82,7 @@ function setup(authenticate: jest.Mock) {
   const internals = server as unknown as {
     openSession(call: FakeCall): Promise<void>;
     serve(socket: Socket): void;
+    onSocket(socket: Socket): void;
     sessions: Set<unknown>;
   };
   const open = (call: FakeCall) => internals.openSession(call);
@@ -87,6 +90,7 @@ function setup(authenticate: jest.Mock) {
     server,
     open,
     serve: (socket: Socket) => internals.serve(socket),
+    connect: (socket: Socket) => internals.onSocket(socket),
     sessions: internals.sessions,
   };
 }
@@ -216,5 +220,20 @@ describe('JudgeLinkServer', () => {
     await open(new FakeCall('bad name!', 'key'));
     const [[line]] = warned.mock.calls as string[][];
     expect(line).toContain('(invalid name)');
+  });
+
+  it('drops a connection that fails while it waits for start-up to finish, and keeps running', () => {
+    const { connect } = setup(jest.fn());
+    const socket = Object.assign(new EventEmitter(), {
+      destroyed: false,
+      pause: () => undefined,
+      destroy: () => {
+        socket.destroyed = true;
+        socket.emit('close');
+      },
+    });
+    connect(socket as unknown as Socket);
+    socket.emit('error', new Error('read ECONNRESET'));
+    expect(socket.destroyed).toBe(true);
   });
 });

@@ -20,8 +20,8 @@ import {
   seedProblem,
   seedSubmission,
 } from './fixtures';
-import { TIMER_HANDSHAKE_CLOCK } from '../src/link/handshake-clock';
-import type { HandshakeClock } from '../src/link/handshake-clock';
+import { TIMER_CLOCK } from '../src/clock';
+import type { HandshakeClock } from '../src/clock';
 import { JudgeLinkServer } from '../src/link/judge-link.server';
 import type { JudgeSession } from '../src/link/judge-session';
 import { setupBridgeTest } from './setup';
@@ -34,7 +34,10 @@ const sessionsOf = (bridge: BridgeTest, name: string): JudgeSession[] =>
       JudgeLinkServer,
     ).sessions,
   ].filter((session) => session.name === name);
-/** Sockets the link server's guard holds an open session of `name` on (private state: a session that passed its key check marks its socket). */
+/**
+ * Sockets the link server's guard holds an open session of `name` on (private
+ * state: a session that passed its key check marks its socket).
+ */
 const markedSocketsOf = (bridge: BridgeTest, name: string): number =>
   [
     ...bridge.module
@@ -49,12 +52,14 @@ const handshakeSeen = (bridge: BridgeTest, name: string) =>
   waitUntil(() =>
     sessionsOf(bridge, name).some((session) => !session.hasHelloed),
   );
-/** Real Hello deadlines, no socket deadline: a TLS handshake and key check slower than `handshakeMs` on a loaded host cannot end a session before its Hello is due. */
+/**
+ * Real Hello deadlines, no socket deadline: a TLS handshake and key check
+ * slower than `handshakeMs` on a loaded host cannot end a session before its
+ * Hello is due.
+ */
 const HELLO_DEADLINE_ONLY: HandshakeClock = {
   arm: (owner, ms, fire) =>
-    'judge' in owner
-      ? TIMER_HANDSHAKE_CLOCK.arm(owner, ms, fire)
-      : () => undefined,
+    'judge' in owner ? TIMER_CLOCK.arm(owner, ms, fire) : () => undefined,
 };
 const judge = (name: string, extra = {}) => ({
   name,

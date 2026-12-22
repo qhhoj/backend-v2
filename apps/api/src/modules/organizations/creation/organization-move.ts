@@ -8,7 +8,11 @@ export interface OrganizationScope {
   isOrganizationPrivate: boolean;
 }
 
-/** Issue code of a 403 on `organizations`: the editor lacks the organization creation rule (problems or contests) in an organization the change adds or removes. */
+/**
+ * Issue code of a 403 on `organizations`: the editor lacks the organization
+ * creation rule (problems or contests) in an organization the change adds or
+ * removes.
+ */
 export const ORGANIZATION_RIGHTS_ISSUE = 'organization_rights';
 /** Issue code of a 403 on `organizations`: leaving every organization for the site needs `judge.add_problem`. */
 export const SITE_PROBLEM_RIGHTS_ISSUE = 'site_problem_rights';
@@ -22,15 +26,17 @@ export const organizationRightsRefusal = (code: string, message: string) =>
 const without = (ids: readonly string[], removed: readonly string[]) =>
   ids.filter((id) => !removed.includes(id));
 
-/** An organization problem or contest: private to at least one organization (what visibility, metering and a problem's code prefix follow). */
+/**
+ * An organization problem or contest: private to at least one organization
+ * (what visibility, metering and a problem's code prefix follow).
+ */
 export const isOrganizationScoped = (scope: OrganizationScope): boolean =>
   scope.isOrganizationPrivate && scope.organizations.length > 0;
 
 /**
- * The organizations whose creation rights a change of the organization fields needs; empty when nothing changes.
- * Every added and every removed one; a flip to private needs all the listed ones (they all start to own it), a flip to
- * public all the ones it had (they all lose it); a new first organization (the one charged, whose prefix the code
- * carries) needs the old and the new first one, even when only the order changed.
+ * Adding, removing or switching privacy needs rights on each organization
+ * affected. A new first organization, which is the one charged, needs the old
+ * and new.
  */
 export function organizationsToAuthorize(
   before: OrganizationScope,
@@ -58,9 +64,8 @@ export function organizationsToAuthorize(
 }
 
 /**
- * The change takes an organization-private problem or contest onto the site (needs the site create permission): it was
- * private to organizations and is no longer private to any. Keyed on the stored flag, so one private to no organization
- * (a staff leftover) cannot be made a site one either.
+ * Turning an organization-private item into a site item needs the site create
+ * permission. The stored flag decides, even when no organization is listed.
  */
 export const leavesForSite = (
   before: OrganizationScope,

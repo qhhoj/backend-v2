@@ -1,6 +1,9 @@
 import { isUuid, jsonObjectOf } from '@libs/database';
 
-/** Redis pub/sub, best effort: the api publishes, every api process fans out to contest streams. Ids only; the page reads the content. */
+/**
+ * Redis pub/sub, best effort: the api publishes, every api process fans out to
+ * contest streams. Ids only; the page reads the content.
+ */
 export const CONTEST_EVENTS_CHANNEL = 'contest-events';
 export interface ContestEvent {
   type: 'announcement';

@@ -49,7 +49,11 @@ export class ShareAccessService {
     return share;
   }
 
-  /** 404 for an unknown or expired code; a hidden share is 404 when taken down or its author is gone, 403 (`contest_running`, `hidden`) under the copy rules, which are checked again on every read; staff pass all of these, the owner the copy rules. */
+  /**
+   * Unknown, expired, taken-down and authorless shares are 404. Copy rules give
+   * 403 and run on every read. Staff pass everything, the owner only copy
+   * rules.
+   */
   async readable(
     principal: Principal | null,
     code: string,

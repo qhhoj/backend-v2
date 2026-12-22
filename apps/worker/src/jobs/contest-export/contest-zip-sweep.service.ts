@@ -8,7 +8,10 @@ import { isUuid } from '@libs/database';
 
 /** A crashed run's temp file is surely abandoned after a day (a build is capped far below that). */
 const TEMP_FILE_AGE_MS = DAY_MS;
-/** `<contestId>.zip` and `<contestId>.export.zip`, as `contestDataPath` and `contestExportPath` name them; temp files too. */
+/**
+ * `<contestId>.zip` and `<contestId>.export.zip`, as `contestDataPath` and
+ * `contestExportPath` name them; temp files too.
+ */
 const CONTEST_ZIP_NAME = /^([^.]+)(?:\.export)?\.zip$/;
 
 /** How long a file of the root may stay, by its name; null for a file the sweep never touches. */
@@ -22,7 +25,11 @@ const maxAgeOf = (name: string): number | null => {
 export class ContestZipSweepService {
   constructor(@Inject(ENV) private readonly env: WorkerConfig) {}
 
-  /** Export and data zips past their week and temp files of crashed runs older than a day; any other file in the root is left alone. Returns the files removed. */
+  /**
+   * Export and data zips past their week and temp files of crashed runs older
+   * than a day; any other file in the root is left alone. Returns the files
+   * removed.
+   */
   async sweep(now = new Date()): Promise<number> {
     const root = this.env.contestDataRoot;
     if (!root) return 0;

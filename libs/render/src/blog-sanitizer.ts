@@ -11,13 +11,20 @@ import {
   STYLE_VALUE,
 } from './sanitizer';
 
-/** Style properties that let author HTML escape its own box (overlays, clickjacking, invisible click targets). KaTeX is never sanitized with these rules: its output is spliced in afterwards. The sanitizer cannot confine in-flow overflow (`height:0` plus a tall child, `direction:rtl`, `float`): the post container's `overflow: clip; contain: paint; isolation: isolate` is load-bearing. */
+/**
+ * Styles that let author HTML leave its box, which allows clickjacking. In-flow
+ * overflow still passes, so the post container's
+ * `overflow: clip; contain: paint` is required.
+ */
 const LAYOUT_ESCAPE_PROPERTY =
   /^(-\w+-)?(position|z-index|top|right|bottom|left|inset.*|transform.*|opacity)$/;
 /** Longest style value and style attribute kept; bounds every regex below. */
 const MAX_STYLE_VALUE_LENGTH = 256;
 const MAX_STYLE_ATTRIBUTE_LENGTH = 1024;
-/** Any viewport or container unit (a full-screen box), CSS comments (they split tokens past the other checks) and `image(`. */
+/**
+ * Any viewport or container unit (a full-screen box), CSS comments (they split
+ * tokens past the other checks) and `image(`.
+ */
 const VIEWPORT_OR_COMMENT =
   /\d(?:[dsl]?v(?:w|h|i|b|min|max)|cq(?:w|h|i|b|min|max))\b|\/\*|image\s*\(/i;
 /** One number with one optional unit: `\d+(\.\d+)?` and `\.\d+` cannot overlap, so matching is linear. */
@@ -63,10 +70,10 @@ const cappedStyle = (style: string): string =>
     ? style
     : style.slice(0, style.lastIndexOf(';', MAX_STYLE_ATTRIBUTE_LENGTH) + 1);
 
-/** Attribute of the placeholder element `renderMarkdown` leaves for each formula (see `sanitizer.ts`). */
-export { MATH_SLOT_ATTRIBUTE };
-
-/** Author HTML only: no MathML (`mpadded`/`mspace` position without CSS; KaTeX's own MathML is spliced in), no svg, no `id` (it would clobber page elements), no `aria-hidden` (KaTeX's is spliced in). Raw-text tags are dropped whole so a formula slot inside never survives as escaped text. */
+/**
+ * For author HTML only: no MathML, svg, `id` or `aria-hidden`. Raw-text tags
+ * are dropped whole, so that no formula slot survives as escaped text.
+ */
 const BLOG_OPTIONS: sanitizeHtml.IOptions = {
   ...STATEMENT_OPTIONS,
   allowedTags: LEGACY_TAGS,
@@ -100,6 +107,9 @@ const BLOG_OPTIONS: sanitizeHtml.IOptions = {
     frame.tag === 'iframe' && !EMBED_SOURCE.test(frame.attribs.src ?? ''),
 };
 
-/** Author HTML of a blog post: the legacy allow-list confined to the post's own box (no positioning, overlays, ids, site classes, foreign or unsandboxed iframes). Math is spliced in after this pass. */
+/**
+ * Keeps a blog post inside its own box: no positioning, ids, site classes or
+ * unsandboxed iframes. Math is added after this pass.
+ */
 export const sanitizeBlogHtml = (html: string): string =>
   sanitizeHtml(html, BLOG_OPTIONS);

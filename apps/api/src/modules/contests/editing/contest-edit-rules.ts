@@ -3,10 +3,10 @@ import type { Permission, Principal } from '@libs/auth';
 import { AppError, DAY_MS, invalidField, sameJson } from '@libs/common';
 import type { Contest } from '@libs/database';
 
-/** Legacy `VNOJ_CONTEST_DURATION_LIMIT`, in whole days (`timedelta.days`). */
+/** The longest allowed contest, counted in whole days. */
 const CONTEST_DURATION_LIMIT_DAYS = 14;
 
-/** Legacy admin `get_readonly_fields`: a request may change these only with the permission. */
+/** A request may change these fields only with the permission. */
 const GATED_FIELDS: ReadonlyArray<[keyof Contest, Permission]> = [
   ['isRated', 'judge.contest_rating'],
   ['rateAll', 'judge.contest_rating'],
@@ -43,7 +43,10 @@ export const CREATE_BASELINE: Partial<Record<keyof Contest, unknown>> = {
   isVisible: false,
 };
 
-/** A copied contest's gated fields the principal may not set, at a new contest's values: a clone must not hand out what create refuses. */
+/**
+ * A copied contest's gated fields the principal may not set, at a new contest's
+ * values: a clone must not hand out what create refuses.
+ */
 export function withUngrantedGatesReset(
   principal: Principal,
   fields: Partial<Contest>,
@@ -54,7 +57,6 @@ export function withUngrantedGatesReset(
   return { ...fields, ...(Object.fromEntries(reset) as Partial<Contest>) };
 }
 
-/** Legacy `Contest.clean` and `ContestForm.clean`. */
 export function assertWindow(principal: Principal, contest: Contest): void {
   const { startTime, endTime, registrationStart, registrationEnd } = contest;
   if (startTime >= endTime)
@@ -97,7 +99,7 @@ export function assertWindow(principal: Principal, contest: Contest): void {
     );
 }
 
-/** A gate fires only when the request changes the value (legacy `get_readonly_fields`); then the visibility rules. */
+/** A permission check applies only when the request changes the value. */
 export function assertGates(
   principal: Principal,
   fields: Partial<Contest>,
@@ -119,8 +121,8 @@ export function assertGates(
 }
 
 /**
- * Showing a contest to everyone needs `change_contest_visibility`: making it visible (or, for a private one,
- * `create_private_contest`; legacy `save_model`), and opening a visible private contest to everyone.
+ * Showing a contest to everyone needs `change_contest_visibility`. A private
+ * contest can also be made visible with `create_private_contest`.
  */
 function assertVisibility(
   principal: Principal,

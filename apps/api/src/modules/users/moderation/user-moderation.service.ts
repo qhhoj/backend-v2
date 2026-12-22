@@ -20,7 +20,6 @@ export class UserModerationService {
     private readonly principals: PrincipalService,
   ) {}
 
-  /** Legacy `Profile.ban_user` (`AccountBans.ban`). Audit-logged as a `user` revision. */
   async ban(
     principal: Principal,
     username: string,
@@ -31,15 +30,17 @@ export class UserModerationService {
         reason: ['Reserved for automatic contest-cheating bans.'],
       });
     const user = await this.target(principal, username);
-    if (!(await this.bans.ban(user, reason)))
+    const banned = await this.bans.ban(user, reason, (before) =>
+      this.auditBan(principal, before, 'ban', { reason, isActive: false }),
+    );
+    if (!banned)
       throw new AppError('conflict', 409, 'That user is already banned');
-    await this.auditBan(principal, user, 'ban', {
-      reason,
-      isActive: false,
-    });
   }
 
-  /** Legacy `Profile.unban_user` (`AccountBans.unban`): a pending signup or a deactivated account stays inactive. Audit-logged. */
+  /**
+   * An account that was inactive before the ban, such as a pending signup,
+   * stays inactive.
+   */
   async unban(principal: Principal, username: string): Promise<void> {
     const user = await this.target(principal, username);
     const isActive = activeAfterUnban(user);
@@ -68,7 +69,11 @@ export class UserModerationService {
     });
   }
 
-  /** Recovery for a locked-out user: removes TOTP and every security key and the API token, then signs the user out everywhere. Audit-logged as a `user` revision. */
+  /**
+   * Recovery for a locked-out user: removes TOTP and every security key and the
+   * API token, then signs the user out everywhere. Audit-logged as a `user`
+   * revision.
+   */
   async resetTwoFactor(principal: Principal, username: string): Promise<void> {
     const user = await this.target(principal, username);
     await this.users.revokeCredentials(user._id, {
@@ -79,7 +84,6 @@ export class UserModerationService {
       isWebauthnEnabled: false,
       webauthnCredentials: [],
     });
-    await this.sessions.destroyAllForUser(user._id);
     await this.revisions.append({
       entity: 'user',
       entityId: user._id,
@@ -95,9 +99,13 @@ export class UserModerationService {
       },
       comment: 'Two-factor reset by staff',
     });
+    await this.sessions.destroyAllForUser(user._id);
   }
 
-  /** Legacy `can_be_banned_by`, plus: only a user whose permissions the moderator holds too. */
+  /**
+   * Nobody moderates themselves, a superuser, or a user who holds a permission
+   * the moderator lacks.
+   */
   private async target(
     principal: Principal,
     username: string,

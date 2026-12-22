@@ -62,7 +62,11 @@ export class PolygonClient {
     return found.find((problem) => problem.id === problemId) ?? null;
   }
 
-  /** The problem `owner/name` the account can read, or null (no such problem, or not shared). Polygon filters; the owner is matched here ignoring case, as a pasted handle may differ in case. */
+  /**
+   * The problem `owner/name` the account can read, or null (no such problem, or
+   * not shared). Polygon filters; the owner is matched here ignoring case, as a
+   * pasted handle may differ in case.
+   */
   async problemNamed(
     owner: string,
     name: string,
@@ -99,9 +103,9 @@ export class PolygonClient {
   }
 
   /**
-   * A package streamed to `destination`: by default the full package with tests generated for Linux (`type=linux`);
-   * `standard` exists for every package. A failure answers JSON instead of a zip, or HTTP 500 when the package has
-   * no Linux variant (a standard package). A download idle for `idleMs` (default a minute) is `polygon_unavailable`.
+   * Downloads the Linux full package by default. Polygon answers a failure with
+   * JSON, or HTTP 500 without a Linux variant. A download idle for `idleMs`
+   * fails.
    */
   async downloadPackage(
     { problemId, packageId }: { problemId: number; packageId: number },
@@ -174,8 +178,9 @@ export class PolygonClient {
   }
 
   /**
-   * `result` of an OK envelope; a FAILED one (Polygon sends it with HTTP 200 or 400, as text/html) or any other body
-   * throws. Any other body (an HTTP error page from Polygon or Cloudflare) is `unreadable`, logged with its status.
+   * Polygon sends a FAILED envelope with HTTP 200 or 400 as text/html. Any
+   * other body, such as a Cloudflare error page, is `unreadable` and logged
+   * with its status.
    */
   private async unwrap<Result>(
     method: string,

@@ -43,7 +43,6 @@ beforeAll(async () => {
 });
 afterAll(() => worker.teardown());
 
-// from contribution-points.e2e-spec.ts
 {
   describe('contribution points', () => {
     beforeAll(() => worker.reset());
@@ -78,6 +77,18 @@ afterAll(() => worker.teardown());
 
     beforeAll(() => {
       service = worker.module.get(ContributionPointsService);
+    });
+
+    it('fails while a stopped worker still holds the recompute, so the job tries again', async () => {
+      const user = await seedUser(worker);
+      await comment(user._id, 3);
+      const redis = worker.module.get<Redis>(REDIS);
+      const lock = `effects:contribution:${user._id}:lock`;
+      await redis.set(lock, 'stopped', 'EX', 60);
+      await expect(service.recompute(user._id)).rejects.toThrow();
+      await redis.del(lock);
+      await service.recompute(user._id);
+      expect(await pointsOf(user._id)).toBe(3);
     });
 
     it('sums visible comments, visible personal posts and public suggestions', async () => {
@@ -159,7 +170,6 @@ afterAll(() => worker.teardown());
   });
 }
 
-// from organization-points.e2e-spec.ts
 {
   describe('organization points', () => {
     beforeAll(() => worker.reset());
@@ -202,6 +212,18 @@ afterAll(() => worker.teardown());
         9,
       );
       expect(memberCount).toBe(4);
+    });
+
+    it('fails while a stopped worker still holds the recompute, so the job tries again', async () => {
+      const organization = await seedOrganization(worker);
+      await seedUser(worker, { organizations: [organization._id] });
+      const redis = worker.module.get<Redis>(REDIS);
+      const lock = `effects:organization:${organization._id}:lock`;
+      await redis.set(lock, 'stopped', 'EX', 60);
+      await expect(service.recompute(organization._id)).rejects.toThrow();
+      await redis.del(lock);
+      await service.recompute(organization._id);
+      expect((await stored(organization._id)).memberCount).toBe(1);
     });
 
     it('weighs only the top 100 members and reads them through the members index', async () => {
@@ -301,7 +323,6 @@ afterAll(() => worker.teardown());
   });
 }
 
-// from organization-usage-audit.e2e-spec.ts
 {
   describe('organization usage audit', () => {
     beforeAll(() => worker.reset());
@@ -403,7 +424,6 @@ afterAll(() => worker.teardown());
   });
 }
 
-// from problem-solvers.e2e-spec.ts
 {
   describe('problem-solvers-recompute', () => {
     beforeAll(() => worker.reset());

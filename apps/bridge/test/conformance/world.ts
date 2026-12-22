@@ -47,7 +47,10 @@ const compareStreamIds = (left: string, right: string): number => {
   return leftMs - rightMs || leftSeq - rightSeq;
 };
 
-/** The Mongo side of a scenario: what `setup` seeds, what an `api` step does (as the api would), and the `end_state` check. */
+/**
+ * The Mongo side of a scenario: what `setup` seeds, what an `api` step does (as
+ * the api would), and the `end_state` check.
+ */
 export class ScenarioWorld {
   /** Placeholder (`s1`) -> submission id, and `session:<judge>` -> session id once its Welcome arrived. */
   readonly bindings = new Map<string, string>();
@@ -142,7 +145,11 @@ export class ScenarioWorld {
     return `/media/submission_file/${problem}/${catalog.user._id}/${name}`;
   }
 
-  /** What the api does for each action (Mongo first where it writes, then the command), done once the bridge applied the command: the transcript's next step meets its effect, however slow the host. */
+  /**
+   * What the api does for each action (Mongo first where it writes, then the
+   * command), done once the bridge applied the command: the transcript's next
+   * step meets its effect, however slow the host.
+   */
   async api(action: ApiAction): Promise<void> {
     await this.publish(action);
     await this.applied();
@@ -197,7 +204,10 @@ export class ScenarioWorld {
     });
   }
 
-  /** The scenarios rejudge held (P/G) rows too, so the reset is unconditional (the api's `resetForJudging` skips P/G). */
+  /**
+   * The scenarios rejudge held (P/G) rows too, so the reset is unconditional
+   * (the api's `resetForJudging` skips P/G).
+   */
   private async rejudge(submissionId: string): Promise<void> {
     await this.bridge.submissions.updateOne(
       { _id: submissionId },

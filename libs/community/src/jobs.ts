@@ -10,12 +10,19 @@ import {
 import type { JobContract, JobProducer } from '@libs/common';
 import type { DiscordEvent, DiscordMessage } from './discord';
 
-/** Recompute an organization's performance points and member count. Enqueued by membership changes (api) and by the user-points effect when a member's PP changed (worker). */
+/**
+ * Recompute an organization's performance points and member count. Enqueued by
+ * membership changes (api) and by the user-points effect when a member's PP
+ * changed (worker).
+ */
 export interface OrganizationPointsJob {
   organizationId: string;
 }
 
-/** Recompute a user's contribution points. Enqueued by votes, hide/unhide, post visibility, authors and deletion, and a suggested problem's publicity. */
+/**
+ * Recompute a user's contribution points. Enqueued by votes, hide/unhide, post
+ * visibility, authors and deletion, and a suggested problem's publicity.
+ */
 export interface ContributionPointsJob {
   userId: string;
 }
@@ -25,13 +32,19 @@ export interface UserDataJob {
   userId: string;
 }
 
-/** Only the event and the message travel: the webhook URL (a secret) never enters job data or logs. The worker resolves it from the `discord.webhooks` setting when it sends; the enqueue's check of the same setting only saves a job for an event without a URL. */
+/**
+ * The webhook URL is a secret, so it never enters job data or logs. The worker
+ * reads it from the setting when it sends.
+ */
 export interface DiscordWebhookJob {
   event: DiscordEvent;
   message: DiscordMessage;
 }
 
-/** Write one inbox row per recipient of a contest announcement. Enqueued when an announcement is pushed (created or resent) in a contest with `pushAnnouncements`; the job reads everything else from Mongo. */
+/**
+ * Writes one inbox row per recipient of a pushed announcement. The job reads
+ * everything else from Mongo.
+ */
 export interface NotificationFanoutJob {
   announcementId: string;
 }
@@ -40,12 +53,15 @@ export const NOTIFICATION_FANOUT_CHUNK = 500;
 
 export const userDataJobId = (userId: string): string => `user-data-${userId}`;
 
+/** Retries for 70 s: longer than a stopped worker's recompute lock lives (`COALESCE_TTL_SECONDS`). */
+const POINTS_RETRY = { ...JOB_RETRY, attempts: 4 };
+
 /** The community and identity jobs (identity has no lib of its own yet). */
 export const communityJobs = {
   organizationPoints: defineJob<OrganizationPointsJob>({
     queue: 'organization-points',
     name: 'recompute',
-    options: { ...JOB_RETRY, ...JOB_RETENTION },
+    options: { ...POINTS_RETRY, ...JOB_RETENTION },
     requeueWhenStalledOut: true,
     describe: ({ organizationId }) =>
       `Points of organization ${organizationId}`,
@@ -54,7 +70,7 @@ export const communityJobs = {
   contributionPoints: defineJob<ContributionPointsJob>({
     queue: 'contribution-points',
     name: 'recompute',
-    options: { ...JOB_RETRY, ...JOB_RETENTION },
+    options: { ...POINTS_RETRY, ...JOB_RETENTION },
     requeueWhenStalledOut: true,
     describe: ({ userId }) => `Contribution points of user ${userId}`,
     concurrency: 4,
@@ -129,7 +145,10 @@ interface FlaggedJob<Payload> {
   label: string;
 }
 
-/** At most one waiting job per id: a Redis flag set here and cleared when the job starts (a `jobId` would also drop adds during a running recompute, leaving it stale). Duplicate ids collapse too. Best effort: the write that caused it is committed; a lost recompute waits for the next change (logged), and a failed add clears its flags. */
+/**
+ * A Redis flag allows one waiting job per id. A `jobId` would also drop adds
+ * during a running recompute. A lost recompute waits for the next change.
+ */
 async function enqueueFlagged<Payload>(
   redis: Redis,
   ids: readonly string[],

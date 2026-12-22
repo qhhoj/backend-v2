@@ -1,7 +1,7 @@
 import katex from 'katex';
 import {
+  sanitizeFormulaHtml,
   sanitizeStatementAuthorHtml,
-  sanitizeStatementHtml,
   sanitizeSvg,
 } from './sanitizer';
 
@@ -13,7 +13,7 @@ const serialised = (html: string) =>
     .replace(/;"/g, '"')
     .replace(/<path d="([^"]*)"\/>/g, '<path d="$1"></path>');
 
-describe('sanitizeStatementHtml', () => {
+describe('sanitizeFormulaHtml', () => {
   it.each([
     ['<script>alert(1)</script><p>ok</p>', '<p>ok</p>'],
     ['<img src="x" onerror="alert(1)">', '<img src="x" />'],
@@ -103,11 +103,11 @@ describe('sanitizeStatementHtml', () => {
       '<span style="height:1.08em;margin-right:-0.25em;top:-0.5em">k</span>',
     ],
   ])('cleans %s, in formulas and in author HTML', (input, expected) => {
-    expect(sanitizeStatementHtml(input)).toBe(expected);
+    expect(sanitizeFormulaHtml(input)).toBe(expected);
     expect(sanitizeStatementAuthorHtml(input)).toBe(expected);
   });
   it('keeps the legacy MathML sample unchanged', () =>
-    expect(sanitizeStatementHtml(MATHML_N)).toBe(MATHML_N));
+    expect(sanitizeFormulaHtml(MATHML_N)).toBe(MATHML_N));
   it.each([
     '\\sqrt{x^2+1}',
     '\\overbrace{a+b}^{n}',
@@ -120,7 +120,7 @@ describe('sanitizeStatementHtml', () => {
         trust: false,
         strict: 'ignore',
       });
-      expect(sanitizeStatementHtml(html)).toBe(serialised(html));
+      expect(sanitizeFormulaHtml(html)).toBe(serialised(html));
     }
   });
 });

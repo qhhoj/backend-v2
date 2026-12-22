@@ -1,5 +1,13 @@
 import { realpathSync } from 'node:fs';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  relative,
+  resolve,
+  sep,
+} from 'node:path';
 
 /** Whether `path` is `root` or below it, comparing the two as written. */
 export function isInside(root: string, path: string): boolean {
@@ -8,15 +16,16 @@ export function isInside(root: string, path: string): boolean {
   return relation.split(sep)[0] !== '..' && !isAbsolute(relation);
 }
 
-/** Symlinks followed, as nginx does; a path not created yet resolves through its nearest existing ancestor. A bind mount overlapping at the host level is not detected. */
+/** Follows symlinks, as nginx does. A path that does not exist yet resolves through its nearest existing parent. */
 function realPathOf(path: string): string {
+  const absolute = resolve(path);
   try {
-    return realpathSync(path);
+    return realpathSync(absolute);
   } catch {
-    const parent = dirname(resolve(path));
-    return parent === resolve(path)
+    const parent = dirname(absolute);
+    return parent === absolute
       ? parent
-      : join(realPathOf(parent), resolve(path).slice(parent.length + 1));
+      : join(realPathOf(parent), basename(absolute));
   }
 }
 

@@ -6,7 +6,10 @@ import { ContestExportRepository } from './contest-export.repository';
 import { ContestExportService } from './contest-export.service';
 import { ContestZipSweepService } from './contest-zip-sweep.service';
 
-/** Builds contest submission exports: `<contestId>.export.zip` beside the data zips; sweeps both kinds once they expire. */
+/**
+ * Builds contest submission exports: `<contestId>.export.zip` beside the data
+ * zips; sweeps both kinds once they expire.
+ */
 @Module({
   imports: [JobsModule.register(contestJobs.export)],
   providers: [

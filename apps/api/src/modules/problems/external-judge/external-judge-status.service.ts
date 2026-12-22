@@ -17,7 +17,10 @@ export class ExternalJudgeStatusService {
 
   constructor(private readonly client: ExternalJudgeClient) {}
 
-  /** Never the URL or the token. A failed check is cached too (unreachable, no OJs), so a down service is not hammered. */
+  /**
+   * Never the URL or the token. A failed check is cached too (unreachable, no
+   * OJs), so a down service is not hammered.
+   */
   status(now = Date.now()): Promise<ExternalJudgeStatusResponse> {
     if (!this.client.isConfigured()) {
       this.cached = null;

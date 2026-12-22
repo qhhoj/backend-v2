@@ -34,7 +34,6 @@ const ALPHABET = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const GENERATED_LENGTH = 12;
 /** Rows hashed at once: PBKDF2 runs on the libuv pool, so a few in parallel use it without starving other requests. */
 const PARALLEL_ROWS = 4;
-/** Same lock as registration and the staff e-mail edit, so no two accounts claim one address at once. */
 const ROW_FAILED: FieldIssue = {
   field: 'username',
   code: 'row_failed',
@@ -47,7 +46,10 @@ const INVITE_FAILED: FieldIssue = {
     'The account was created but the invite mail failed; send a reset link later.',
 };
 
-/** Twelve characters without look-alikes (legacy `batchadduser` printed eight), retried until it passes the policy for this account. */
+/**
+ * Has no look-alike characters. It retries until the password passes the policy
+ * for this account.
+ */
 function generatePassword(owner: { username: string; email: string }): string {
   for (;;) {
     const password = Array.from(
@@ -58,7 +60,10 @@ function generatePassword(owner: { username: string; email: string }): string {
   }
 }
 
-/** Per row, the issues of a name or an e-mail an earlier row of the same request uses (case-insensitive), whether or not that row is created. Pure. */
+/**
+ * Per row, the issues of a name or an e-mail an earlier row of the same request
+ * uses (case-insensitive), whether or not that row is created. Pure.
+ */
 function repeatIssues(rows: readonly NewUserDto[]): FieldIssue[][] {
   const seen = new Set<string>();
   return rows.map((row) => {
@@ -86,7 +91,10 @@ const rejected = (
   issues,
 });
 
-/** Legacy admin "add user" and `batchadduser`: active accounts, no activation mail; each row stands alone and a created row is always reported. */
+/**
+ * Creates active accounts without activation mail. Each row is independent, and
+ * every created row is reported.
+ */
 @Injectable()
 export class UserCreationService {
   private readonly logger = new Logger(UserCreationService.name);
@@ -234,7 +242,10 @@ export class UserCreationService {
     }
   }
 
-  /** The row's own problems: a taken name or e-mail, an invite without an address, a password the signup policy refuses. Abandoned signups are not reclaimed here (registration does that), so they count as taken. */
+  /**
+   * Unfinished signups count as taken here, because only registration reclaims
+   * them.
+   */
   private async rowIssues(
     row: NewUserDto,
     email: string,

@@ -33,8 +33,8 @@ function batchStatuses(head: readonly CaseHead[]): {
 }
 
 /**
- * The row's strip: the first `TEST_SUMMARY_CAP` cases (or the batches they cover), how many judged cases lie past
- * them, and the problem's case count when every case is shown (so unjudged cases can be drawn as pending).
+ * `more` counts judged cases past the cap. `total` is set only for the case
+ * unit, so the SPA can draw unjudged cases as pending.
  */
 export function testSummaryOf(
   unit: ListCaseUnit,

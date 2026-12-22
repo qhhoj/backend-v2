@@ -26,7 +26,10 @@ export interface UserDataSubmission {
   caseTotal: number;
 }
 
-/** Whitelisted: never the password hash, second-factor secrets, API token hash, staff notes, IPs or social login data. */
+/**
+ * Whitelisted: never the password hash, second-factor secrets, API token hash,
+ * staff notes, IPs or social login data.
+ */
 const PROFILE_FIELDS = {
   _id: 0,
   username: 1,

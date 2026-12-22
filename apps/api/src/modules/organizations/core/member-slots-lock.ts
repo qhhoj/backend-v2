@@ -2,7 +2,11 @@ import type Redis from 'ioredis';
 import { withRedisLock } from '@libs/common';
 import { MEMBER_SLOTS_LOCK_SECONDS } from './rate-limits';
 
-/** Every write that adds a member past a `slots` check (join, approval, signup) runs under its organization's lock, so parallel ones cannot pass the cap together. `waitSeconds` 0 refuses a held lock at once (409 `busy`). */
+/**
+ * Every write that adds a member against `slots` runs under this lock, so
+ * parallel writes cannot pass the cap. With `waitSeconds` 0, a held lock is a
+ * 409.
+ */
 export function withMemberSlotsLock<Result>(
   redis: Redis,
   organizationId: string,

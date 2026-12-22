@@ -1,15 +1,20 @@
 import { failureOf } from './job-contract';
 import type { JobProducer } from './job-producer';
 
-/** What is kept for one on-demand build: nothing, a build queued or running, or a failure with the seconds left of its window and its `JobFailure` message (null for any other failure). */
+/**
+ * What is kept for one on-demand build: nothing, a build queued or running, or
+ * a failure with the seconds left of its window and its `JobFailure` message
+ * (null for any other failure).
+ */
 export type OnDemandState =
   | { status: 'none' }
   | { status: 'building' }
   | { status: 'failed'; failure: string | null; retryAfterSeconds: number };
 
 /**
- * A build a reader requests and then polls (a statement PDF, a package), kept under its contract's job id: a queued or running build is shared.
- * A failed one stays for the contract's `removeOnFail.age`, so a poll answers 503 instead of rebuilding in a loop; `JobProducer.addReplacingFailed` starts the next one.
+ * A build that readers request and then poll, so a queued or running one is
+ * shared. A failed one is kept for a while, so that a poll does not rebuild it
+ * in a loop.
  */
 export async function onDemandState<Payload>(
   producer: JobProducer<Payload>,

@@ -26,7 +26,11 @@ export class OrganizationProblemBulkService {
     private readonly rateLimit: RateLimitService,
   ) {}
 
-  /** One result per requested code. Only live problems that list this organization and that the viewer may see change; the rest are `skipped`, never an error, so a stale selection still applies the rest. */
+  /**
+   * One result per requested code. Only live problems that list this
+   * organization and that the viewer may see change; the rest are `skipped`,
+   * never an error, so a stale selection still applies the rest.
+   */
   async run(
     principal: Principal,
     slug: string,

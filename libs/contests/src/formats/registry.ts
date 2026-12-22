@@ -36,7 +36,7 @@ export const parseFormatConfig = (
   raw: unknown,
 ): FormatConfig => FORMATS[name].parseConfig(raw);
 
-/** Legacy `format.update_participation`, pure: the rows are the participation's contest submissions. */
+/** Pure scoring of one participation. `rows` are its contest submissions. */
 export function scoreParticipation(
   rows: readonly ScoringRow[],
   format: FormatSetting,

@@ -4,7 +4,10 @@ import type { Model } from 'mongoose';
 import { Submission, toUuid, uuidStr } from '@libs/database';
 import { ANY_SOLVED } from '@libs/judging';
 
-/** Legacy `user_completed_ids` / `user_attempted_ids`: solved = some AC whose cases earned everything, attempted = any other submission (compile errors and queued ones included). */
+/**
+ * Solved means an AC that earned every case point. Any other submission, queued
+ * or compile errors included, means attempted.
+ */
 export const VIEWER_MARKS = ['solved', 'attempted'] as const;
 export type ViewerMark = (typeof VIEWER_MARKS)[number];
 export type ViewerStatus = ViewerMark | null;
@@ -47,7 +50,11 @@ export class ViewerStatusRepository {
     );
   }
 
-  /** Problems with an AC that earned every case point: the same rule as `statusesOf`, one aggregate over the viewer's AC rows, hinted so the planner never falls back to walking every row of the viewer. */
+  /**
+   * Problems with an AC that earned every case point: the same rule as
+   * `statusesOf`, one aggregate over the viewer's AC rows, hinted so the
+   * planner never falls back to walking every row of the viewer.
+   */
   async solvedIds(userId: string): Promise<string[]> {
     const rows = await this.submissions
       .aggregate<{ _id: unknown }>([

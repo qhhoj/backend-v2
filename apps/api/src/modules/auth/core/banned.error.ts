@@ -1,6 +1,9 @@
 import { AppError } from '@libs/common';
 
-/** A login refused because the account is banned; `banReason` is also a structured member so the SPA never parses the message. */
+/**
+ * A login refused because the account is banned; `banReason` is also a
+ * structured member so the SPA never parses the message.
+ */
 export class BannedError extends AppError {
   constructor(reason: string) {
     super(

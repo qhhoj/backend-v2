@@ -27,6 +27,7 @@ import {
   seedSubmission,
 } from './submission-fixtures';
 import { ParticipationsRepository } from '../src/modules/contests/core/participations.repository';
+import { SubmissionsRepository } from '../src/modules/submissions/core/submissions.repository';
 import { errorCode, setupApiTest } from './setup';
 import type { ApiTest } from './setup';
 
@@ -279,6 +280,58 @@ describe('submitting inside a contest', () => {
     } finally {
       await events.stop();
     }
+  });
+
+  it('judges a submission at once when the contest leaves final_submission while it is sent', async () => {
+    const problem = await createProblem(api, catalog, {
+      code: 'cp_final_left',
+      isPublic: false,
+    });
+    const contest = await createContest(api, {
+      formatName: 'final_submission',
+      formatConfig: { autoJudge: true },
+      problems: [contestProblem(problem._id, 0)],
+    });
+    await enter('dave', contest._id);
+    jest
+      .spyOn(api.app.get(ParticipationsRepository), 'countPending')
+      .mockImplementationOnce(async () => {
+        await api.contests.updateOne(
+          { _id: contest._id },
+          { $set: { formatName: 'ioi' } },
+        );
+        return 0;
+      });
+    const id = idOf(await submit('dave', 'cp_final_left').expect(201));
+    expect((await api.submissions.findById(id).lean())!.status).toBe('QU');
+    expect(await bridgeCommands(api)).toEqual([
+      { type: 'judge', submissionIds: [id], judgeName: null },
+    ]);
+  });
+
+  it('gives a submission the lock that was set while it was sent', async () => {
+    const problem = await createProblem(api, catalog, {
+      code: 'cp_locked_meanwhile',
+      isPublic: false,
+    });
+    const contest = await createContest(api, {
+      problems: [contestProblem(problem._id, 0)],
+    });
+    await enter('dave', contest._id);
+    const lockedAfter = hoursFromNow(5);
+    jest
+      .spyOn(api.app.get(SubmissionsRepository), 'countUnfinished')
+      .mockImplementationOnce(async () => {
+        await api.contests.updateOne(
+          { _id: contest._id },
+          { $set: { lockedAfter } },
+        );
+        return 0;
+      });
+    const id = idOf(await submit('dave', 'cp_locked_meanwhile').expect(201));
+    expect((await api.submissions.findById(id).lean())!.lockedAfter).toEqual(
+      lockedAfter,
+    );
   });
 
   it('refuses a pending FSO submission past 50 per participation and problem', async () => {

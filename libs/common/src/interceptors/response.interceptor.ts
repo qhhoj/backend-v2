@@ -15,7 +15,11 @@ const RAW_RESPONSE = 'rawResponse';
 export const RawResponse = () =>
   applyDecorators(SetMetadata(RAW_RESPONSE, true), ApiExtension('x-raw', true));
 
-/** A page of `items`; `M` is the meta class the route documents (`PageMetaResponse` unless `ApiHasMoreResponse` / a cursor class says otherwise), so a mismatching meta fails the typecheck. */
+/**
+ * A page of `items`; `M` is the meta class the route documents
+ * (`PageMetaResponse` unless `ApiHasMoreResponse` / a cursor class says
+ * otherwise), so a mismatching meta fails the typecheck.
+ */
 export class Paginated<T, M extends object = PageMetaResponse> {
   constructor(
     readonly items: T[],

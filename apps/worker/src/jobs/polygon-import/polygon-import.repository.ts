@@ -20,6 +20,7 @@ import {
   uuidStr,
 } from '@libs/database';
 import type {
+  ImportRunRecord,
   ProblemData,
   ProblemTranslation,
   SyncedSettingFingerprints,
@@ -50,7 +51,10 @@ export interface ImportedProblem {
   description: string;
   descriptionHtml: string;
   translations: ProblemTranslation[];
-  /** The editorial: null removes it, absent leaves the problem's own untouched (an update that does not import the tutorial). */
+  /**
+   * The editorial: null removes it, absent leaves the problem's own untouched
+   * (an update that does not import the tutorial).
+   */
   solution?: { content: string; contentHtml: string } | null;
   timeLimit: number;
   memoryLimit: number;
@@ -62,7 +66,10 @@ export interface ImportedProblem {
   localEdits: LocalEdits | null;
 }
 
-/** A sync's view of the settings a setter may edit: the problem's values, and what the last import recorded to compare them with. */
+/**
+ * A sync's view of the settings a setter may edit: the problem's values, and
+ * what the last import recorded to compare them with.
+ */
 export interface TargetSettings {
   values: SyncedValues;
   /** The link's record; null on links written before it existed. */
@@ -71,7 +78,9 @@ export interface TargetSettings {
   revisedFields: string[];
 }
 
-/** What the job found when it started, `null` when the problem does not exist yet: its data version for the compare-and-set, the test data bytes a package replaces and the organization whose storage meters a download into it (`chargedOrganization`, null when unmetered). */
+/**
+ * What the job found at its start, or null when the problem does not exist yet.
+ */
 export type ImportTarget = {
   dataVersion: number;
   dataBytes: number;
@@ -82,15 +91,34 @@ export type ImportTarget = {
 
 export interface AppliedImport {
   problemId: string;
-  /** Data files the previous configuration named; the caller removes those the new one no longer uses. */
+  /**
+   * Data files the previous configuration named. The caller removes those that
+   * the new one does not use.
+   */
   previousFiles: string[];
   /** The problem's `dataVersion` after the import; the caller stamps the data directory with it. */
   dataVersion: number;
 }
 
+/** The queued job's id and when it was queued. */
+export interface ImportRun {
+  id: string;
+  queuedAt: Date;
+}
+
+/** An import that an earlier delivery of the same job committed, with the settings it stored. */
+export interface CommittedImport {
+  applied: AppliedImport;
+  values: SyncedValues;
+  localEdits: LocalEdits | null;
+}
+
 const FULL_MARKUP_PERMISSION: Permission = 'judge.problem_full_markup';
 
-/** A sync runs as the requester (auto-sync: the user who switched it on, long after), so the api's rule is read again on every run: active, `judge.sync_polygon_problem`, and still allowed to edit the problem (`ProblemAccess.canEdit`, the lib rule the api's test data routes use). A refusal is recorded on the link like any failed sync. */
+/**
+ * A sync runs as its requester, often much later, so the rights are checked
+ * again on every run.
+ */
 function assertSyncRequester(
   requester: Principal | null,
   problem: Problem,
@@ -105,6 +133,13 @@ function assertSyncRequester(
       'requester_forbidden',
     );
 }
+
+const valuesOf = (problem: Problem): SyncedValues => ({
+  timeLimit: problem.timeLimit,
+  memoryLimit: problem.memoryLimit,
+  partial: problem.partial,
+  data: problem.data ?? emptyProblemData(),
+});
 
 const definedOnly = <Fields extends object>(fields: Fields): Fields =>
   Object.fromEntries(
@@ -139,12 +174,22 @@ const summaryOf = (problem: Partial<Problem>) => ({
   curators: problem.curators?.map(uuidStr),
 });
 
-/** An update of an existing problem: the problem before, the imported fields, and the other `$set` paths (the link, the compile checks of the sources it wrote). */
+/**
+ * An update of an existing problem: the problem before, the imported fields,
+ * and the other `$set` paths (the link, the compile checks of the sources it
+ * wrote).
+ */
 interface ProblemUpdate {
   problemId: string;
   before: Problem;
   statement: StatementFields;
   otherPaths: Record<string, unknown>;
+  target: ImportTarget;
+}
+
+interface ApplyInput {
+  jobId: string;
+  imported: ImportedProblem;
   target: ImportTarget;
 }
 
@@ -154,7 +199,10 @@ interface WrittenProblem {
   dataVersion: number;
 }
 
-/** The imported statement, limits and data; a re-import with a tutorial keeps the editorial's publication state (it is never un-published), one without a tutorial removes the editorial; an absent `solution` leaves it as it is. */
+/**
+ * A re-import with a tutorial never un-publishes the editorial. One without a
+ * tutorial removes it, and an absent `solution` leaves it unchanged.
+ */
 function statementFields(
   imported: ImportedProblem,
   before: Problem | undefined,
@@ -197,7 +245,11 @@ const requestedCatalog = (job: PolygonImportJob) =>
     curators: nonEmpty(job.curators),
   });
 
-/** The editor's compare-and-set on `dataVersion`; a sync also needs the link it was queued for, and the limits it decided to keep or replace (the editor saves them without a data version). */
+/**
+ * The editor's compare-and-set on `dataVersion`; a sync also needs the link it
+ * was queued for, and the limits it decided to keep or replace (the editor
+ * saves them without a data version).
+ */
 const unchangedSinceQueued = (
   job: PolygonImportJob,
   problemId: string,
@@ -216,13 +268,17 @@ const unchangedSinceQueued = (
   }),
 });
 
+/** The `dataVersion` a create writes, and the one an update of `target` leaves. */
+const FIRST_DATA_VERSION = 1;
+const versionAfter = (target: ImportTarget): number =>
+  (target?.dataVersion ?? 0) + 1;
+
 /** `$set` paths of the compile checks the import resets (see `importedSourceChecks`). */
-const sourceCheckPaths = (imported: ImportedProblem) =>
+const sourceCheckPaths = (imported: ImportedProblem, dataVersion: number) =>
   Object.fromEntries(
-    Object.entries(importedSourceChecks(imported)).map(([kind, check]) => [
-      `sourceChecks.${kind}`,
-      check,
-    ]),
+    Object.entries(importedSourceChecks(imported, dataVersion)).map(
+      ([kind, check]) => [`sourceChecks.${kind}`, check],
+    ),
   );
 
 /** The code of the other problem is not told: the requester may not be allowed to see it. */
@@ -241,7 +297,11 @@ const codeTaken = (job: PolygonImportJob) =>
     'problem_code_taken',
   );
 
-/** An update finds its problem by id (a rename may have given its code to another problem); jobs queued before `problemId` existed, and creates, go by code. */
+/**
+ * An update finds its problem by id (a rename may have given its code to
+ * another problem); jobs queued before `problemId` existed, and creates, go by
+ * code.
+ */
 function targetFilter(
   job: PolygonImportJob,
 ): { _id: string } | { code: string } {
@@ -274,7 +334,11 @@ export class PolygonImportRepository {
       .exec();
   }
 
-  /** Cheap pre-check so a wrong mode fails before any file is written; `apply` checks again inside the transaction. Deliberately S: `findOne({ code })` sees deleted and tombstoned problems, so their codes stay taken. */
+  /**
+   * A cheap check before any file is written, repeated by `apply` in the
+   * transaction. It sees deleted problems on purpose, so their codes stay
+   * taken.
+   */
   async resolveTarget(job: PolygonImportJob): Promise<ImportTarget> {
     const existing = await this.problems
       .findOne(targetFilter(job))
@@ -317,12 +381,7 @@ export class PolygonImportRepository {
   ): Promise<TargetSettings> {
     const imported = problem.polygonLink?.importedSettings ?? null;
     return {
-      values: {
-        timeLimit: problem.timeLimit,
-        memoryLimit: problem.memoryLimit,
-        partial: problem.partial,
-        data: problem.data ?? emptyProblemData(),
-      },
+      values: valuesOf(problem),
       imported,
       revisedFields: imported
         ? []
@@ -330,7 +389,10 @@ export class PolygonImportRepository {
     };
   }
 
-  /** Every field a revision after the problem's newest `import` revision changed (any revision at all when it has none). */
+  /**
+   * Every field a revision after the problem's newest `import` revision changed
+   * (any revision at all when it has none).
+   */
   private async fieldsRevisedSinceImport(problemId: string): Promise<string[]> {
     const scope = { entity: 'problem', entityId: problemId };
     const lastImport = await this.revisions
@@ -352,7 +414,11 @@ export class PolygonImportRepository {
     return later.flatMap(({ changes }) => Object.keys(changes ?? {}));
   }
 
-  /** A sync queued while another sync of the same package was pending finds that one finished ok after it was queued (its history row): it has nothing to do. The problem's id then, else null. A rerun of a sync that stopped before it finished (a worker restart) finds no such row and runs, failing visibly on the moved data version instead of reporting ok. */
+  /**
+   * A sync queued while another sync of the same package was pending finds that
+   * one finished ok after it was queued (its history row): it has nothing to
+   * do. The problem's id then, else null.
+   */
   async syncedMeanwhile(
     job: PolygonImportJob,
     queuedAt: Date,
@@ -382,6 +448,50 @@ export class PolygonImportRepository {
     return landed ? uuidStr(problem._id) : null;
   }
 
+  /** What an earlier delivery of this job committed; null when none did. Automatic syncs reuse job
+   * ids, so an older run under the same id does not count. */
+  async committedBy(
+    run: ImportRun,
+    job: PolygonImportJob,
+  ): Promise<CommittedImport | null> {
+    const revision = await this.revisions
+      .findOne({
+        userId: job.requesterId,
+        entity: 'problem',
+        action: 'import',
+        'importRun.jobId': run.id,
+        createdAt: { $gte: run.queuedAt },
+      })
+      .exec();
+    if (!revision?.importRun) return null;
+    const problem = await this.problems
+      .findById(revision.entityId)
+      .select('+data')
+      .exec();
+    if (!problem) return null;
+    const { dataVersion, previousFiles, localEdits } = revision.importRun;
+    return {
+      applied: { problemId: problem._id, dataVersion, previousFiles },
+      values: valuesOf(problem.toObject()),
+      localEdits,
+    };
+  }
+
+  /** A later save, rename or deletion owns the data directory: the import must not write over it. */
+  async assertUnchangedSince(
+    { problemId, dataVersion }: AppliedImport,
+    code: string,
+  ): Promise<void> {
+    const unchanged = await this.problems
+      .exists({ _id: problemId, code, dataVersion, deletedAt: null })
+      .exec();
+    if (!unchanged)
+      throw new PolygonImportError(
+        'the problem changed before its data files were written',
+        'problem_changed',
+      );
+  }
+
   /** The requester as the api would see them now; null when gone or deactivated. */
   private async activePrincipal(userId: string): Promise<Principal | null> {
     const user = await this.users.findById(userId).exec();
@@ -409,7 +519,10 @@ export class PolygonImportRepository {
       : null;
   }
 
-  /** The editor's rule: statement text on a full-markup problem needs `judge.problem_full_markup` from the person who started the import. */
+  /**
+   * The editor's rule: statement text on a full-markup problem needs
+   * `judge.problem_full_markup` from the person who started the import.
+   */
   async assertFullMarkupWriter(job: PolygonImportJob): Promise<void> {
     if (!job.isFullMarkup) return;
     const requester = await this.users.findById(job.requesterId).exec();
@@ -427,15 +540,17 @@ export class PolygonImportRepository {
       );
   }
 
-  /** One transaction: statement, translations, editorial and data are replaced, `dataVersion` is bumped with the editor's compare-and-set, and a `revisions` row records the change. Files are the caller's: nothing here touches a volume, because Mongoose may run this callback again on a transient error. */
+  /**
+   * Mongoose may run the callback again on a transient error, so nothing here
+   * touches files. The caller does that.
+   */
   async apply(
     job: PolygonImportJob,
-    imported: ImportedProblem,
-    target: ImportTarget,
+    input: ApplyInput,
   ): Promise<AppliedImport> {
     try {
       return await this.connection.transaction((session) =>
-        this.writeImportedProblem(job, imported, target, session),
+        this.writeImportedProblem(job, input, session),
       );
     } catch (error) {
       if (isDuplicateKey(error, 'code')) throw codeTaken(job);
@@ -449,8 +564,7 @@ export class PolygonImportRepository {
 
   private async writeImportedProblem(
     job: PolygonImportJob,
-    imported: ImportedProblem,
-    target: ImportTarget,
+    { jobId, imported, target }: ApplyInput,
     session: ClientSession,
   ): Promise<AppliedImport> {
     const existing = await this.problems
@@ -472,16 +586,16 @@ export class PolygonImportRepository {
       { problemId: existing?._id, before, imported, target },
       session,
     );
+    const { problemId, dataVersion } = written;
+    const previousFiles = before?.data ? dataFileNamesOf(before.data) : [];
+    const { localEdits } = imported;
+    const importRun = { jobId, dataVersion, previousFiles, localEdits };
     await this.appendImportRevision(
       job,
-      { before, written, imported },
+      { before, written, imported, importRun },
       session,
     );
-    return {
-      problemId: written.problemId,
-      dataVersion: written.dataVersion,
-      previousFiles: before?.data ? dataFileNamesOf(before.data) : [],
-    };
+    return { problemId, dataVersion, previousFiles };
   }
 
   /** Updates the problem as found (`before`), or creates it; the link records the package's own settings. */
@@ -514,7 +628,7 @@ export class PolygonImportRepository {
       );
     const otherPaths = {
       ...linkChanges(job, synced),
-      ...sourceCheckPaths(imported),
+      ...sourceCheckPaths(imported, versionAfter(target)),
     };
     return this.updateIfDataVersionUnchanged(
       job,
@@ -523,7 +637,10 @@ export class PolygonImportRepository {
     );
   }
 
-  /** Compare-and-set on the editor's `dataVersion`: an edit that landed meanwhile fails the import instead of being overwritten. */
+  /**
+   * Compare-and-set on the editor's `dataVersion`: an edit that landed
+   * meanwhile fails the import instead of being overwritten.
+   */
   private async updateIfDataVersionUnchanged(
     job: PolygonImportJob,
     update: ProblemUpdate,
@@ -549,7 +666,7 @@ export class PolygonImportRepository {
     return {
       problemId,
       after: { ...before, ...changes },
-      dataVersion: (target?.dataVersion ?? 0) + 1,
+      dataVersion: versionAfter(target),
     };
   }
 
@@ -571,12 +688,12 @@ export class PolygonImportRepository {
       sourceChecks: {
         customChecker: null,
         customGrader: null,
-        ...importedSourceChecks(imported),
+        ...importedSourceChecks(imported, FIRST_DATA_VERSION),
       },
       code: job.code,
       isFullMarkup: job.isFullMarkup,
       date: new Date(),
-      dataVersion: 1,
+      dataVersion: FIRST_DATA_VERSION,
       polygonLink: job.polygon ? newLink(job, job.polygon, synced) : null,
       ...(await this.createCatalog(job, session)),
       ...(job.organizationId && {
@@ -597,10 +714,12 @@ export class PolygonImportRepository {
       before,
       written,
       imported,
+      importRun,
     }: {
       before: Problem | undefined;
       written: WrittenProblem;
       imported: ImportedProblem;
+      importRun: ImportRunRecord;
     },
     session: ClientSession,
   ): Promise<void> {
@@ -626,13 +745,17 @@ export class PolygonImportRepository {
             }),
           },
           comment: importComment(job, imported.localEdits?.kept),
+          importRun,
         },
       ],
       { session },
     );
   }
 
-  /** Legacy defaults for a new problem: the oldest group and type (UUIDv7 ids sort by creation time), every language offered on problems, the lowest point value. */
+  /**
+   * Defaults for a new problem: the oldest group and type (UUIDv7 ids sort by
+   * time), all problem languages and the lowest point value.
+   */
   private async createCatalog(job: PolygonImportJob, session: ClientSession) {
     const oldest = async (
       model: Model<ProblemGroup | ProblemType>,
@@ -683,7 +806,11 @@ export class PolygonImportRepository {
       );
   }
 
-  /** Inside the transaction, so two first imports of one Polygon problem cannot both link it (the unique index is the last guard): no other problem, live or in its grace period, may hold the link. */
+  /**
+   * Inside the transaction, so two first imports of one Polygon problem cannot
+   * both link it (the unique index is the last guard): no other problem, live
+   * or in its grace period, may hold the link.
+   */
   private async assertLinkFree(
     job: PolygonImportJob,
     session: ClientSession,

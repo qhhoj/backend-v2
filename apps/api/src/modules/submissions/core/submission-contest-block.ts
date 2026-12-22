@@ -17,11 +17,17 @@ export interface ContestBlockFacts {
   problemPartial: boolean;
   /** The submission's contest row; `undefined` when it has none. */
   row: ContestRowFields | undefined;
-  /** The run it was made in, given only for the submitter's own submission (the minute is theirs to see); `undefined` otherwise. */
+  /**
+   * The run it was made in, given only for the submitter's own submission (the
+   * minute is theirs to see); `undefined` otherwise.
+   */
   run: ParticipationTimes | undefined;
 }
 
-/** The contest, the points there and the run minute. The points are worked out as the worker stores them (`contestSubmissionPoints`), so a result read right after judging does not race the worker; a problem no longer in the contest keeps its stored points. */
+/**
+ * Computes points the way the worker stores them, so a read right after judging
+ * does not race it. A removed problem keeps its stored points.
+ */
 export function contestBlock(
   submission: Submission,
   { contest, problemPartial, row, run }: ContestBlockFacts,
@@ -45,7 +51,10 @@ export function contestBlock(
   };
 }
 
-/** Whole minutes from the run's start (`participationStart`, the scoreboard's) to the submission; null outside that run. */
+/**
+ * Whole minutes from the run's start (`participationStart`, the scoreboard's)
+ * to the submission; null outside that run.
+ */
 function runMinute(
   submission: Submission,
   contest: Contest,

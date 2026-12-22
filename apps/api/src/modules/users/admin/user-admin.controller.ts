@@ -17,7 +17,10 @@ export class UserAdminController {
    * List users for staff
    *
    * @remarks
-   * Requires `judge.ban_user`. Returns a page of users with moderation details (never email addresses or credentials). Filter by `search` (username prefix) and `banned`; sort by last access. Without a sort, a search is ordered by username and the rest by newest account.
+   * Requires `judge.ban_user`. Returns a page of users with moderation details
+   * (never email addresses or credentials). Filter by `search` (username
+   * prefix) and `banned`; sort by last access. Without a sort, a search is
+   * ordered by username and the rest by newest account.
    */
   @ApiPaginatedResponse(StaffUserResponse)
   @Get()

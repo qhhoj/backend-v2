@@ -31,7 +31,11 @@ export class SubmissionEffectsRepository {
     @InjectModel(User.name) private readonly users: Model<User>,
   ) {}
 
-  /** Users and problems of submissions graded (`judgedDate`, set at grading-begin) or created (`date`: a compile error never reaches grading-begin) in the window; each branch has its own index. */
+  /**
+   * Users and problems of submissions graded (`judgedDate`, set at
+   * grading-begin) or created (`date`: a compile error never reaches
+   * grading-begin) in the window; each branch has its own index.
+   */
   async touchedBetween(
     from: Date,
     to: Date,
@@ -66,7 +70,10 @@ export class SubmissionEffectsRepository {
       .exec();
   }
 
-  /** A row whose repair failed goes to the back of the line (due from now), so failing rows cannot hold back the rest. */
+  /**
+   * A row whose repair failed goes to the back of the line (due from now), so
+   * failing rows cannot hold back the rest.
+   */
   async postponeEffectsDue(submissionId: string): Promise<void> {
     await this.submissions
       .updateOne(
@@ -76,7 +83,10 @@ export class SubmissionEffectsRepository {
       .exec();
   }
 
-  /** The oldest rows whose effects have been due since before `before` (read through the partial `effectsDueAt` index), as graded jobs. */
+  /**
+   * The oldest rows whose effects have been due since before `before` (read
+   * through the partial `effectsDueAt` index), as graded jobs.
+   */
   async effectsDueBefore(
     before: Date,
     limit: number,
@@ -93,7 +103,11 @@ export class SubmissionEffectsRepository {
     return rows.map(gradedJobOf);
   }
 
-  /** Deliberately S: it also answers for a deleted problem and returns `deletedAt`, so a grading that finishes after a delete is recognised and ignored (and `problem-rescore` still runs for it). */
+  /**
+   * Deliberately S: it also answers for a deleted problem and returns
+   * `deletedAt`, so a grading that finishes after a delete is recognised and
+   * ignored (and `problem-rescore` still runs for it).
+   */
   findProblem(problemId: string): Promise<EffectsProblem | null> {
     return this.problems
       .findById(problemId, {
@@ -107,7 +121,10 @@ export class SubmissionEffectsRepository {
       .exec();
   }
 
-  /** Legacy `calculate_points` data: per public, non-organisation-private problem the user's best points and whether some submission solved it. Grouped per problem first, so 10k submissions become one row per problem before the problem lookup. */
+  /**
+   * Grouped per problem before the problem lookup, so a user with many
+   * submissions stays cheap.
+   */
   async problemBests(userId: string): Promise<ProblemBest[]> {
     const rows = await this.submissions.aggregate<{
       maxPoints: number;
@@ -147,7 +164,11 @@ export class SubmissionEffectsRepository {
     }));
   }
 
-  /** Writes the user's points and returns what it replaced (null for a missing user), so the caller can tell whether the PP changed and for which organizations. */
+  /**
+   * Writes the user's points and returns what it replaced (null for a missing
+   * user), so the caller can tell whether the PP changed and for which
+   * organizations.
+   */
   async setUserPoints(
     userId: string,
     points: UserPoints,
@@ -168,7 +189,10 @@ export class SubmissionEffectsRepository {
     );
   }
 
-  /** Legacy `update_stats` counts over listed users: every submission, and the solved ones (`SOLVED_FILTER`, not legacy's "AC worth the problem's points") with their distinct users. Listed means `$nin` of the unlisted users' ids, read through the partial index: unlisted users are few (staff and test accounts), so the list stays small. A submission whose user has no `users` row counts as listed (legacy's join would drop it); only possible after a hard delete of a user. If they ever grow into the thousands, replace it with a `$lookup` of `users` on `user` filtered by `isUnlisted`. */
+  /**
+   * Counts listed users only. The unlisted ids are few, so `$nin` is cheap. If
+   * they grow to thousands, use a `$lookup` instead.
+   */
   async problemCounts(
     problemId: string,
   ): Promise<{ total: number; accepted: number; userCount: number }> {

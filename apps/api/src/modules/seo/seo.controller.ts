@@ -38,7 +38,9 @@ export class SeoController {
    * Read the sitemap index
    *
    * @remarks
-   * Public. Lists one sitemap per part of the site (static pages, problems, contests, posts, users) and per 10000 URLs. Only what a signed-out visitor may read is listed; cached for an hour.
+   * Public. Lists one sitemap per part of the site (static pages, problems,
+   * contests, posts, users) and per 10000 URLs. Only what a signed-out visitor
+   * may read is listed; cached for an hour.
    */
   @ApiTextResponse('application/xml')
   @Get('sitemap.xml')
@@ -71,7 +73,10 @@ export class SeoController {
    * Read the link-preview tags of a page
    *
    * @remarks
-   * Public. Returns a small HTML document with `og:` and `twitter:` tags for a problem, contest, blog post or user page, for link-preview bots that do not run the SPA. A page that does not exist or is not public gets the site's generic tags.
+   * Public. Returns a small HTML document with `og:` and `twitter:` tags for a
+   * problem, contest, blog post or user page, for link-preview bots that do not
+   * run the SPA. A page that does not exist or is not public gets the site's
+   * generic tags.
    */
   @ApiTextResponse('text/html')
   @Get('preview')

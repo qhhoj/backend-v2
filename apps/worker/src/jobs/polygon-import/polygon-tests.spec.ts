@@ -437,7 +437,8 @@ describe('planTests', () => {
     expect(timed(() => plan(manyTests(9000)))).toBeLessThan(
       timed(() => plan(manyTests(900))) * 40,
     );
-    // Ten times the groups in a dependency chain: the closure is quadratic (~100x) but capped; cubic (~1000x) would break this.
+    // Ten times the groups in a dependency chain: the closure is quadratic
+    // (~100x) but capped; cubic (~1000x) would break this.
     plan(chain(10));
     expect(timed(() => plan(chain(1000)))).toBeLessThan(
       timed(() => plan(chain(100))) * 300,

@@ -79,7 +79,7 @@ export class ProblemTestCase {
 export const ProblemTestCaseSchema =
   SchemaFactory.createForClass(ProblemTestCase);
 
-/** Legacy `ProblemData` + `ProblemTestCase` rows, embedded; file fields hold bare names inside `<PROBLEM_DATA_ROOT>/<code>/`. */
+/** File fields hold bare names inside `<PROBLEM_DATA_ROOT>/<code>/`. */
 @Schema({ _id: false })
 export class ProblemData {
   @Prop({ type: String, default: null }) archive!: string | null;
@@ -87,9 +87,15 @@ export class ProblemData {
   @Prop({ type: String, default: null }) customChecker!: string | null;
   @Prop({ type: String, default: null }) customGrader!: string | null;
   @Prop({ type: String, default: null }) customHeader!: string | null;
-  /** Headers a Polygon package ships (its own testlib.h included), stored beside its checker and interactor, which compile with them. */
+  /**
+   * Headers a Polygon package ships (its own testlib.h included), stored beside
+   * its checker and interactor, which compile with them.
+   */
   @Prop({ type: [String], default: [] }) helperHeaders!: string[];
-  /** An interactive problem also runs its checker on what the interactor wrote (Polygon's model); false keeps the legacy rule that the interactor alone decides. */
+  /**
+   * An interactive problem also runs the checker on the interactor's output.
+   * When false, the interactor alone decides.
+   */
   @Prop({ default: false }) interactiveChecker!: boolean;
   @Prop({ type: String, default: 'standard', enum: CHECKERS })
   checker!: Checker;
@@ -107,7 +113,10 @@ export class ProblemData {
 }
 export const ProblemDataSchema = SchemaFactory.createForClass(ProblemData);
 
-/** `pending` until the worker compiled the file on a judge; `unavailable` when no judge could (none online with `generate.compile`, or the run was lost). */
+/**
+ * `pending` until the worker compiled the file on a judge; `unavailable` when
+ * no judge could (none online with `generate.compile`, or the run was lost).
+ */
 export const SOURCE_CHECK_STATUSES = [
   'pending',
   'ok',
@@ -128,6 +137,11 @@ export class SourceCheck {
   /** Compile log of an `error`, reason of an `unavailable`; empty otherwise. */
   @Prop({ default: '' }) log!: string;
   @Prop({ type: Date, default: null }) checkedAt!: Date | null;
+  /**
+   * The `dataVersion` the check was queued for, because a new file can keep the
+   * same name. Absent on older rows.
+   */
+  @Prop({ type: Number }) dataVersion?: number;
 }
 export const SourceCheckSchema = SchemaFactory.createForClass(SourceCheck);
 

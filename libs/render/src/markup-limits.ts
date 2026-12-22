@@ -3,7 +3,10 @@ import { Parser } from 'htmlparser2';
 export interface MarkupLimits {
   maxTags: number;
   maxDepth: number;
-  /** `xml`: linear scan where `/>` closes any tag (SVG uploads). `html`: parsed by htmlparser2 itself, the copy sanitize-html uses (statements). */
+  /**
+   * `xml`: linear scan where `/>` closes any tag (SVG uploads). `html`: parsed
+   * by htmlparser2 itself, the copy sanitize-html uses (statements).
+   */
   mode: 'html' | 'xml';
 }
 
@@ -25,7 +28,10 @@ const VOID_TAGS = new Set([
 const TAG_NAME = /^[^ \t\n\f\r/>]+/;
 class LimitExceeded extends Error {}
 
-/** Same parser and options as the statement sanitizer, so the guard sees exactly the tree the sanitizer will walk. Counts opening tags only. */
+/**
+ * Same parser and options as the statement sanitizer, so the guard sees exactly
+ * the tree the sanitizer will walk. Counts opening tags only.
+ */
 function isHtmlWithinLimits(
   html: string,
   { maxTags, maxDepth }: MarkupLimits,
@@ -53,7 +59,10 @@ function isHtmlWithinLimits(
   }
 }
 
-/** Linear scan mirroring htmlparser2 in XML mode (any `<` not followed by space, tab, LF, FF, CR, `>`, `!` or `?` opens an element). The tag cap is the hard bound; depth is best-effort (`"/>"` inside attribute values can hide nesting). */
+/**
+ * Counts tags and depth in one linear pass. The tag cap is a hard bound, but
+ * `"/>"` in an attribute can hide depth.
+ */
 function isXmlWithinLimits(
   xml: string,
   { maxTags, maxDepth }: MarkupLimits,

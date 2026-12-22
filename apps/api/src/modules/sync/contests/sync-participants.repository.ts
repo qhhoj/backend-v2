@@ -10,7 +10,11 @@ import {
 } from '@libs/database';
 import type { Model } from 'mongoose';
 
-/** The writes of the sync API that the contest modules do not offer: the contestant list by username, and the conditional delete of an unstarted contest. */
+/**
+ * The writes of the sync API that the contest modules do not offer: the
+ * contestant list by username, and the conditional delete of an unstarted
+ * contest.
+ */
 @Injectable()
 export class SyncParticipantsRepository {
   constructor(
@@ -51,7 +55,11 @@ export class SyncParticipantsRepository {
       .exec();
   }
 
-  /** Tester submissions are history nobody asked to lose. Both collections are asked: a submission is stamped with its contest before its `contestSubmissions` row is written. */
+  /**
+   * Tester submissions are history nobody asked to lose. Both collections are
+   * asked: a submission is stamped with its contest before its
+   * `contestSubmissions` row is written.
+   */
   async hasSubmissions(contestId: string): Promise<boolean> {
     const [inContest, submitted] = await Promise.all([
       this.contestSubmissions.exists({ contest: contestId }).exec(),
@@ -60,7 +68,10 @@ export class SyncParticipantsRepository {
     return inContest !== null || submitted !== null;
   }
 
-  /** Deletes the contest row only while it is still owned by `clientId`, hidden and not started, in one conditional write, so a person publishing it meanwhile keeps it. False when the contest no longer qualified; the caller then removes what belongs to it (`ContestRemovalRepository.deleteOwnedRows`). */
+  /**
+   * One conditional delete, so a publish in parallel keeps the contest. If it
+   * returns true, the caller removes the contest's other rows.
+   */
   async deleteUnstarted(
     contestId: string,
     owner: { clientId: string; now: Date },

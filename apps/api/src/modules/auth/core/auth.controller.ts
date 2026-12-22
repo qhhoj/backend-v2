@@ -24,6 +24,7 @@ import {
 import type { AuthContext } from '@libs/auth';
 import { ENV, MINUTE_S } from '@libs/common';
 import type { ApiConfig } from '@libs/common';
+import { ImpersonationService } from '../impersonation/impersonation.service';
 import { AuthService } from './auth.service';
 import {
   FAILURE_IP_LIMIT,
@@ -44,6 +45,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly sessionResponses: SessionResponses,
     private readonly sessions: SessionService,
+    private readonly impersonation: ImpersonationService,
     @Inject(ENV) private readonly env: ApiConfig,
   ) {}
 
@@ -77,7 +79,11 @@ export class AuthController {
    * Get the current session and user
    *
    * @remarks
-   * Signed-in callers only (cookie session or API token); also served while a second factor or a password change is still pending. Returns the same shape as login: the user with their permission codenames and `adminCapabilities`, the CSRF token of the session, and the pending second-factor methods when `twoFactorRequired` is true.
+   * Signed-in callers only (cookie session or API token); also served while a
+   * second factor or a password change is still pending. Returns the same shape
+   * as login: the user with their permission codenames and `adminCapabilities`,
+   * the CSRF token of the session, and the pending second-factor methods when
+   * `twoFactorRequired` is true.
    * An API token has no session, so `csrfToken` is null for it.
    */
   @AllowBeforeTwoFactor()
@@ -91,7 +97,9 @@ export class AuthController {
    * Sign out of the current session
    *
    * @remarks
-   * Signed-in callers only. Destroys the current session on the server and clears the `__Host-qhhoj_session` cookie. Other sessions of the user stay valid. Returns 204.
+   * Signed-in callers only. Destroys the current session on the server and
+   * clears the `__Host-qhhoj_session` cookie. Other sessions of the user stay
+   * valid. Returns 204.
    */
   @AllowBeforeTwoFactor()
   @AllowPwnedPassword()
@@ -101,6 +109,7 @@ export class AuthController {
     @CurrentAuth() auth: AuthContext,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<void> {
+    await this.impersonation.recordEnd(auth);
     if (auth.sessionId) await this.sessions.destroy(auth.sessionId);
     clearSessionCookie(reply, this.env);
   }
@@ -109,7 +118,9 @@ export class AuthController {
    * Sign out of every session
    *
    * @remarks
-   * Browser session only (API tokens get 403) and not while impersonating. Destroys all sessions of the user, including the current one, revokes the API token and clears the cookie. Returns 204.
+   * Browser session only (API tokens get 403) and not while impersonating.
+   * Destroys all sessions of the user, including the current one, revokes the
+   * API token and clears the cookie. Returns 204.
    */
   @SessionOnly()
   @NoImpersonation()
@@ -127,8 +138,12 @@ export class AuthController {
    * Change the account password
    *
    * @remarks
-   * Browser session only, not while impersonating; reachable while the password is flagged as breached. Requires the current password; wrong attempts share the 10 in 15 minutes budget with other password confirmations (400 `invalid_credentials`, then 429 `rate_limited`).
-   * The new password must pass the password policy, differ from the current one and not appear in a known breach, otherwise 400 `validation_failed` with per-field issues on `newPassword`. All other sessions are signed out and the API token is revoked. A concurrent change gives 409 `conflict`. Returns 204.
+   * Needs a browser session, not while impersonating; a password flagged as
+   * breached does not block it. Requires the current password (400
+   * `invalid_credentials`, then 429 `rate_limited`). The new password must pass
+   * the policy, differ and be unbreached (400 `validation_failed`). Signs out
+   * all other sessions and revokes the API token. A concurrent change is 409
+   * `conflict`. Returns 204.
    */
   @SessionOnly()
   @NoImpersonation()
@@ -150,8 +165,14 @@ export class AuthController {
    * Create a new API token
    *
    * @remarks
-   * Browser session only, not while impersonating. Requires the current password; wrong attempts share the 10 in 15 minutes budget with other password confirmations (400 `invalid_credentials`, then 429 `rate_limited`).
-   * Issues a new personal API token for `Authorization: Bearer`, replacing the previous one, which stops working at once. The token is shown only in this response. A password change, a password reset and signing out everywhere revoke it.
+   * Browser session only, not while impersonating. Requires the current
+   * password; wrong attempts share the 10 in 15 minutes budget with other
+   * password confirmations (400 `invalid_credentials`, then 429
+   * `rate_limited`).
+   * Issues a new personal API token for `Authorization: Bearer`, replacing the
+   * previous one, which stops working at once. The token is shown only in this
+   * response. A password change, a password reset and signing out everywhere
+   * revoke it.
    */
   @SessionOnly()
   @NoImpersonation()

@@ -8,7 +8,6 @@ import {
   invalidField,
   RateLimitService,
 } from '@libs/common';
-import { isProblemRenamed } from '@libs/problems';
 import { rejectFile, saveMultipartFile } from '../../../shared/multipart';
 import type { ProblemDocument } from '../../core/problems.repository';
 import {
@@ -36,10 +35,9 @@ import type { UploadSession } from './upload-sessions.store';
 const noSuchUpload = () => new AppError('not_found', 404, 'No such upload');
 
 /**
- * A test-data archive sent in chunks: create a session, send each chunk, read what the server holds to resume, then
- * complete, which assembles the chunks, checks size and sha256, and hands the file to the archive upload's own tail
- * (`commitStagedArchive`: zip check, storage and credits, the data lock). Every call needs the archive upload's rights;
- * a session belongs to the user and problem it was created for.
+ * Test data sent in chunks, which `commitStagedArchive` checks and stores after
+ * assembly. Every call needs the archive upload rights, and a session belongs
+ * to one user and problem.
  */
 @Injectable()
 export class ChunkedUploadsService {
@@ -57,7 +55,11 @@ export class ChunkedUploadsService {
     private readonly stored: StoredUploads,
   ) {}
 
-  /** Spends one upload of the user's budget and checks storage and credits up front; credits are only charged at complete. Sweeps the parts of sessions that are gone. */
+  /**
+   * Spends one upload of the user's budget and checks storage and credits up
+   * front; credits are only charged at complete. Sweeps the parts of sessions
+   * that are gone.
+   */
   async create(
     auth: AuthContext,
     code: string,
@@ -78,7 +80,10 @@ export class ChunkedUploadsService {
     return this.responseOf(session, []);
   }
 
-  /** Stores chunk `index` (multipart `file`, exactly its length); a resend replaces it. The session is read again under its lock, so a chunk never lands after complete or cancel, and a 409 `busy` spends no chunk budget. */
+  /**
+   * A resend replaces the chunk. The session is read again under its lock, so
+   * no chunk lands after complete or cancel, and a 409 `busy` spends no budget.
+   */
   async putChunk(
     auth: AuthContext,
     target: { code: string; id: string; index: number },
@@ -123,14 +128,8 @@ export class ChunkedUploadsService {
   }
 
   /**
-   * Answers like the single archive upload. Already stored (see `storedState`) answers the stored data and charges
-   * nothing, so a complete retried after a lost answer, a lost marker or a restart never stores twice. Every chunk must
-   * be received and one upload of the budget spent before the stored check, which may hash the stored archive; the hit
-   * is given back when the answer is "stored". Otherwise it gives back a charge a previous complete still holds (the
-   * process died inside its write), joins and checks the chunks, and stores them pinned to the data version it read: a
-   * write that lands meanwhile, including a second complete after a lost lock, makes this one 409 `conflict` (refunded
-   * if it had spent). A size or sha256 mismatch, or a refused zip, drops the session (nothing charged); any other
-   * refusal keeps the chunks, so complete can be retried.
+   * Answers like the single archive upload, and a repeat of a stored one answers the same without a charge.
+   * Wrong bytes or a refused zip end the session; after any other refusal, complete can be retried.
    */
   async complete(
     auth: AuthContext,
@@ -164,7 +163,10 @@ export class ChunkedUploadsService {
     return answer;
   }
 
-  /** Under the session's lock: a chunk or complete running is 409 `busy`, so a cancel never answers while a complete may still store. A stored upload (the same durable check as complete, made only when every chunk is received) can no longer be cancelled (404) and is marked completed, so a repeated cancel reads no file; dropping it gives back a charge a crashed complete still holds. */
+  /**
+   * A stored upload cannot be cancelled (404). A running chunk or complete
+   * gives 409 `busy`.
+   */
   async cancel(
     auth: AuthContext,
     target: { code: string; id: string },
@@ -199,7 +201,10 @@ export class ChunkedUploadsService {
     await this.sessions.markCompleted(session);
   }
 
-  /** Under the session's lock: whether the upload is stored (marked completed, or durably: `isStored`), and the data version read for it. */
+  /**
+   * Under the session's lock: whether the upload is stored (marked completed,
+   * or durably: `isStored`), and the data version read for it.
+   */
   private async storedState(
     problem: ProblemDocument,
     session: UploadSession,
@@ -227,7 +232,10 @@ export class ChunkedUploadsService {
     }
   }
 
-  /** Hands the verified file to the archive upload's tail; a refused zip ends the session, since the same bytes can never pass. */
+  /**
+   * Hands the verified file to the archive upload's tail; a refused zip ends
+   * the session, since the same bytes can never pass.
+   */
   private async commitVerified(
     auth: AuthContext,
     problem: ProblemDocument,
@@ -247,7 +255,10 @@ export class ChunkedUploadsService {
     }
   }
 
-  /** The archive is stored and charged: a failed cleanup is only logged, the sweep removes the parts once the session expires. */
+  /**
+   * The archive is stored and charged: a failed cleanup is only logged, the
+   * sweep removes the parts once the session expires.
+   */
   private async removePartsAfterStore(id: string): Promise<void> {
     try {
       await this.parts.remove(id);
@@ -258,17 +269,12 @@ export class ChunkedUploadsService {
     }
   }
 
-  /** The chunks in one `stageUpload` file, refused (and the session dropped) unless they are the announced file; a part lost on disk is 409 `chunks_missing` and must be sent again. A problem renamed meanwhile also drops the session (409 issue `problem_renamed`): it can only be resumed under the old code. */
+  /** The chunks joined in one staged file; the session ends when they are not the announced file. */
   private async assembleVerified(
     problem: ProblemDocument,
     session: UploadSession,
   ): Promise<string> {
-    const staged = await this.store
-      .stageUpload(problem)
-      .catch(async (error: unknown) => {
-        if (isProblemRenamed(error)) await this.drop(session);
-        throw error;
-      });
+    const staged = await this.store.stageUpload(problem);
     try {
       const { bytes, sha256 } = await this.parts.assemble(
         session.id,
@@ -317,7 +323,10 @@ export class ChunkedUploadsService {
       );
   }
 
-  /** The session behind `id`, only for its creator on the problem it was created for, who still has the upload rights; anything else is 404. */
+  /**
+   * The session behind `id`, only for its creator on the problem it was created
+   * for, who still has the upload rights; anything else is 404.
+   */
   private async ownSession(
     auth: AuthContext,
     target: { code: string; id: string },
@@ -343,7 +352,11 @@ export class ChunkedUploadsService {
     return session;
   }
 
-  /** Ends the session: gives back a charge a crashed complete still holds, then Redis, then the parts (once the session is gone, the sweep removes parts a failed `rm` left). */
+  /**
+   * Ends the session: gives back a charge a crashed complete still holds, then
+   * Redis, then the parts (once the session is gone, the sweep removes parts a
+   * failed `rm` left).
+   */
   private async drop(session: UploadSession): Promise<void> {
     await this.charges.giveBack(session.id);
     await this.sessions.remove(session);

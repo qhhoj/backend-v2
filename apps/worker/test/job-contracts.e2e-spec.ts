@@ -23,7 +23,10 @@ const fakePandoc = {
   texToMarkdown: (tex: string) => Promise.resolve(tex),
 };
 
-/** Jobs written by the release before this one (captured from its producers) and still in Redis at the restart: the new consumers run them. */
+/**
+ * Jobs the previous release left in Redis at the restart must run on the new
+ * consumers.
+ */
 describe('jobs queued by the previous release', () => {
   const { ids, jobs } = mainJobs;
   const queued = (queue: string) => jobs.filter((job) => job.queue === queue);
@@ -91,7 +94,10 @@ describe('jobs queued by the previous release', () => {
   });
   afterAll(() => worker.teardown());
 
-  /** Completed jobs are removed at once (`JOB_RETENTION`), so a settled queue counts nothing; a retry would sit in `delayed` past waitUntil's 5 s. */
+  /**
+   * Completed jobs are removed at once (`JOB_RETENTION`), so a settled queue
+   * counts nothing; a retry would sit in `delayed` past waitUntil's 5 s.
+   */
   const jobCount = async (queueName: string) => {
     const queue = new Queue(queueName, { connection: { url: TEST_REDIS_URL } });
     const counts = await queue.getJobCounts(
@@ -144,7 +150,10 @@ describe('jobs queued by the previous release', () => {
   });
 });
 
-/** The contest and community jobs the previous release wrote (captured from its api routes and producers), its schedulers and its global limits: the new worker keeps the schedulers and limits, and completes every job. */
+/**
+ * Contest and community jobs, schedulers and limits of the previous release
+ * must keep working on the new worker.
+ */
 describe('contest and community jobs queued by the previous release', () => {
   const { ids, jobs, flags, schedulers, queues } = mainJobs;
   const end = new Date(mainJobs.end);
@@ -310,7 +319,10 @@ describe('contest and community jobs queued by the previous release', () => {
   });
 });
 
-/** The problem jobs the previous release wrote (captured from its api and worker producers), and its problem schedulers: the new worker keeps the schedulers, runs every job, and fails a sync with the reason both releases' api read. */
+/**
+ * Problem jobs and schedulers of the previous release must keep working. A
+ * failed sync must give the reason both releases' api read.
+ */
 describe('problem jobs queued by the previous release', () => {
   const { ids, jobs, schedulers, queues } = problemJobsFixture;
   const connection = { url: TEST_REDIS_URL };

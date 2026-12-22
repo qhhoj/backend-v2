@@ -12,6 +12,7 @@ export * from './interceptors/response.interceptor';
 export * from './pipes/refuse-null-fields.pipe';
 export * from './pipes/validation.pipe';
 export * from './bootstrap';
+export * from './storage/uploads';
 export * from './env/config-parts';
 export * from './env/env';
 export * from './env/ip-allowlist';
@@ -36,6 +37,7 @@ export * from './storage/paths';
 export * from './storage/storage.service';
 export * from './storage/storage.module';
 export * from './text/control-characters';
+export * from './text/contains-text';
 export * from './text/escape-regexp';
 export * from './text/excerpt';
 export * from './text/escape';
@@ -43,7 +45,12 @@ export * from './text/csv';
 export * from './text/clip-bytes';
 export * from './log-levels';
 export * from './data-export-state';
-export { withRedisLock } from './redis/redis-lock';
+export {
+  newLockToken,
+  releaseLock,
+  tryLock,
+  withRedisLock,
+} from './redis/redis-lock';
 export * from './redis/redis-coalesce';
 export * from './collections/unique';
 export * from './collections/chunked';
@@ -54,14 +61,12 @@ export * from './time/time-zone';
 export * from './time/time-units';
 export * from './time/window-name';
 export * from './size/size-units';
-export * from './openapi/api-has-more-response';
 export * from './openapi/api-paginated-response';
 export * from './openapi/has-more-page-meta.response';
 export * from './openapi/envelope-responses';
 export * from './text/canonical-json';
 export * from './openapi/page-meta.response';
 export * from './openapi/cursor-page-meta.response';
-export * from './openapi/api-cursor-response';
 export * from './openapi/api-text-response';
 export * from './openapi/error.response';
 export * from './openapi/render-preview.response';

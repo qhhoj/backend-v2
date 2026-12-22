@@ -26,6 +26,9 @@ import {
 import type { Catalog, TestSession } from './problem-fixtures';
 import { dataOf, seedSubmission } from './submission-fixtures';
 import { createOrganization } from './organization-fixtures';
+import type Redis from 'ioredis';
+import { REDIS } from '@libs/common';
+import { ContestsRepository } from '../src/modules/contests/core/contests.repository';
 import { ContestEditFieldsService } from '../src/modules/contests/editing/contest-edit-fields.service';
 import { errorCode, setupApiTest } from './setup';
 import type { ApiTest } from './setup';
@@ -254,7 +257,7 @@ describe('contest CRUD', () => {
           .issues,
       ).toEqual([expect.objectContaining({ code: 'contest_too_long' })]);
       await create('longCreator', long).expect(201);
-      // 14 days and 23 hours still count as 14 (legacy `timedelta.days`).
+      // 14 days and 23 hours still count as 14, because only whole days count.
       await create('creator', {
         ...long,
         endTime: hoursFromNow(1 + 14 * 24 + 23).toISOString(),
@@ -444,7 +447,7 @@ describe('contest CRUD', () => {
         isRated: true,
       });
       const future = await createContest(api, {
-        name: 'Future Cup',
+        name: 'Future Cup Đồng Đội',
         startTime: hoursFromNow(5),
         endTime: hoursFromNow(6),
         tags: [tag],
@@ -465,6 +468,7 @@ describe('contest CRUD', () => {
       expect(await keysOf('&rated=true')).toEqual([live.key]);
       expect(await keysOf('&search=fUtUrE')).toEqual([future.key]);
       expect(await keysOf('&q=fUtUrE')).toEqual([future.key]);
+      expect(await keysOf('&search=dong%20doi')).toEqual([future.key]);
       // q and search both apply; neither reaches the hidden contest.
       expect(await keysOf('&q=Cup&search=fut')).toEqual([future.key]);
       expect(await keysOf('&q=Hidden')).toEqual([]);
@@ -839,10 +843,62 @@ describe('contest CRUD', () => {
       expect(jobs.map((job) => job.data.contestId)).toEqual(
         Array(4).fill(contest._id),
       );
-      // The new format's defaults replace the old config.
+      // The new format's defaults replace the previous config.
       expect(
         (await api.contests.findById(contest._id).lean())!.formatConfig,
       ).toEqual({ penalty: 20 });
+    });
+
+    it('keeps the rescore of a stored scoring edit when Redis fails after the save', async () => {
+      const contest = await createContest(api, {
+        authors: [users.creator._id],
+      });
+      const failing = jest
+        .spyOn(api.app.get<Redis>(REDIS), 'multi')
+        .mockImplementationOnce(() => {
+          throw new Error('Redis is away');
+        });
+      await patch('creator', contest.key, { pointsPrecision: 1 });
+      failing.mockRestore();
+      expect(
+        (await rescores.getJobs(['waiting'])).map((job) => job.data.contestId),
+      ).toEqual([contest._id]);
+    });
+
+    it('stores no scoring edit whose rescore cannot be queued', async () => {
+      const contest = await createContest(api, {
+        authors: [users.creator._id],
+      });
+      const failing = jest
+        .spyOn(rescores, 'add')
+        .mockRejectedValueOnce(new Error('Redis is away'));
+      await patch('creator', contest.key, { pointsPrecision: 1 }).expect(500);
+      failing.mockRestore();
+      expect(
+        (await api.contests.findById(contest._id).lean())!.pointsPrecision,
+      ).toBe(contest.pointsPrecision);
+    });
+
+    it('refuses an edit of the start when another editor moved the end meanwhile', async () => {
+      const contest = await createContest(api, {
+        authors: [users.creator._id],
+        startTime: hoursFromNow(8),
+        endTime: hoursFromNow(12),
+      });
+      const repository = api.app.get(ContestsRepository);
+      const update = repository.update.bind(repository);
+      const overtaken = jest
+        .spyOn(repository, 'update')
+        .mockImplementationOnce(async (...args) => {
+          await update(contest._id, { endTime: hoursFromNow(10) });
+          return update(...args);
+        });
+      await patch('creator', contest.key, {
+        startTime: hoursFromNow(11).toISOString(),
+      })
+        .expect(409)
+        .expect(errorCode('conflict'));
+      overtaken.mockRestore();
     });
 
     it('queues a rescore when the contest times move', async () => {
@@ -928,6 +984,36 @@ describe('contest CRUD', () => {
       );
     });
 
+    it('refuses to leave final_submission when a pending submission arrives during the save', async () => {
+      const contest = await createContest(api, {
+        authors: [users.creator._id],
+        formatName: 'final_submission',
+        formatConfig: { autoJudge: true },
+      });
+      const repository = api.app.get(ContestsRepository);
+      const update = repository.update.bind(repository);
+      const arriving = jest
+        .spyOn(repository, 'update')
+        .mockImplementationOnce(async (...args) => {
+          await seedSubmission(api, {
+            user: users.plain._id,
+            problem: problems.open._id,
+            language: catalog.languages.cpp,
+            contest: contest._id,
+            status: 'PD',
+            result: null,
+          });
+          return update(...args);
+        });
+      await patch('creator', contest.key, { formatName: 'ioi' })
+        .expect(409)
+        .expect(errorCode('conflict'));
+      arriving.mockRestore();
+      expect(
+        (await api.contests.findById(contest._id).lean())!.formatName,
+      ).toBe('final_submission');
+    });
+
     it('lets final_submission be left once only rejected PD rows remain', async () => {
       const contest = await createContest(api, {
         authors: [users.creator._id],
@@ -998,6 +1084,21 @@ describe('contest CRUD', () => {
       expect(
         (await api.submissions.findById(virtualId).lean())!.lockedAfter,
       ).toBeNull();
+      // A copy that fails is repeated by saving the same lock again.
+      const moved = hoursFromNow(20);
+      const relock = () =>
+        authed(api.http().patch(contestUrl(contest.key)), session).send({
+          lockedAfter: moved.toISOString(),
+        });
+      const failing = jest
+        .spyOn(api.app.get(ContestsRepository), 'propagateLock')
+        .mockRejectedValueOnce(new Error('Mongo is away'));
+      await relock().expect(500);
+      failing.mockRestore();
+      await relock().expect(200);
+      expect(
+        (await api.submissions.findById(liveId).lean())!.lockedAfter,
+      ).toEqual(moved);
       await patch('creator', contest.key, { lockedAfter: null }).expect(403);
     });
   });

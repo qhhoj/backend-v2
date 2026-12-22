@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { escapeRegExp } from '@libs/common';
+import { containsText } from '@libs/common';
 import { CI, Organization, uuidStr, findPage } from '@libs/database';
 import type { FilterQuery, HydratedDocument, Model } from 'mongoose';
 
 export type OrganizationDocument = HydratedDocument<Organization>;
 
-/** Case-insensitive literal substring over name, short name and slug: the one organization text search. */
+/** The name, short name or slug contains the text: the one organization search. */
 export const organizationSearchFilter = (
   search: string,
 ): FilterQuery<Organization> => {
-  const pattern = new RegExp(escapeRegExp(search), 'i');
+  const pattern = containsText(search);
   return {
     $or: ['name', 'shortName', 'slug'].map((field) => ({ [field]: pattern })),
   };
@@ -26,7 +26,10 @@ export class OrganizationsRepository {
     private readonly organizations: Model<Organization>,
   ) {}
 
-  /** Organization delete only: a deleted organization keeps its slug, so the delete can be repeated to finish an interrupted unlink. */
+  /**
+   * Organization delete only: a deleted organization keeps its slug, so the
+   * delete can be repeated to finish an interrupted unlink.
+   */
   findBySlugIncludingDeleted(
     slug: string,
   ): Promise<OrganizationDocument | null> {
@@ -100,6 +103,13 @@ export class OrganizationsRepository {
     return rows.map((row) => uuidStr(row._id));
   }
 
+  async administersAny(
+    userId: string,
+    organizationIds: readonly string[],
+  ): Promise<boolean> {
+    return this.exists({ _id: { $in: organizationIds }, adminIds: userId });
+  }
+
   /** Through `{adminIds}`. */
   countAdminRoles(userId: string): Promise<number> {
     return this.organizations
@@ -117,7 +127,11 @@ export class OrganizationsRepository {
       .exec();
   }
 
-  /** Drops `userId` from the administrators only while another one remains, in one write (two last admins leaving at once cannot both go). False when nothing changed. */
+  /**
+   * Drops `userId` from the administrators only while another one remains, in
+   * one write (two last admins leaving at once cannot both go). False when
+   * nothing changed.
+   */
   async removeAdminUnlessLast(id: string, userId: string): Promise<boolean> {
     const { modifiedCount } = await this.organizations
       .updateOne(

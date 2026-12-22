@@ -12,6 +12,7 @@ import { DEFAULT_BIT_ROAM, uuidStr } from '@libs/database';
 import type { User } from '@libs/database';
 import { SettingsService } from '@libs/settings';
 import { OrganizationAccess } from '../../organizations/core/organization-access';
+import { OrganizationAdminsService } from '../../organizations/core/organization-admins.service';
 import { OrganizationMembersRepository } from '../../organizations/core/organization-members.repository';
 import { OrganizationPointsService } from '../../organizations/core/organization-points.service';
 import { OrganizationsService } from '../../organizations/core/organizations.service';
@@ -49,6 +50,7 @@ export class ProfileService {
     private readonly users: UsersRepository,
     private readonly organizations: OrganizationsRepository,
     private readonly organizationsService: OrganizationsService,
+    private readonly admins: OrganizationAdminsService,
     private readonly members: OrganizationMembersRepository,
     private readonly points: OrganizationPointsService,
     private readonly languages: LanguagesQuerier,
@@ -62,7 +64,10 @@ export class ProfileService {
     );
   }
 
-  /** Legacy `edit_profile`/`ProfileForm`, without adding organizations (legacy let users self-join private ones here). */
+  /**
+   * Can only reorder organizations, not add them, so nobody can join a private
+   * one this way.
+   */
   async update(
     principal: Principal,
     dto: UpdateProfileDto,
@@ -76,8 +81,8 @@ export class ProfileService {
       ...bitRoamChange(bitRoam),
       ...this.firstNameChange(principal, user, firstName),
     };
-    this.assertAppearanceUnlocked(principal, user, dto);
-    this.assertReferences(user, dto);
+    this.assertOrganizationOrderUnlocked(principal, user, dto);
+    this.assertKnownLanguage(dto);
     Object.assign(changes, await this.aboutChange(principal, user, about));
     if (organizations !== undefined)
       await this.reorder(
@@ -93,7 +98,10 @@ export class ProfileService {
     );
   }
 
-  /** Returns the trimmed name when it differs from the stored one. Throws in official contest mode when it differs. Pure otherwise. */
+  /**
+   * Returns the trimmed name when it differs from the stored one. Throws in
+   * official contest mode when it differs. Pure otherwise.
+   */
   private firstNameChange(
     principal: Principal,
     user: UserDocument,
@@ -105,7 +113,10 @@ export class ProfileService {
     return { firstName: trimmed };
   }
 
-  /** Returns `about` with its rendered HTML when it differs from the stored text. Throws in official contest mode, below the interaction threshold, or over the rate limit, when it differs; a body the renderer refuses spends its hit too. */
+  /**
+   * Nothing changes when `about` is the stored text. A body that the renderer
+   * refuses spends its rate-limit hit too.
+   */
   private async aboutChange(
     principal: Principal,
     user: UserDocument,
@@ -127,8 +138,12 @@ export class ProfileService {
     return { about, aboutHtml: renderField(about, 'user', 'about') };
   }
 
-  /** The order of organizations is part of how a user appears on the boards, so it freezes with `about` and the name. Resending the stored value is not a change. */
-  private assertAppearanceUnlocked(
+  /**
+   * The order of organizations is part of how a user appears on the boards, so
+   * it freezes with `about` and the name. Resending the stored value is not a
+   * change.
+   */
+  private assertOrganizationOrderUnlocked(
     principal: Principal,
     user: UserDocument,
     dto: UpdateProfileDto,
@@ -139,13 +154,12 @@ export class ProfileService {
     if (isOrderChanged) assertNotLockedByOfficialMode(this.settings, principal);
   }
 
-  /** Throws a 400 for an unknown language. */
-  private assertReferences(user: UserDocument, dto: UpdateProfileDto): void {
+  private assertKnownLanguage(dto: UpdateProfileDto): void {
     if (dto.languageId !== undefined && !this.languages.has(dto.languageId))
       throw invalidField('languageId', 'Unknown language.', 'unknown_language');
   }
 
-  /** Legacy removed `about` and `first_name` from the form in official contest mode; superusers still edit. */
+  /** Profile text is locked in official contest mode, except for superusers. */
   private refuseInOfficialContest(principal: Principal): void {
     if (officialModeLocks(this.settings, principal))
       throw new AppError(
@@ -167,27 +181,26 @@ export class ProfileService {
         'organizations_not_editable',
       );
     const dropped = current.filter((id) => !next.includes(id));
-    const administered = (await this.organizations.findByIds(dropped)).filter(
-      (organization) =>
-        OrganizationAccess.isAdmin(
-          principal,
-          OrganizationAccess.accessView(organization),
-        ),
-    );
-    if (administered.length)
-      throw new AppError(
-        'conflict',
-        409,
-        'Admins cannot leave their organization',
-      );
-    if (
-      !(await this.members.reorderIfUnchanged(principal.userId, current, next))
-    )
-      throw new AppError(
-        'conflict',
-        409,
-        'Your memberships changed meanwhile; try again',
-      );
+    await this.admins.exclusively(async () => {
+      if (await this.organizations.administersAny(principal.userId, dropped))
+        throw new AppError(
+          'conflict',
+          409,
+          'Admins cannot leave their organization',
+        );
+      if (
+        !(await this.members.reorderIfUnchanged(
+          principal.userId,
+          current,
+          next,
+        ))
+      )
+        throw new AppError(
+          'conflict',
+          409,
+          'Your memberships changed meanwhile; try again',
+        );
+    });
     await this.points.refresh(dropped);
   }
 

@@ -2,7 +2,10 @@ import type { Model } from 'mongoose';
 import { toUuid, uuidStr } from '@libs/database';
 import type { Problem } from '@libs/database';
 
-/** Bytes per organization over its private problems (test data plus the uploaded PDF statement and material), grouped by the FIRST listed organization (the one charged). Deleted-but-not-purged problems count (the data is still on disk); a purged tombstone holds none. Organizations with nothing are absent from the map. */
+/**
+ * Charged to the first listed organization. Deleted but not yet purged problems
+ * count, because their data is still on disk.
+ */
 export async function sumStoredBytesByOrganization(
   problems: Model<Problem>,
   organizationIds: readonly string[],

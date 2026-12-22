@@ -19,7 +19,10 @@ const HEADER = [
 ];
 const BATCH = 1000;
 
-/** Legacy `export_logs`, streamed: a cursor in batches of 1000 rows, at most 100000 rows, every cell spreadsheet-safe (`csvLine`). */
+/**
+ * Streams the export through a cursor, with a row limit. Every cell is safe to
+ * open in a spreadsheet.
+ */
 @Injectable()
 export class ActivityExportService {
   constructor(

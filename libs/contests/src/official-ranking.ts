@@ -18,7 +18,7 @@ const number = (value: string, what: string): number => {
   return parsed;
 };
 
-/** Legacy `parse_csv_ranking` (CMS export). */
+/** Parses the ranking CSV that CMS exports. */
 export function parseOfficialRanking(csv: string): {
   problems: string[];
   rows: OfficialRankingRow[];

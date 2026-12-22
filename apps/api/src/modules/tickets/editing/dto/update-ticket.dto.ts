@@ -34,6 +34,9 @@ export class UpdateTicketDto {
   @IsString()
   @Length(1, TICKET_TITLE_MAX_LENGTH)
   title?: string;
-  /** Code of the problem to link the ticket to instead (legacy admin relink); `change_ticket` only. */
+  /**
+   * Code of the problem to link the ticket to instead; needs
+   * `judge.change_ticket`.
+   */
   @IsOptional() @IsString() @MaxLength(32) problem?: string;
 }

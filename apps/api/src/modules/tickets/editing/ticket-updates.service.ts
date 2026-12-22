@@ -30,10 +30,8 @@ interface UpdateAftermath {
 }
 
 /**
- * Legacy `TicketStatusChangeView` and `TicketNotesEditView` as one PATCH.
- * Every permission and every username is checked before the single `updateOne`, so a refused request writes nothing.
- * The state change and its timeline entries go out in that one write.
- * No mute check: muting blocks filing and writing messages (`TicketGateService`), not closing or editing notes.
+ * All permissions and usernames are checked before the one write, so a refused
+ * request writes nothing. Muted users may still close tickets and edit notes.
  */
 @Injectable()
 export class TicketUpdatesService {
@@ -63,6 +61,7 @@ export class TicketUpdatesService {
       isContributive: ticket.isContributive,
       assignees: view.assignees,
       title: ticket.title,
+      notes: ticket.notes,
       linkedItem: ticket.linkedItem,
     };
     const timeline = timelineEventsOf({
@@ -79,14 +78,7 @@ export class TicketUpdatesService {
       );
     await this.recordMove(principal, ticket, changes);
     await this.afterUpdate({ principal, ticket, view, changes });
-    const fresh = (await this.tickets.findById(ticketId, {
-      withMessages: true,
-    }))!;
-    return this.responses.detail(
-      principal,
-      fresh,
-      await this.context.accessView(fresh),
-    );
+    return this.responses.freshDetail(principal, ticketId);
   }
 
   private assertAllowed(
@@ -123,7 +115,8 @@ export class TicketUpdatesService {
       dto.isContributive !== ticket.isContributive
     )
       changes.isContributive = dto.isContributive;
-    if (dto.notes !== undefined) changes.notes = dto.notes;
+    if (dto.notes !== undefined && dto.notes !== ticket.notes)
+      changes.notes = dto.notes;
     if (dto.assignees !== undefined)
       changes.assignees = await this.assigneeIds(dto.assignees);
     if (dto.title !== undefined && dto.title !== ticket.title)
@@ -142,7 +135,10 @@ export class TicketUpdatesService {
     return changes;
   }
 
-  /** A ticket moved to a problem outside the contest it was filed from leaves that contest (its editors stop reading it). */
+  /**
+   * A ticket moved to a problem outside the contest it was filed from leaves
+   * that contest (its editors stop reading it).
+   */
   private async staysInContest(
     ticket: TicketDocument,
     problemId: string,
@@ -165,7 +161,10 @@ export class TicketUpdatesService {
     return { type: 'problem', id: uuidStr(problem._id) };
   }
 
-  /** A retitle or relink has no timeline entry: a `ticket` revision keeps who did it and the old title or link (a general ticket's issue row stays, so its url is not lost). */
+  /**
+   * A retitle or relink has no timeline entry, so a revision keeps who did it
+   * and the old value.
+   */
   private async recordMove(
     principal: Principal,
     ticket: TicketDocument,
@@ -193,7 +192,10 @@ export class TicketUpdatesService {
       });
   }
 
-  /** Everything told about the change once it is stored: the SSE feed, the creator's contribution points and the inboxes. */
+  /**
+   * Everything told about the change once it is stored: the SSE feed, the
+   * creator's contribution points and the inboxes.
+   */
   private async afterUpdate({
     principal,
     ticket,

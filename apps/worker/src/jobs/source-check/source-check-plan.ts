@@ -5,7 +5,7 @@ import { CHECKER_LANGUAGE_BY_EXTENSION, extensionOf } from '@libs/problems';
 import type { SourceCheckJob } from '@libs/problems';
 import type { GenerationEnd } from '../polygon-import/test-generation.service';
 
-/** Never run in a compile check, but the plan carries limits; these match the generators'. */
+/** A compile check runs nothing, but the plan needs limits. */
 const UNUSED_LIMITS: ProgramLimits = {
   timeS: 10,
   wallS: 20,
@@ -26,7 +26,11 @@ export type StoredHeaders = Partial<
   Pick<ProblemData, 'customHeader' | 'helperHeaders'>
 >;
 
-/** The headers bundled beside the checked source: a checker compiles with the problem's uploaded header too (`customCheckerHeadersOf`), an interactor only with a package's. */
+/**
+ * The headers bundled beside the checked source: a checker compiles with the
+ * problem's uploaded header too (`customCheckerHeadersOf`), an interactor only
+ * with a package's.
+ */
 export const headersOf = (
   kind: SourceCheckJob['kind'],
   data: StoredHeaders = {},
@@ -35,7 +39,7 @@ export const headersOf = (
     ? customCheckerHeadersOf(data)
     : (data.helperHeaders ?? []);
 
-/** The compile-only plan for one uploaded checker or interactor, or null when the judge has no compiler for its extension. */
+/** Null when the judge has no compiler for the file's extension. */
 export function compileCheckPlan({
   kind,
   file,
@@ -61,6 +65,9 @@ export function compileCheckPlan({
   };
 }
 
+/** What a check row takes from a finished check. */
+export type CheckResult = Pick<SourceCheck, 'status' | 'log' | 'checkedAt'>;
+
 const UNAVAILABLE: Record<
   Exclude<GenerationEnd['kind'], 'done' | 'failed'>,
   string
@@ -72,13 +79,8 @@ const UNAVAILABLE: Record<
 };
 
 /** What a finished run means for the editor: a compile error is the teacher's to fix, anything else is the judges'. */
-export function checkOf(
-  end: GenerationEnd,
-  file: string,
-  now = new Date(),
-): SourceCheck {
-  const check = (status: SourceCheck['status'], log = ''): SourceCheck => ({
-    file,
+export function checkOf(end: GenerationEnd, now = new Date()): CheckResult {
+  const check = (status: SourceCheck['status'], log = ''): CheckResult => ({
     status,
     log: log.slice(0, MAX_LOG_CHARS),
     checkedAt: now,

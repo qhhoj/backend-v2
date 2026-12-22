@@ -7,7 +7,10 @@ import { ContestKeyParamDto } from '../core/dto/contest-params.dto';
 import { FeedLineResponse } from './dto/feed-frame.response';
 import { FeedStreamService } from './feed-stream.service';
 
-/** Under the events prefix: nginx serves it unbuffered with a long read timeout (decisions.md). */
+/**
+ * The path is under the events prefix, where nginx does not buffer and allows a
+ * long read.
+ */
 @ApiTags('Live events')
 @Controller('api/internal/events/contests')
 export class FeedStreamController {
@@ -17,13 +20,12 @@ export class FeedStreamController {
    * Stream the event feed of a contest
    *
    * @remarks
-   * The feed as `application/x-ndjson`: the snapshot first, then new events as
-   * one JSON line each, re-checked every 10 seconds. Authenticated with HTTP
-   * Basic like the snapshot. A blank line is sent every 30 seconds as keep-
-   * alive, and the stream ends when the key stops qualifying or builds keep
-   * failing; reconnect to continue. At most two streams per key (429
-   * `rate_limited`); 409 `feed_too_large_for_stream` for contests that are too
-   * large, poll the snapshot instead.
+   * Needs a feed key with HTTP Basic, like the snapshot. Sends
+   * `application/x-ndjson`: the snapshot, then new events, one JSON line each,
+   * checked every 10 seconds. A blank line comes every 30 seconds. Reconnect
+   * when the stream ends. At most two streams per key (429 `rate_limited`). A
+   * contest that is too large gives 409 `feed_too_large_for_stream`, so poll
+   * the snapshot.
    */
   @Public()
   @ApiNdjsonStream(FeedLineResponse)

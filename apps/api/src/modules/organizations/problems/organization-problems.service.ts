@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Principal } from '@libs/auth';
 import {
   AppError,
-  escapeRegExp,
+  containsText,
   invalidField,
   Paginated,
   unique,
@@ -25,7 +25,7 @@ import { OrganizationProblemResponse } from './dto/organization-problem.response
 import { OrganizationProblemsRepository } from './organization-problems.repository';
 
 const searchClause = (text: string): FilterQuery<Problem> => {
-  const pattern = new RegExp(escapeRegExp(text), 'i');
+  const pattern = containsText(text);
   return { $or: [{ code: pattern }, { name: pattern }] };
 };
 
@@ -42,7 +42,10 @@ export class OrganizationProblemsService {
     private readonly tags: ProblemTagsRepository,
   ) {}
 
-  /** Members and administrators; the rows are the organization's problems the viewer could already see. Archived ones are hidden unless asked for. */
+  /**
+   * Members and administrators; the rows are the organization's problems the
+   * viewer could already see. Archived ones are hidden unless asked for.
+   */
   async list(
     principal: Principal,
     slug: string,
@@ -50,10 +53,7 @@ export class OrganizationProblemsService {
   ): Promise<Paginated<OrganizationProblemResponse>> {
     const organization = await this.organizations.bySlug(slug);
     const view = OrganizationAccess.accessView(organization);
-    if (
-      !OrganizationAccess.isMember(principal, view.id) &&
-      !OrganizationAccess.canAdminister(principal, view)
-    )
+    if (!OrganizationAccess.canReadInside(principal, view))
       throw new AppError(
         'forbidden',
         403,
@@ -172,7 +172,11 @@ export class OrganizationProblemsService {
     await this.links.setArchived(organization._id, problem._id, archived);
   }
 
-  /** A link exists only for organizations the problem lists; a missing, deleted or foreign problem, or one the viewer may not see (as in `list`), is the same 404. */
+  /**
+   * A link exists only for organizations the problem lists; a missing, deleted
+   * or foreign problem, or one the viewer may not see (as in `list`), is the
+   * same 404.
+   */
   private async ownedProblem(
     principal: Principal,
     organizationId: string,

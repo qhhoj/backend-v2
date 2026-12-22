@@ -24,11 +24,17 @@ import type { ScenarioWorld } from './world';
 
 /** Every wait is bounded by this, so a failing scenario fails fast with the step it stopped at. */
 export const STEP_TIMEOUT_MS = 5000;
-/** How long `end_state` may take to settle after the last step (offline marks and grace outcomes land asynchronously). */
+/**
+ * How long `end_state` may take to settle after the last step (offline marks
+ * and grace outcomes land asynchronously).
+ */
 const END_STATE_MS = 2000;
 const POLL_MS = 50;
 
-/** Bridge timings a scenario does not name: `FAST_TIMINGS` (setup.ts) with the handshake and idle clocks long enough that a loaded host never trips them in a scenario that does not test them. The accept clock is the runner's (`ManualAcceptClock`): `acceptMs` is not waited for. */
+/**
+ * Long handshake and idle clocks, so a loaded host does not trip them.
+ * `acceptMs` is never waited for, because the runner owns the accept clock.
+ */
 const UNNAMED_TIMINGS: Partial<BridgeTimings> = {
   handshakeMs: 2000,
   idleMs: 5000,
@@ -53,7 +59,10 @@ const within = <T>(promise: Promise<T>, ms: number, what: string): Promise<T> =>
 const shown = (message: BridgeMessage): string =>
   JSON.stringify(BridgeMessage.toJSON(message));
 
-/** Plays the judge role of a scenario against the real bridge: `open`, `judge`, `drop` and `fetch` steps act, `bridge`, `quiet` and `closed` steps are checked in arrival order (pings skipped), `api`, `wait` and `restart_bridge` act on the world. */
+/**
+ * Plays the judge of a scenario against the real bridge. `bridge`, `quiet` and
+ * `closed` steps are checked in arrival order, and pings are skipped.
+ */
 export class ScenarioRunner {
   /** Scenario judge name -> its current session. */
   private readonly judges = new Map<string, FakeJudge>();
@@ -131,7 +140,10 @@ export class ScenarioRunner {
     await this.bridge.restart(timingsOf(this.scenario));
   }
 
-  /** The bridge has handled what the judges sent before the api acts, so the transcript's order holds across the two channels (Draining has no reply to wait for); the world waits until the bridge applied the command. */
+  /**
+   * Waits until the bridge handled the judges' messages first, so the
+   * transcript's order holds across the two channels.
+   */
   private async api(action: ApiAction): Promise<void> {
     await this.settleJudges();
     await this.world.api(action);
@@ -163,7 +175,11 @@ export class ScenarioRunner {
     );
   }
 
-  /** The judge a scenario name stands for: `as` connects as another judge, `answers_pings: false` ignores pings; `key` replaces its key (a wrong-key open). */
+  /**
+   * The judge a scenario name stands for: `as` connects as another judge,
+   * `answers_pings: false` ignores pings; `key` replaces its key (a wrong-key
+   * open).
+   */
   private connect(name: string, key?: string): FakeJudge {
     const setup = this.scenario.setup.judges.find((one) => one.name === name);
     const identity = this.identityOf(name);
@@ -183,7 +199,8 @@ export class ScenarioRunner {
     wrong_key?: boolean;
     expect?: string;
   }): Promise<void> {
-    // a reconnect while the old stream is still open: the old one is ours to end
+    // The bridge must end the old stream when a judge reconnects while it is
+    // open.
     await this.judges.get(judge)?.close();
     const fake = this.connect(judge, wrong_key ? 'not-the-key' : undefined);
     if (expect === 'OK') return void this.judges.set(judge, fake);
@@ -234,7 +251,11 @@ export class ScenarioRunner {
     if (differs) throw new Error(`${differs} in ${shown(seen)}`);
   }
 
-  /** The next non-ping message. grpc-js may emit a stream's status before the messages that preceded it, so a closed stream is given `POLL_MS` to deliver them. */
+  /**
+   * The next non-ping message. grpc-js may emit a stream's status before the
+   * messages that preceded it, so a closed stream is given `POLL_MS` to deliver
+   * them.
+   */
   private async nextMessage(fake: FakeJudge): Promise<BridgeMessage> {
     try {
       return await fake.nextMessage(STEP_TIMEOUT_MS);
@@ -285,7 +306,10 @@ export class ScenarioRunner {
     await this.gone(judge);
   }
 
-  /** `judge`'s session ended; the step ends once the bridge has noticed (it marks the row offline right after holding the runs in grace), so a following `api` or `wait` step meets a judge that is away and runs that wait in grace. */
+  /**
+   * Ends once the bridge marks the row offline, which follows the grace hold.
+   * So a following `api` or `wait` step sees the judge away.
+   */
   private async gone(judge: string): Promise<void> {
     this.judges.delete(judge);
     const name = this.identityOf(judge);

@@ -1,8 +1,16 @@
 export const FAILURE_LIMIT = 10;
-/** Login failures per account and network (IPv6 /48, IPv4 address) and window: one site or tunnel is handed a whole IPv6 /48, so its addresses share one budget per account; an IPv4 /24 may be a carrier's shared pool, so it does not. */
+/**
+ * A whole IPv6 /48 goes to one site, so it shares one failure budget per
+ * account. IPv4 counts per address, because a /24 can be a carrier's shared
+ * pool.
+ */
 export const FAILURE_NETWORK_LIMIT = 30;
 export const FAILURE_WINDOW_SECONDS = 15 * 60;
-/** Login failures per address and window, across every username: a ceiling against spraying, high enough that a 60-student room behind one NAT, each with a few typos, never reaches it. */
+/**
+ * Login failures per address and window, across every username: a ceiling
+ * against spraying, high enough that a 60-student room behind one NAT, each
+ * with a few typos, never reaches it.
+ */
 export const FAILURE_IP_LIMIT = 300;
 /** Correct passwords per account and window (login, and confirmation): each check is a full PBKDF2 hash. */
 export const SUCCESS_ACCOUNT_LIMIT = 20;

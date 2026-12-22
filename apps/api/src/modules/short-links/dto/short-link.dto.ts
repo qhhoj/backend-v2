@@ -13,7 +13,8 @@ import { MAX_SHORT_PATH_LENGTH } from '../short-target';
 
 export class CreateShortLinkDto {
   /**
-   * Site path to shorten, for example `/problems/aplusb`; only problems, contests, posts, users and organizations are accepted (otherwise 400).
+   * Site path to shorten, for example `/problems/aplusb`; only problems,
+   * contests, posts, users and organizations are accepted (otherwise 400).
    */
   @IsString() @MaxLength(MAX_SHORT_PATH_LENGTH) path!: string;
   /** Custom short code. Staff only (`judge.manage_short_link`). */

@@ -14,7 +14,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from contest-tags.e2e-spec.ts
 {
   describe('contest tag catalogue', () => {
     beforeAll(() => api.reset());
@@ -90,7 +89,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from contest-tags-validation.e2e-spec.ts
 {
   describe('contest tags in the editor', () => {
     beforeAll(() => api.reset());

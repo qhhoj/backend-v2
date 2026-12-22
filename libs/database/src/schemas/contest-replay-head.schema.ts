@@ -49,7 +49,11 @@ export class ContestReplayHead {
   /** In event `problemIndex` order (contest order). */
   @Prop({ type: [ReplayProblemSchema], default: [] })
   problems!: ReplayProblem[];
-  /** Ranked ghosts first, then unranked, each group by label; a ghost's `participantIndex` is its position here. Their events are the `ghost` stream. */
+  /**
+   * Ranked ghosts first, then unranked, each group by label; a ghost's
+   * `participantIndex` is its position here. Their events are the `ghost`
+   * stream.
+   */
   @Prop({ type: [ReplayGhostSchema], default: [] }) ghosts!: ReplayGhost[];
 }
 export const ContestReplayHeadSchema =

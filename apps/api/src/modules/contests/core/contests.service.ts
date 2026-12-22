@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { UsersRepository } from '@libs/auth';
 import type { UserDocument } from '@libs/auth';
 import type { Principal } from '@libs/auth';
-import { escapeRegExp, Paginated, REDIS } from '@libs/common';
+import { containsText, Paginated, REDIS } from '@libs/common';
 import { frozenTime, isFrozenFor, liveStatusOf } from '@libs/contests';
 import { narrowTo, uuidStr } from '@libs/database';
 import type { Contest } from '@libs/database';
@@ -62,7 +62,11 @@ function phaseClauses(
   return clauses;
 }
 
-/** The admin index's filters; `visible=false` adds nothing a viewer could not already list, since `visibleFilter` shows hidden contests only to their insiders. */
+/**
+ * The admin index's filters; `visible=false` adds nothing a viewer could not
+ * already list, since `visibleFilter` shows hidden contests only to their
+ * insiders.
+ */
 function staffClauses(
   principal: Principal | null,
   query: ContestListQueryDto,
@@ -112,7 +116,10 @@ export class ContestsService {
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  /** Legacy `ContestList` over `get_visible_contests`; upcoming soonest first, the rest newest first unless `sort` says otherwise; each row carries the signed-in viewer's own state, and the editor block for contests they may edit. */
+  /**
+   * Upcoming contests come first by soonest start, then the rest newest first,
+   * unless `sort` says otherwise.
+   */
   async list(
     principal: Principal | null,
     query: ContestListQueryDto,
@@ -169,7 +176,7 @@ export class ContestsService {
     for (const text of [query.search, query.q]) {
       const trimmed = text?.trim();
       if (!trimmed) continue;
-      const pattern = new RegExp(escapeRegExp(trimmed), 'i');
+      const pattern = containsText(trimmed);
       clauses.push({ $or: [{ key: pattern }, { name: pattern }] });
     }
     return { $and: clauses };
@@ -180,7 +187,7 @@ export class ContestsService {
     key: string,
     now = new Date(),
   ): Promise<ContestDetailResponse> {
-    const contest = await this.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     const viewerFacts = await this.viewers.viewerOf(principal, contest, now);
     const access = this.viewerResponseOf(principal, contest, viewerFacts, now);
     if (access.canEdit) await this.refreshCounts(contest);
@@ -214,8 +221,8 @@ export class ContestsService {
   }
 
   /**
-   * An editor reads the participant counts from the rows themselves: the stored counts drift when rows are written outside
-   * the participation services (seeds, imports). A drift is written back, so the lists and the public page follow.
+   * Stored participant counts drift when seeds or imports write rows. An
+   * editor's read counts the rows and writes a difference back.
    */
   private async refreshCounts(contest: ContestDocument): Promise<void> {
     const counts = await this.participations.countsOf(uuidStr(contest._id));
@@ -283,17 +290,5 @@ export class ContestsService {
       liveStatus: liveStatusOf(contest, viewer.live, now),
       isCurrent: viewer.current !== null,
     };
-  }
-
-  visibleContest(
-    principal: Principal | null,
-    key: string,
-  ): Promise<ContestDocument> {
-    return this.viewers.visibleContest(principal, key);
-  }
-
-  /** `visibleContest` plus legacy `is_editable_by` (403 when visible but not editable). */
-  editableContest(principal: Principal, key: string): Promise<ContestDocument> {
-    return this.viewers.editableContest(principal, key);
   }
 }

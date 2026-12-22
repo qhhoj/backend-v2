@@ -19,7 +19,10 @@ export interface UsageKey {
 
 export type PricedCharge = ChargeRequest & { amount: number };
 
-/** What a spend took, as recorded: carried by work that finishes elsewhere (a Polygon import job) so the credits can be given back to the same month. */
+/**
+ * What a spend took, as recorded: carried by work that finishes elsewhere (a
+ * Polygon import job) so the credits can be given back to the same month.
+ */
 export type SpentCharge = UsageKey & PricedCharge;
 
 /** `unlimited`: the limits are reported but never applied. */

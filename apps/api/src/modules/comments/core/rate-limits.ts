@@ -1,7 +1,13 @@
-/** Comments per user (new; legacy had none); a failed write gives its hit back, a body the renderer refuses does not. */
+/**
+ * Comments per user. A failed write gives its hit back, but a body that the
+ * renderer refuses does not.
+ */
 export const COMMENT_LIMIT = 10;
 export const COMMENT_WINDOW_SECONDS = 5 * 60;
-/** Comment edits per user (new): every accepted edit stores a revision row with the old and new body; a body the renderer refuses spends its hit. */
+/**
+ * Every accepted edit stores a revision with both bodies, so edits are limited.
+ * A body that the renderer refuses still spends its hit.
+ */
 export const EDIT_LIMIT = 20;
 export const EDIT_WINDOW_SECONDS = 5 * 60;
 /** Markdown previews per user: generous, the composer previews as the user types (debounced). */

@@ -40,7 +40,10 @@ export class GhostResponse {
   caption!: string;
   /** Derived from the contest's format on every read; unranked ghosts are shown last. */
   isUnranked!: boolean;
-  /** R3: `GhostGap` is a union alias, which the plugin drops without an explicit enum. */
+  /**
+   * What the ghost's results lack for this contest's format; null when they are
+   * complete.
+   */
   @ApiProperty({ enum: GHOST_GAPS, enumName: 'GhostGap', nullable: true })
   gap!: GhostGap | null;
   /** The ghost's cells, one per solved problem. */

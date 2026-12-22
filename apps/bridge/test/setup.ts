@@ -8,7 +8,7 @@ import type { Queue } from 'bullmq';
 import Redis from 'ioredis';
 import { MongoClient } from 'mongodb';
 import type { Connection, Model } from 'mongoose';
-import { REDIS, TUNING } from '@libs/common';
+import { REDIS, STREAM_TUNING, TUNING } from '@libs/common';
 import { TEST_ENV, TEST_REDIS_URL, TEST_TUNING } from '@libs/common/testing';
 import {
   Contest,
@@ -27,20 +27,20 @@ import { judgingJobs } from '@libs/judging';
 import type { SubmissionGradedJob } from '@libs/judging';
 import { BridgeModule } from '../src/bridge.module';
 import { BRIDGE_TIMINGS } from '../src/bridge-timings';
-import { bridgeTuning } from '../src/bridge-tuning';
 import type { BridgeTimings } from '../src/bridge-timings';
-import { GRACE_CLOCK, TIMER_GRACE_CLOCK } from '../src/dispatch/grace-clock';
-import type { GraceClock } from '../src/dispatch/grace-clock';
-import { ACCEPT_CLOCK, TIMER_ACCEPT_CLOCK } from '../src/link/accept-clock';
-import type { AcceptClock } from '../src/link/accept-clock';
 import {
+  ACCEPT_CLOCK,
+  GRACE_CLOCK,
   HANDSHAKE_CLOCK,
-  TIMER_HANDSHAKE_CLOCK,
-} from '../src/link/handshake-clock';
-import type { HandshakeClock } from '../src/link/handshake-clock';
+  TIMER_CLOCK,
+} from '../src/clock';
+import type { AcceptClock, GraceClock, HandshakeClock } from '../src/clock';
 import { JudgeLinkServer } from '../src/link/judge-link.server';
 
-/** Milliseconds instead of seconds; `resyncMs` stays long so a test sees only the dispatches it caused (restart tests shorten it). No test waits for the idle or accept clock to expire, so both are long enough that a loaded host (event-loop stalls of seconds) never drops a judge or releases a slow Accepted mid-test. `handshakeMs` is also the socket deadline from accept to an authenticated session: a loaded host takes over a second for a judge's first connect, so it is seconds too, and short enough that a socket left without a session dies within a test. */
+/**
+ * Short timings for tests. `resyncMs` is long, so a test sees only its own
+ * dispatches. The other clocks are long enough for a loaded host.
+ */
 export const FAST_TIMINGS: BridgeTimings = {
   handshakeMs: 5000,
   idleMs: 5000,
@@ -55,15 +55,15 @@ export const FAST_TIMINGS: BridgeTimings = {
   externalPollMs: 20,
   externalSubmitGapMs: 0,
   generationGraceMs: 60_000,
-  finalWriteRetryMs: 20,
+  writeRetryMs: 20,
   deferralBackoffMs: 0,
   deferralMaxBackoffMs: 0,
   deferralWindowMs: 600_000,
 };
 
 /**
- * Closes a module whose `init()` failed. Nest's `close()` then throws the init error again and skips the shutdown
- * hooks, which leaves the cron jobs, the Mongo connection, the Redis connection and the graded queue's connection open: jest never exits. So they are closed here.
+ * After a failed `init()`, Nest's `close()` skips the shutdown hooks. Close the
+ * connections here, or jest never exits.
  */
 export async function closeAfterFailedInit(module: TestingModule) {
   await module.close().catch(() => undefined);
@@ -77,9 +77,9 @@ export async function closeAfterFailedInit(module: TestingModule) {
 export async function setupBridgeTest({
   timings = {},
   env = {},
-  acceptClock = TIMER_ACCEPT_CLOCK,
-  graceClock = TIMER_GRACE_CLOCK,
-  handshakeClock = TIMER_HANDSHAKE_CLOCK,
+  acceptClock = TIMER_CLOCK,
+  graceClock = TIMER_CLOCK,
+  handshakeClock = TIMER_CLOCK,
 }: {
   timings?: Partial<BridgeTimings>;
   /** Extra environment, e.g. the judge port's TLS pair. */
@@ -104,7 +104,7 @@ export async function setupBridgeTest({
   const compile = async (): Promise<TestingModule> => {
     const compiled = await Test.createTestingModule({ imports: [BridgeModule] })
       .overrideProvider(TUNING)
-      .useValue({ ...bridgeTuning, ...TEST_TUNING })
+      .useValue({ ...STREAM_TUNING, ...TEST_TUNING })
       .overrideProvider(BRIDGE_TIMINGS)
       .useValue({ ...FAST_TIMINGS, ...timings })
       .overrideProvider(ACCEPT_CLOCK)
@@ -197,7 +197,11 @@ export async function setupBridgeTest({
     /** The test module runs no graded-job consumer, so every job waits. */
     gradedJobs: async (): Promise<SubmissionGradedJob[]> =>
       (await graded().getJobs(['waiting'])).map((job) => job.data),
-    /** Empties every collection and the Redis db; only between `stop()` and `start()` (conformance scenarios), so no timer of a running bridge sees it. */
+    /**
+     * Empties every collection and the Redis db; only between `stop()` and
+     * `start()` (conformance scenarios), so no timer of a running bridge sees
+     * it.
+     */
     reset: async () => {
       if (!currentClosed) throw new Error('reset() needs a stopped bridge');
       const client = await MongoClient.connect(replSet.getUri('qhhoj'));
@@ -211,7 +215,10 @@ export async function setupBridgeTest({
     },
     stop,
     start,
-    /** A bridge process restart: same Mongo and Redis, fresh in-memory state; `timings` replaces the overrides from here on. */
+    /**
+     * A bridge process restart: same Mongo and Redis, fresh in-memory state;
+     * `timings` replaces the overrides from here on.
+     */
     restart: async (nextTimings?: Partial<BridgeTimings>) => {
       await stop();
       await start(nextTimings);

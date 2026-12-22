@@ -25,7 +25,10 @@ export class LeaderboardsController {
    * List users on the leaderboard
    *
    * @remarks
-   * Public. Pages of 100 listed, active users ranked by `sort` (`rating` by default, or `performancePoints`, `points`, `problemCount`, `contributionPoints`). Ties share a rank. Each entry carries the user's first listed organization.
+   * Public. Pages of 100 listed, active users ranked by `sort` (`rating` by
+   * default, or `performancePoints`, `points`, `problemCount`,
+   * `contributionPoints`). Ties share a rank. Each entry carries the user's
+   * first listed organization.
    */
   @ApiPaginatedResponse(LeaderboardEntryResponse)
   @Get('users')
@@ -53,7 +56,9 @@ export class LeaderboardsController {
    * Find a user's leaderboard position
    *
    * @remarks
-   * Public. Returns the user's rank for the chosen `sort` field and the page (with its page size) of the leaderboard that holds them. 404 `not_found` for an unknown, unlisted, banned or never-activated user.
+   * Public. Returns the user's rank for the chosen `sort` field and the page
+   * (with its page size) of the leaderboard that holds them. 404 `not_found`
+   * for an unknown, unlisted, banned or never-activated user.
    */
   @Get('users/:username/rank')
   rank(

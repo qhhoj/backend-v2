@@ -43,7 +43,10 @@ export class BlogDraftsService {
     );
   }
 
-  /** The `BlogEditingService.create` rules asked ahead (organizations: `canAdminister`), so the editor offers only what will be accepted. */
+  /**
+   * The `BlogEditingService.create` rules asked ahead (organizations:
+   * `canAdminister`), so the editor offers only what will be accepted.
+   */
   async composeOptions(
     principal: Principal,
   ): Promise<PostComposeOptionsResponse> {

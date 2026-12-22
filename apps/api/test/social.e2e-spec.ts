@@ -1,4 +1,5 @@
 import { getQueueToken } from '@nestjs/bullmq';
+import { Passwords } from '@libs/auth';
 import { REDIS } from '@libs/common';
 import { communityJobs } from '@libs/community';
 import type { Queue } from 'bullmq';
@@ -253,6 +254,36 @@ describe('social login', () => {
     await complete({ token, username: 'socialite2', password: PASSWORD })
       .expect(400)
       .expect(errorCode('invalid_token'));
+  });
+
+  it('lets a social signup choose another name when its name is taken while it is being saved', async () => {
+    await api.users.syncIndexes();
+    github.identities.set('code-1', {
+      uid: 'g-2',
+      email: 'new@example.com',
+      emailVerified: true,
+    });
+    const token = pendingToken((await login('code-1')).headers.location);
+    const passwords = api.app.get(Passwords);
+    const hash = passwords.hash.bind(passwords);
+    const slowHash = jest
+      .spyOn(passwords, 'hash')
+      .mockImplementationOnce(async (...args) => {
+        await createUser(api.users, { username: 'socialite' });
+        return hash(...args);
+      });
+    try {
+      await complete({ token, username: 'socialite', password: PASSWORD })
+        .expect(400)
+        .expect(issueCodes(['username_taken']));
+    } finally {
+      slowHash.mockRestore();
+    }
+    await complete({
+      token,
+      username: 'socialite2',
+      password: PASSWORD,
+    }).expect(200);
   });
 
   it('stores the chosen language and school on a social signup and refuses a closed school', async () => {

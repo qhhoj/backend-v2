@@ -5,24 +5,27 @@ import { AppError, InjectJob } from '@libs/common';
 import type { JobProducer } from '@libs/common';
 import { contestJobs, contestPhase, isFrozen } from '@libs/contests';
 import type { ContestRatingJob } from '@libs/contests';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import type { QueuedResponse } from '../core/dto/queued.response';
 
 @Injectable()
 export class ContestRatingService {
   constructor(
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     @InjectJob(contestJobs.rating)
     private readonly ratings: JobProducer<ContestRatingJob>,
   ) {}
 
-  /** Legacy admin `rate_view`: any ended contest; one that is no longer rated loses its ratings, and the later contests are re-rated. */
+  /**
+   * Works on any ended contest. A contest that is no longer rated loses its
+   * ratings, and later contests are re-rated.
+   */
   async rate(
     principal: Principal,
     key: string,
     now = new Date(),
   ): Promise<QueuedResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     if (!hasPermission(principal, 'judge.contest_rating'))
       throw new AppError('forbidden', 403, 'Rating needs judge.contest_rating');
     if (contestPhase(contest, now) !== 'ended')

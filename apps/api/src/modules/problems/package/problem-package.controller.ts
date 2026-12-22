@@ -21,7 +21,10 @@ import { ProblemPackageService } from './problem-package.service';
 /** Seconds the editor's button waits between polls while a build runs. */
 const BUILDING_RETRY_AFTER_SECONDS = '5';
 
-/** The `{ data }` envelope these `@Res()` routes spell out themselves (the plain `@Res()` hides the handler's return type from the plugin). */
+/**
+ * The `{ data }` envelope these `@Res()` routes spell out themselves (the plain
+ * `@Res()` hides the handler's return type from the plugin).
+ */
 const enveloped = (model: Type) => ({
   type: 'object' as const,
   required: ['data'],
@@ -37,16 +40,11 @@ export class ProblemPackageController {
    * Request a downloadable package of a problem
    *
    * @remarks
-   * Needs edit rights on the problem. Asks for a zip of the problem as it is now
-   * (statement and test data). 200 `{ data: { status: 'ready', key } }` means
-   * the package is cached and `GET` on the same path returns it; 202
-   * `{ data: { status: 'building', key } }` means a build is queued or running,
-   * so poll `GET`. Every request counts against 3 per problem and 10 in total
-   * per user per hour (429 `rate_limited`); a build later refused for the test
-   * data's state gives the request back. Responds 409 `package_too_large` when
-   * the package is over the size limit, and 409 `conflict` (issue
-   * `data_save_unfinished`, nothing spent) when the last test-data save did not
-   * finish: save the test data again.
+   * Needs edit rights on the problem. 200 means the zip is ready, so `GET` the
+   * same path. 202 means it is building, so poll `GET`. Limited to 3 requests
+   * per problem and 10 in total per hour (429 `rate_limited`). 409
+   * `package_too_large` when it is over the size limit, and 409 `conflict`
+   * (issue `data_save_unfinished`) until you save the test data again.
    */
   // Plain `@Res()` because the status (200 or 202) depends on the answer.
   @ApiExtension('x-enveloped', true)
@@ -78,14 +76,11 @@ export class ProblemPackageController {
    * Download the package of a problem
    *
    * @remarks
-   * Needs edit rights on the problem. 200 returns the cached zip as an
-   * attachment named `<code>.zip`; 202 `{ data: { status: 'building' } }` with
-   * `Retry-After` means the build is still running. Other outcomes: 404
-   * `package_not_built` when no package was requested for the current data, 409
-   * `package_too_large`, 409 `package_data_unsaved` when the last test-data
-   * save did not finish (save it again), 503 `package_unavailable` with
-   * `Retry-After` when the build failed (including a data write that outlasted
-   * the build's wait). Polling is free of rate limits.
+   * Needs edit rights on the problem. 200 returns `<code>.zip`, and 202 with
+   * `Retry-After` means it is still building. 404 `package_not_built` when none
+   * was requested for the current data. 409 `package_too_large` or
+   * `package_data_unsaved` (save the test data again). 503
+   * `package_unavailable` when the build failed. Polling has no rate limit.
    */
   @ApiExtension('x-enveloped', true)
   @ApiExtraModels(PackageBuildingResponse)

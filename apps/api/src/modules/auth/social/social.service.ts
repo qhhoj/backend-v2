@@ -35,7 +35,10 @@ interface PendingLogin {
   email: string;
 }
 
-/** Where to send the browser; `sessionId` is set when the login succeeded, `pendingToken` when signup must be completed. */
+/**
+ * Where to send the browser; `sessionId` is set when the login succeeded,
+ * `pendingToken` when signup must be completed.
+ */
 interface CallbackResult {
   location: string;
   sessionId?: string;
@@ -166,10 +169,7 @@ export class SocialService {
         await this.registration.assertRegistrable(credentials);
         if (await this.users.findBySocial(pending.provider, pending.uid))
           throw invalidToken();
-        // Single use: the token is only spent once the signup is known to succeed, and only one request can win it.
-        if (!(await this.redis.getdel(`oauth-pending:${token}`)))
-          throw invalidToken();
-        return this.registration.createUser(
+        const user = await this.registration.createUser(
           {
             username,
             email: pending.email,
@@ -184,6 +184,10 @@ export class SocialService {
           },
           ip,
         );
+        // Spent only now, so a signup refused while it is saved can be retried;
+        // the unique social link keeps it single use.
+        await this.redis.del(`oauth-pending:${token}`);
+        return user;
       },
     );
     await this.registration.announceMembership(created);
@@ -205,7 +209,7 @@ export class SocialService {
     if (!emailVerified || !usableEmail)
       return this.loginError('email_unverified');
 
-    // A provider account never attaches to an existing account by e-mail: that is done while signed in.
+    // A provider account never attaches to an existing account: a matching e-mail does not prove who owns that account.
     if ((await this.users.findActiveByEmail(usableEmail)).length)
       return this.loginError('social_email_in_use');
 

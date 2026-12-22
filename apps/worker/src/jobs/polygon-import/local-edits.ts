@@ -25,7 +25,11 @@ const LOCAL_ONLY_FIELDS = [
   'outputLimit',
 ] as const;
 
-/** Revision `changes` keys (the editor's fields and `dataChanges`) and the settings each belongs to; the helper headers serve the checker and the interactor alike. */
+/**
+ * Revision `changes` keys (the editor's fields and `dataChanges`) and the
+ * settings each belongs to; the helper headers serve the checker and the
+ * interactor alike.
+ */
 const SETTINGS_OF_FIELD: Record<string, SyncedSetting[]> = {
   timeLimit: ['timeLimit'],
   memoryLimit: ['memoryLimit'],
@@ -70,7 +74,11 @@ const fingerprint = (value: unknown): string => sha256(canonicalJson(value));
 export const sourceHashOf = (content: Buffer | null): string | null =>
   content && sha256(content);
 
-/** The headers a checker or interactor `source` compiles with, by name and content: an empty part when there is no source or no header, so such a setting digests as it did before headers counted. */
+/**
+ * The headers a checker or interactor `source` compiles with, by name and
+ * content: an empty part when there is no source or no header, so such a
+ * setting digests as it did before headers counted.
+ */
 function headersPart(
   { data, sourceHashes }: SettingsState,
   source: string | null,
@@ -83,8 +91,8 @@ function headersPart(
 }
 
 /**
- * One digest per setting, equal exactly when its values are (sources and headers by content, missing arguments as `{}`).
- * `withHeaders: false` is the digest records written before the headers counted hold.
+ * Equal digests mean equal settings. `withHeaders: false` gives the digest of
+ * sync records that do not count headers.
  */
 export function fingerprintsOf(
   state: SettingsState,
@@ -115,7 +123,11 @@ export function fingerprintsOf(
   };
 }
 
-/** Settings whose value moved away from what the last import wrote. A record from before the headers counted is matched without them (the two digests never collide: they hash lists of different lengths). */
+/**
+ * Settings whose value moved away from what the last import wrote. A record
+ * from before the headers counted is matched without them (the two digests
+ * never collide: they hash lists of different lengths).
+ */
 export function editedSince(
   imported: SyncedSettingFingerprints,
   current: SettingsState,
@@ -129,7 +141,11 @@ export function editedSince(
   );
 }
 
-/** For a link from before the imported values were recorded: the settings the revisions since the last import name. A source re-uploaded under its old name leaves no revision, so it is not seen. */
+/**
+ * For a link from before the imported values were recorded: the settings the
+ * revisions since the last import name. A source re-uploaded under its old name
+ * leaves no revision, so it is not seen.
+ */
 export function settingsNamedIn(changedFields: string[]): SyncedSetting[] {
   const named = new Set(
     changedFields.flatMap((field) => SETTINGS_OF_FIELD[field] ?? []),
@@ -146,7 +162,11 @@ const pick = <Field extends keyof ProblemData>(
     Field
   >;
 
-/** The header names a sync writes: the package's, after those a kept checker or interactor compiles with (they stay on disk; a package header of the same name replaces its content). */
+/**
+ * The header names a sync writes: the package's, after those a kept checker or
+ * interactor compiles with (they stay on disk; a package header of the same
+ * name replaces its content).
+ */
 function writtenHeaders(
   incoming: SyncedValues,
   local: SyncedValues,
@@ -183,7 +203,11 @@ function withKept(
   };
 }
 
-/** What the link records: the package's own settings, beside the header set the sync wrote, so a setting the setter leaves alone still matches the record next time. */
+/**
+ * What the link records: the package's own settings, beside the header set the
+ * sync wrote, so a setting the setter leaves alone still matches the record
+ * next time.
+ */
 function recordedState(
   incoming: SettingsState,
   written: SyncedValues,
@@ -203,8 +227,8 @@ function recordedState(
 }
 
 /**
- * What a sync writes: the package's settings, except each one the setter edited on QHHOJ since the last import that
- * the package would change, which keeps the problem's value unless `overwrite`. Tests always come from the package.
+ * A setting the setter edited since the last import keeps the problem's value,
+ * unless `overwrite`. Tests always come from the package.
  */
 export function mergeLocalEdits(
   incoming: SettingsState,

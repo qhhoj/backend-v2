@@ -10,23 +10,45 @@ export interface QueuedSubmission {
   problemCode: string;
   languageKey: string;
   priority: number;
-  /** `judgeGeneration` of the row when it was read: a judge still holding this generation or an older one holds a void run. */
+  /**
+   * `judgeGeneration` of the row when it was read: a judge still holding this
+   * generation or an older one holds a void run.
+   */
   generation: number;
-  /** Only this judge may take it, even while disabled: the row's `pinnedJudge` (submit with `judgeId`), kept by an accept timeout, a resync and a restart; dropped when that judge fails the run (grace expiry, RETRY) and by a rejudge. */
+  /**
+   * Only this judge may take the row, even while disabled. A grace expiry, a
+   * RETRY, a rejudge or a long absence of the judge drops the pin.
+   */
   judgeName: string | null;
-  /** Judges that must not see it: a live or spectating contest submission's contest bans (from Mongo) plus any the command adds. */
+  /** Judges that must not see it: a live or spectating contest submission's contest bans. */
   bannedJudges: string[];
   /** Judges that answered `Final{RETRY}` for it; cleared on every resync tick. */
   retryBannedJudges: string[];
-  /** Hello features its problem's init.yml needs (`requiredJudgeFeatures`); a judge without one of them would answer with an internal error. */
+  /**
+   * Hello features its problem's init.yml needs (`requiredJudgeFeatures`); a
+   * judge without one of them would answer with an internal error.
+   */
   requiredFeatures: string[];
-  /** Judge builds that refused it as unsupported (the row's `refusedBy`): not offered it again while the problem's data is the version they refused, so a row every judge refuses waits in the queue instead of bouncing. */
+  /**
+   * Judges that answered `Final{RETRY}` or SLOTS_FULL for it. Cleared on each
+   * resync tick.
+   */
   refusedBy: RefusingJudge[];
-  /** Epoch ms before which no judge takes it (the row's `deferral.retryAfter`, a transient RETRY's backoff); 0 when it waits for nothing. The resync tick offers it again once due. */
+  /**
+   * Epoch ms before which no judge takes it (the row's `deferral.retryAfter`, a
+   * transient RETRY's backoff); 0 when it waits for nothing. The resync tick
+   * offers it again once due.
+   */
   retryAfter: number;
-  /** Its last transient RETRY said the problem's data was not there yet: its claim also waits while that problem's data is being written. */
+  /**
+   * Its last transient RETRY said the problem's data was not there yet: its
+   * claim also waits while that problem's data is being written.
+   */
   waitsForData: boolean;
-  /** Its problem's `dataVersion` now (the root's for a mirror): a refusal made against an older version no longer holds. */
+  /**
+   * Its problem's `dataVersion` now (the root's for a mirror): a refusal made
+   * against an older version no longer holds.
+   */
   dataVersion: number;
 }
 
@@ -39,11 +61,14 @@ export interface JudgeState {
   slots: number;
   /** Submission id -> generation of each run it holds; 0 while the claim is still in flight. */
   readonly inFlight: Map<string, number>;
-  /** `windingKey`s of runs the bridge let go of (accept timeout, rejudge void, resume DROP) that the judge has not ended yet: judge-v2 frees the slot only when the run's process returns, so the bridge counts it until that run's `Final{ABORTED}` (or the session's end). */
+  /**
+   * `windingKey`s of runs the bridge let go that the judge has not ended.
+   * judge-v2 frees a slot only when the process returns, so they still count.
+   */
   readonly winding: Set<string>;
   /** Features from its Hello (`generate.polygon`, ...). */
   readonly features: ReadonlySet<string>;
-  /** Build from its Hello: a refusal holds for that build only, so a new build may try again (judge-v2's build carries its commit since judge-v2 #60, so a new commit is a new build). */
+  /** A refusal holds only for this build, so a new build may try again. */
   readonly build: string;
   /** Ids of the test generations it holds (a claim in flight included); each takes one slot. */
   readonly generations: Set<string>;
@@ -59,7 +84,11 @@ const busySlots = (judge: JudgeState): number =>
 
 /** What the dispatcher needs from a connected judge (`JudgeSession`). */
 export interface DispatchTarget extends JudgeState {
-  /** `windingKey`s of held runs whose `Final` the session is storing right now: the judge already finished them, so a row the Final just requeued is not void (no Abort; the session ends the run itself). */
+  /**
+   * `windingKey`s of held runs whose `Final` the session is storing right now:
+   * the judge already finished them, so a row the Final just requeued is not
+   * void (no Abort; the session ends the run itself).
+   */
   readonly settling: ReadonlySet<string>;
   /** Session id, sent in `Welcome`. */
   readonly id: string;
@@ -84,7 +113,10 @@ export const freeSlots = (judge: JudgeState): number =>
 export const loadOf = (judge: JudgeState): number =>
   judge.slots > 0 ? busySlots(judge) / judge.slots : 1;
 
-/** Scheduling of test generations: a generation goes only to an enabled judge that advertises a generation feature (which queued row fits is `pickGeneration`'s call), when no queued submission waits for it and it would not take the judge's last free slot (a 1-slot judge has no other). */
+/**
+ * A generation waits for queued submissions and never takes the last free slot,
+ * unless the judge has only one slot.
+ */
 export const mayStartGeneration = (
   judge: JudgeState,
   isSubmissionWaiting: boolean,
@@ -99,7 +131,10 @@ export const mayStartGeneration = (
   );
 };
 
-/** This build refused the problem's current data; an entry without a version (stored before it was recorded) or for older data is stale. */
+/**
+ * This build refused the problem's current data; an entry without a version
+ * (stored before it was recorded) or for older data is stale.
+ */
 const hasRefused = (judge: JudgeState, submission: QueuedSubmission) =>
   submission.refusedBy.some(
     (refusing) =>
@@ -108,7 +143,10 @@ const hasRefused = (judge: JudgeState, submission: QueuedSubmission) =>
       (refusing.dataVersion ?? -1) >= submission.dataVersion,
   );
 
-/** Runs the language, has the features the problem needs, is not banned, has not refused it as unsupported on the problem's current data, its backoff is over, and is enabled (or asked for by name). A submission pinned to a judge without a needed feature waits until that judge upgrades or the pin is dropped (resync of an absent judge, rejudge). */
+/**
+ * A row pinned to a judge that lacks a feature waits until the judge upgrades
+ * or the pin is dropped.
+ */
 export const canJudge = (
   judge: JudgeState,
   submission: QueuedSubmission,
@@ -126,13 +164,20 @@ export const canJudge = (
 const sum = (values: number[]): number =>
   values.reduce((total, value) => total + value, 0);
 
-/** Slots no live run holds: free ones and winding ones, which open at the judge's `Final{ABORTED}`; none while draining. */
+/**
+ * Slots no live run holds: free ones and winding ones, which open at the
+ * judge's `Final{ABORTED}`; none while draining.
+ */
 const openingSlots = (judge: JudgeState): number =>
   judge.isDraining
     ? 0
     : Math.max(0, judge.slots - judge.inFlight.size - judge.generations.size);
 
-/** Rejudges (priority ≥ 2) leave the last slot no live run holds to new submissions whenever the candidates have more than one slot in all. A winding slot counts as opening, so a rejudge that voided its own run still takes the spare slot (conformance 21). */
+/**
+ * Rejudges leave the last open slot to new submissions. A winding slot counts
+ * as opening, so a rejudge that voided its own run can still take the spare
+ * slot.
+ */
 const heldBack = (
   submission: QueuedSubmission,
   candidates: JudgeState[],
@@ -165,11 +210,11 @@ const comesBefore = (
   left.priority < right.priority ||
   (left.priority === right.priority && left.id < right.id);
 
-/** Keeps `queue` in priority, then id order (UUIDv7 ids grow with time, so FIFO); binary search keeps a 100k-entry batch rejudge cheap. */
-export function insertQueued(
-  queue: QueuedSubmission[],
+/** The index after every entry that comes no later than `submission`, itself included. */
+export function queuePosition(
+  queue: readonly QueuedSubmission[],
   submission: QueuedSubmission,
-): void {
+): number {
   let low = 0;
   let high = queue.length;
   while (low < high) {
@@ -177,7 +222,18 @@ export function insertQueued(
     if (comesBefore(submission, queue[middle])) high = middle;
     else low = middle + 1;
   }
-  queue.splice(low, 0, submission);
+  return low;
+}
+
+/**
+ * Keeps `queue` in priority, then id order (UUIDv7 ids grow with time, so
+ * FIFO); binary search keeps a 100k-entry batch rejudge cheap.
+ */
+export function insertQueued(
+  queue: QueuedSubmission[],
+  submission: QueuedSubmission,
+): void {
+  queue.splice(queuePosition(queue, submission), 0, submission);
 }
 
 const candidateKey = (submission: QueuedSubmission): string =>
@@ -193,8 +249,8 @@ const candidateKey = (submission: QueuedSubmission): string =>
   ]);
 
 /**
- * What a judge with a free slot takes next: the first queued submission it can judge that is not held back for new work.
- * Hold-back is decided once per candidate set, so a batch rejudge scans in O(queue + judges).
+ * The first queued submission this judge may take now. Hold-back is decided
+ * once per candidate set, so a large batch rejudge stays fast.
  */
 export function nextFor(
   judge: JudgeState,

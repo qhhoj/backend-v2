@@ -49,7 +49,10 @@ import { ExternalRunsRepository } from './external-runs.repository';
 import { SubmissionsRepository } from './submissions.repository';
 import type { SubmissionDocument } from './submissions.repository';
 
-/** What the access rules read about a submission the viewer may see (`visible`); a deleted problem has no contest gate and no editors. */
+/**
+ * What the access rules read about a submission the viewer may see (`visible`);
+ * a deleted problem has no contest gate and no editors.
+ */
 interface SubmissionFacts {
   submission: SubmissionDocument;
   problem: ProblemDocument;
@@ -101,7 +104,10 @@ export class SubmissionsService {
     return this.currentContest.scopeOf(principal);
   }
 
-  /** Legacy `SubmissionsListBase`: only submissions on problems the viewer can see; with `scope.contestId`, only that contest's submissions, on any of its problems (legacy `ForceContestMixin` skips the problem filter, the contest's access check stands in for it); with `scope.userIds`, only those users' submissions, under the same visibility rules. */
+  /**
+   * Only submissions on problems the viewer can see. With `scope.contestId`,
+   * the contest's access check replaces the problem filter.
+   */
   async list(
     principal: Principal | null,
     query: SubmissionListQueryDto,
@@ -131,7 +137,10 @@ export class SubmissionsService {
     });
   }
 
-  /** The `total` that `list` reports for this scope with no filters, without reading rows (a user page's submission count). */
+  /**
+   * The `total` that `list` reports for this scope with no filters, without
+   * reading rows (a user page's submission count).
+   */
   async count(principal: Principal | null, scope: ListScope): Promise<number> {
     const filter = await this.filters.filterFor(
       principal,
@@ -142,7 +151,10 @@ export class SubmissionsService {
     return filter ? this.submissions.count(filter) : 0;
   }
 
-  /** List rows with their user, problem (deleted ones too) and language resolved in one read each, and the contest block the `viewer` may see (`SubmissionContestsService`, a fixed number of reads per page). Each row also carries the test summary that viewer may see (see `listCaseUnit`) unless `testSummaries` is off. */
+  /**
+   * Uses a fixed number of reads per page. Each row gets only the contest block
+   * and test summary that `viewer` may see.
+   */
   async listItems(
     items: readonly Submission[],
     viewer: Principal | null,
@@ -242,7 +254,11 @@ export class SubmissionsService {
     });
   }
 
-  /** The result page: open to whoever may see the submission (`readable`); feedback, output and the compile log only with source access (a compile log quotes the source). */
+  /**
+   * The result page: open to whoever may see the submission (`readable`);
+   * feedback, output and the compile log only with source access (a compile log
+   * quotes the source).
+   */
   async detail(
     principal: Principal | null,
     id: string,
@@ -291,7 +307,10 @@ export class SubmissionsService {
     );
   }
 
-  /** `testcaseVisibility` C withholds output in contests: while the viewer is in one, and on a contest submission until its contest ends, so leaving the contest does not open it. Only C problems read the contest. */
+  /**
+   * `testcaseVisibility` C hides output until the contest ends, so leaving the
+   * contest early does not reveal it.
+   */
   private async hidesOutputAsInContest(
     scope: ContestScope | null,
     {
@@ -327,6 +346,7 @@ export class SubmissionsService {
     return submissionActions(principal, {
       isOwner: uuidStr(submission.user) === principal?.userId,
       status: submission.status,
+      isRejected: submission.result === 'RJ',
       rejudgedDate: submission.rejudgedDate,
       lockedAfter: submission.lockedAfter,
       canEditProblem,
@@ -335,7 +355,10 @@ export class SubmissionsService {
     });
   }
 
-  /** The result page's rules for a live stream (the source rule plays no part), and whether case progress may be shown (every case result visible). */
+  /**
+   * The result page's rules for a live stream (the source rule plays no part),
+   * and whether case progress may be shown (every case result visible).
+   */
   async streamAccess(
     principal: Principal | null,
     id: string,
@@ -356,7 +379,10 @@ export class SubmissionsService {
     };
   }
 
-  /** `filename` is what the raw and download links name the file; null for a file-only language, whose `source` is a URL rather than text. */
+  /**
+   * `filename` is what the raw and download links name the file; null for a
+   * file-only language, whose `source` is a URL rather than text.
+   */
   async source(
     principal: Principal,
     id: string,
@@ -389,7 +415,7 @@ export class SubmissionsService {
     return { filename, text: source };
   }
 
-  /** 404 for an unknown or malformed id or a problem the viewer cannot see, whoever owns the submission; a deleted problem's history is the exception for the owner and for `judge.view_all_submission`. */
+  /** First gate: the submission exists for this viewer, else 404. Says nothing about results or source. */
   async visible(
     principal: Principal | null,
     id: string,
@@ -408,7 +434,10 @@ export class SubmissionsService {
     return { submission, problem };
   }
 
-  /** A live problem must be visible to the viewer (source visibility A never exposes a private problem), and one seen only through the current contest shows only that contest's rows and the viewer's own (`problemRowsOf`); a deleted or tombstoned one keeps its history for the submission's owner and for staff who see every submission. */
+  /**
+   * A live problem must be visible even when its source setting is open. A
+   * deleted one stays readable to the owner and `judge.view_all_submission`.
+   */
   private mayRead(
     principal: Principal | null,
     submission: SubmissionDocument,
@@ -430,7 +459,7 @@ export class SubmissionsService {
     return isContestRow(submission, rows.onlyContest, principal);
   }
 
-  /** `visible`, then the contest gate (`assertResultOpen`); `source` is legacy `can_see_detail` for signed-in viewers and `sign_in` for visitors. The result page's rule. */
+  /** Second gate, for the result page: `visible`, and 403 while the contest hides its submissions. */
   async readable(
     principal: Principal | null,
     id: string,
@@ -447,7 +476,7 @@ export class SubmissionsService {
     };
   }
 
-  /** The source rule (source, its raw and download links, similarity pairs: anything that shows code): 403 `hidden` when `detailAccess` denies it, then the contest gate, then 403 `contest_running` for another user's contest source until the contest ends (`isUnfinishedContestSource`), then 403 `solve_first` until an `if-solved` viewer solved the problem. Solving would not help while the contest is on, so that reason wins over `solve_first`; a denied viewer hears `hidden` either way. */
+  /** Third gate, for anything that shows code: `readable`, and 403 unless the source is open too. */
   async viewable(
     principal: Principal,
     id: string,
@@ -467,6 +496,7 @@ export class SubmissionsService {
         403,
         'You cannot see this submission yet',
       );
+    // Last, because solving the problem would not help while the contest is on.
     if ((await this.sourceAccessFor(principal, facts)) === 'solve_first')
       throw new AppError(
         'solve_first',
@@ -512,7 +542,10 @@ export class SubmissionsService {
     };
   }
 
-  /** 403 `contest_running` for another user's contest submission while the contest's full list is not open to the viewer (running, frozen, or an ended contest whose scoreboard stays hidden), unless they edit the contest or the problem or see every submission. */
+  /**
+   * 403 while the contest's full list is closed to the viewer, so another
+   * user's result does not leak during a running or frozen contest.
+   */
   private async assertResultOpen(
     principal: Principal | null,
     facts: SubmissionFacts,
@@ -525,7 +558,10 @@ export class SubmissionsService {
       );
   }
 
-  /** Legacy `can_see_detail`; only the owner and `judge.view_all_submission` get past `visible` on a deleted problem. */
+  /**
+   * A deleted problem needs no check, because only the owner and staff who see
+   * every submission get this far.
+   */
   private detailAccessOf(
     principal: Principal,
     { problem, ownerId, canEdit, isContestEditor }: SubmissionFacts,
@@ -565,7 +601,11 @@ export class SubmissionsService {
     );
   }
 
-  /** Outside a contest, the owner, the problem's or the contest's editors and `judge.view_all_submission`: the contest rules below never close a submission to them. */
+  /**
+   * Outside a contest, the owner, the problem's or the contest's editors and
+   * `judge.view_all_submission`: the contest rules below never close a
+   * submission to them.
+   */
   private seesPastContestRules(
     principal: Principal | null,
     { contest, ownerId, canEdit, isContestEditor }: ContestRuleFacts,
@@ -580,7 +620,11 @@ export class SubmissionsService {
     );
   }
 
-  /** Another user's contest source stays closed to everyone but the contest's testers until the contest ends, whatever the problem's source visibility and even when the contest shows its submission list. */
+  /**
+   * Another user's contest source stays closed to everyone but the contest's
+   * testers until the contest ends, whatever the problem's source visibility
+   * and even when the contest shows its submission list.
+   */
   private isUnfinishedContestSource(
     principal: Principal | null,
     facts: ContestRuleFacts,

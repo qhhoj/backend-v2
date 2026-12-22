@@ -65,7 +65,10 @@ export class ProblemTranslationResponse {
   name!: string;
   /** Translated statement in markdown. */
   description!: string;
-  /** Whether a holder of `judge.problem_full_markup` trusted this text: only trusted text renders unsanitized on a full-markup problem. */
+  /**
+   * Whether a holder of `judge.problem_full_markup` trusted this text: only
+   * trusted text renders unsanitized on a full-markup problem.
+   */
   isMarkupTrusted!: boolean;
 }
 
@@ -81,11 +84,17 @@ export class ProblemEditorialDraftResponse {
 }
 
 export class ProblemEditorResponse {
-  /** The base (default-language) name, whatever `lang` the detail was read in; the detail's own `name` follows `lang`. */
+  /**
+   * The base (default-language) name, whatever `lang` the detail was read in;
+   * the detail's own `name` follows `lang`.
+   */
   baseName!: string;
   /** Base-language statement in markdown. */
   description!: string;
-  /** Whether a holder of `judge.problem_full_markup` trusted `description`: only trusted text renders unsanitized on a full-markup problem. */
+  /**
+   * Whether a holder of `judge.problem_full_markup` trusted `description`: only
+   * trusted text renders unsanitized on a full-markup problem.
+   */
   isDescriptionMarkupTrusted!: boolean;
   /** Statement translations. */
   translations!: ProblemTranslationResponse[];
@@ -111,9 +120,17 @@ export class ProblemEditorResponse {
   organizations!: string[];
   /** Image URL used for link previews; empty when none. */
   ogImage!: string;
-  /** The viewer may set `isPublic` without `judge.change_public_visibility`: the problem is organization-private and they may create problems for every one of its organizations (it then only reaches members). */
+  /**
+   * The viewer may set `isPublic` without `judge.change_public_visibility`: the
+   * problem is organization-private and they may create problems for every one
+   * of its organizations (it then only reaches members).
+   */
   canPublishToMembers!: boolean;
-  /** The viewer may upload or remove the PDF statement: `judge.upload_file_statement`, or `canPublishToMembers` (an administrator of the problem's organizations). */
+  /**
+   * The viewer may upload or remove the PDF statement:
+   * `judge.upload_file_statement`, or `canPublishToMembers` (an administrator
+   * of the problem's organizations).
+   */
   canUploadPdfStatement!: boolean;
   /** The viewer may upload or remove the material: `judge.upload_problem_material`, or `canPublishToMembers`. */
   canUploadMaterial!: boolean;
@@ -195,7 +212,10 @@ export class ProblemDetailResponse {
   /** Language of the returned statement. */
   @ApiProperty({ enum: STATEMENT_LANGUAGES, enumName: 'StatementLanguage' })
   language!: StatementLanguage;
-  /** True when the statement is in the requested language (the base language counts); false when it fell back to the base statement. */
+  /**
+   * True when the statement is in the requested language (the base language
+   * counts); false when it fell back to the base statement.
+   */
   translated!: boolean;
   /** Rendered statement HTML. */
   descriptionHtml!: string;
@@ -250,7 +270,11 @@ export class ProblemDetailResponse {
   availableTranslations!: StatementLanguage[];
   /** Whether the viewer can read an editorial. */
   hasEditorial!: boolean;
-  /** Who may read submitted sources: `F` follow the site setting, `A` everyone who sees the problem, `S` users who solved it, `O` only the owner, testers and editors. */
+  /**
+   * Who may read submitted sources: `F` follow the site setting, `A` everyone
+   * who sees the problem, `S` users who solved it, `O` only the owner, testers
+   * and editors.
+   */
   @ApiSubmissionSourceVisibility()
   submissionSourceVisibility!: string;
   /** When program output of test cases is shown to non-editors: `O` never, `C` outside contests, `A` always. */

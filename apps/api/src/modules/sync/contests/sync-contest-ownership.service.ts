@@ -16,7 +16,10 @@ const isManagedBy = (
 export class SyncContestOwnership {
   constructor(private readonly contests: ContestsRepository) {}
 
-  /** For `PUT`, which may create: the contest at `key` when this client created it, null when the key is free, and one 403 for any other existing contest, a person's or another client's alike. The client chose the key, so learning that it is taken tells it nothing new. */
+  /**
+   * Null when the key is free. Any contest of another owner gives the same 403,
+   * so the client learns nothing about who owns it.
+   */
   async find(
     client: ServiceClientPrincipal,
     key: string,
@@ -31,7 +34,11 @@ export class SyncContestOwnership {
     return contest;
   }
 
-  /** For `GET`, `DELETE`, participants and standings: one 404 for "no such contest" and "not managed by this client", so the answer never tells which hidden or private keys exist. */
+  /**
+   * For `GET`, `DELETE`, participants and standings: one 404 for "no such
+   * contest" and "not managed by this client", so the answer never tells which
+   * hidden or private keys exist.
+   */
   async require(
     client: ServiceClientPrincipal,
     key: string,

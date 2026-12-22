@@ -10,6 +10,7 @@ import { uuidStr } from '@libs/database';
 import { SettingsService } from '@libs/settings';
 import { MemberAdmission } from '../core/member-admission.service';
 import { OrganizationAccess } from '../core/organization-access';
+import { OrganizationAdminsService } from '../core/organization-admins.service';
 import { OrganizationMembersRepository } from '../core/organization-members.repository';
 import { OrganizationPointsService } from '../core/organization-points.service';
 import {
@@ -27,6 +28,7 @@ export class MembershipService {
     private readonly organizationsService: OrganizationsService,
     private readonly organizations: OrganizationsRepository,
     private readonly members: OrganizationMembersRepository,
+    private readonly admins: OrganizationAdminsService,
     private readonly users: UsersRepository,
     private readonly points: OrganizationPointsService,
     private readonly admission: MemberAdmission,
@@ -34,7 +36,10 @@ export class MembershipService {
     private readonly history: OrganizationRevisionsService,
   ) {}
 
-  /** Legacy `JoinOrganization`: open organizations only, at most three open ones per user (private ones do not count). The `slots` count and the write share the organization's member lock, so parallel joins cannot overfill it. */
+  /**
+   * Only open organizations can be joined directly, and a user has a limit on
+   * how many. The member lock stops parallel joins from overfilling `slots`.
+   */
   async join(principal: Principal, slug: string): Promise<void> {
     assertNotLockedByOfficialMode(this.settings, principal);
     const organization = await this.organizationsService.bySlug(slug);
@@ -79,25 +84,27 @@ export class MembershipService {
   }
 
   /**
-   * Legacy `LeaveOrganization`, except that an administrator may leave while another administrator remains (owner
-   * decision 2026-10-18); the last one is refused (`last_admin`) and must hand over first. Leaving gives up the
-   * administrator rights too, recorded in the organization's history; the admin role group is kept, as on any demotion.
+   * An administrator gives up those rights too (kept in the organization's history), except the last
+   * one, who must hand over first (`last_admin`).
    */
   async leave(principal: Principal, slug: string): Promise<void> {
     assertNotLockedByOfficialMode(this.settings, principal);
-    const organization = await this.organizationsService.bySlug(slug);
-    if (!(await this.members.isMember(principal.userId, organization._id)))
-      throw conflict('You are not in this organization');
-    if (
-      OrganizationAccess.isAdmin(
-        principal,
-        OrganizationAccess.accessView(organization),
+    const organizationId = await this.admins.exclusively(async () => {
+      const organization = await this.organizationsService.bySlug(slug);
+      if (!(await this.members.isMember(principal.userId, organization._id)))
+        throw conflict('You are not in this organization');
+      if (
+        OrganizationAccess.isAdmin(
+          principal,
+          OrganizationAccess.accessView(organization),
+        )
       )
-    )
-      await this.stepDown(principal, organization);
-    if (!(await this.members.remove(principal.userId, organization._id)))
-      throw conflict('You are not in this organization');
-    await this.points.refresh([organization._id]);
+        await this.stepDown(principal, organization);
+      if (!(await this.members.remove(principal.userId, organization._id)))
+        throw conflict('You are not in this organization');
+      return organization._id;
+    });
+    await this.points.refresh([organizationId]);
   }
 
   private async stepDown(
@@ -115,6 +122,7 @@ export class MembershipService {
         'last_admin',
         'You are the only administrator; make someone else an administrator before you leave',
       );
+    await this.admins.dropIdleRole([principal.userId]);
     const { adminIds } = OrganizationAccess.accessView(organization);
     await this.history.recordChange(principal, organization._id, {
       action: 'edit',
@@ -123,33 +131,36 @@ export class MembershipService {
     });
   }
 
-  /** Legacy `KickUserWidgetView`: administrators remove members, never admins. */
+  /** Administrators remove members, never other admins. */
   async kick(
     principal: Principal,
     slug: string,
     userId: string,
   ): Promise<void> {
-    const organization = await this.organizationsService.administered(
-      principal,
-      slug,
-    );
-    if (OrganizationAccess.accessView(organization).adminIds.includes(userId))
-      throw conflictIssue(
-        'user',
-        'admin_not_kickable',
-        'Admins cannot be kicked',
+    const organizationId = await this.admins.exclusively(async () => {
+      const organization = await this.organizationsService.administered(
+        principal,
+        slug,
       );
-    if (!(await this.members.remove(userId, organization._id)))
-      throw conflictIssue(
-        'user',
-        'not_member',
-        'That user is not in this organization',
-      );
-    await this.points.refresh([organization._id]);
+      if (OrganizationAccess.accessView(organization).adminIds.includes(userId))
+        throw conflictIssue(
+          'user',
+          'admin_not_kickable',
+          'Admins cannot be kicked',
+        );
+      if (!(await this.members.remove(userId, organization._id)))
+        throw conflictIssue(
+          'user',
+          'not_member',
+          'That user is not in this organization',
+        );
+      return organization._id;
+    });
+    await this.points.refresh([organizationId]);
     const kicked = await this.users.findById(userId);
     await this.history.recordKick(
       principal,
-      organization._id,
+      organizationId,
       kicked?.username ?? userId,
     );
   }

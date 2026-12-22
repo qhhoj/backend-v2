@@ -9,7 +9,10 @@ import {
 } from 'class-validator';
 import { LANGUAGE_PAIR } from '@libs/problems';
 
-/** Every field is optional and an omitted one keeps its value; the options apply from the next sync (the one running keeps its own). */
+/**
+ * Every field is optional and an omitted one keeps its value; the options apply
+ * from the next sync (the one running keeps its own).
+ */
 export class UpdatePolygonLinkDto {
   /** Check Polygon every 10 minutes and sync a newer READY package. */
   @IsOptional() @IsBoolean() autoSync?: boolean;
@@ -32,6 +35,10 @@ export class UpdatePolygonLinkDto {
 
 /** The body is optional: a sync without one keeps the local edits. */
 export class SyncPolygonProblemDto {
-  /** Replace the time and memory limits, partial scoring, checker and grader settings edited on QHHOJ since the last import with the package's values; by default they are kept. */
+  /**
+   * Replace the time and memory limits, partial scoring, checker and grader
+   * settings edited on QHHOJ since the last import with the package's values;
+   * by default they are kept.
+   */
   @IsOptional() @IsBoolean() overwriteLocalEdits?: boolean;
 }

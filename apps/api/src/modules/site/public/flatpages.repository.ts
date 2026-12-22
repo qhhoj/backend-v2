@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { escapeRegExp } from '@libs/common';
+import { containsText } from '@libs/common';
 import { Flatpage, isUuid } from '@libs/database';
 import type { FilterQuery, Model } from 'mongoose';
 
@@ -55,14 +55,13 @@ export class FlatpagesRepository {
       : Promise.resolve(null);
   }
 
-  /** By url, through the unique index; the Markdown source is not loaded. */
-  /** `search`: the url or the title contains it, any case. */
+  /** By url, without the content. `search`: the url or the title contains it. */
   async list(
     page: number,
     pageSize: number,
     search = '',
   ): Promise<{ items: Flatpage[]; total: number }> {
-    const pattern = { $regex: escapeRegExp(search), $options: 'i' };
+    const pattern = containsText(search);
     const filter: FilterQuery<Flatpage> = search
       ? { $or: [{ url: pattern }, { title: pattern }] }
       : {};

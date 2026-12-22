@@ -6,7 +6,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PolygonImportError } from './polygon-import.error';
 
-/** util-linux `prlimit` is part of the worker image; without it conversion fails closed rather than running unbounded. */
+/**
+ * util-linux `prlimit` is part of the worker image; without it conversion fails
+ * closed rather than running unbounded.
+ */
 class PrlimitMissingError extends PolygonImportError {
   constructor() {
     super('prlimit (util-linux) is required to run pandoc but was not found');
@@ -24,7 +27,7 @@ const FILTER_FILE = 'filter.lua';
 const VERSION_TIMEOUT_MS = 10_000;
 const MINIMUM_MAJOR_VERSION = 3;
 
-/** Polygon's \bf, \it, \tt and \t are modern commands here (legacy TEX_MACROS). */
+/** Maps Polygon's `\bf`, `\it`, `\tt` and `\t` to modern commands. */
 const TEX_MACROS = `
 \\renewcommand{\\bf}{\\textbf}
 \\renewcommand{\\it}{\\textit}
@@ -32,7 +35,10 @@ const TEX_MACROS = `
 \\renewcommand{\\t}{\\texttt}
 `;
 
-/** Legacy PANDOC_FILTER, verbatim (quote normalisation, math delimiters, Codeforces-like code spans, dashes, center/epigraph divs). */
+/**
+ * Lua filter that fixes quotes, math delimiters, code spans, dashes and center
+ * and epigraph divs.
+ */
 const PANDOC_FILTER = String.raw`
 local function normalize_quote(text)
     -- These four quotes are disallowed characters.
@@ -51,7 +57,7 @@ local function escape_html_content(text)
     text = text:gsub('>', "&gt;")
     text = text:gsub('*', '\\*')
     text = text:gsub('_', '\\_')
-    text = text:gsub('%$', '<span>%$</span>')
+    text = text:gsub('%$', '<span>$</span>')
     text = text:gsub('~', '<span>~</span>')
     return text
 end
@@ -185,14 +191,21 @@ function Div(el)
 end
 `;
 
-/** The statement is attacker-controlled TeX: `--sandbox` (pandoc >= 2.15) forbids \input, \include, \includegraphics and \verbatiminput from reading local files. It does NOT restrict Lua filters, so the filter must stay a trusted constant (PANDOC_FILTER), never derived from a package. */
+/**
+ * The TeX is attacker-controlled. `--sandbox` blocks local file reads but not
+ * Lua filters, so the filter must stay a trusted constant, never from a
+ * package.
+ */
 const PANDOC_ARGUMENTS = ['--sandbox', '-f', 'latex', '-t', 'gfm'] as const;
 
 export interface ProcessLimits {
   timeoutMs: number;
   maxInputBytes: number;
   maxOutputBytes: number;
-  /** Address-space cap enforced by `prlimit --as`: a billion-laughs macro or deeply nested markup otherwise grows pandoc to gigabytes. */
+  /**
+   * Address-space cap enforced by `prlimit --as`: a billion-laughs macro or
+   * deeply nested markup otherwise grows pandoc to gigabytes.
+   */
   maxMemoryBytes: number;
 }
 
@@ -212,7 +225,10 @@ export const PANDOC_TUNING: PandocTuning = {
   },
 };
 
-/** pandoc >= 3 in the worker image; TeX → GitHub-flavoured Markdown through the legacy Lua filter. The TeX goes in on stdin and never in argv; the process is killed on timeout and on output overflow. */
+/**
+ * The TeX goes in on stdin, never in argv. The process is killed on timeout or
+ * too much output.
+ */
 @Injectable()
 export class PandocService {
   constructor(@Inject(TUNING) private readonly tuning: PandocTuning) {}

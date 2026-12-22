@@ -41,7 +41,10 @@ export class ActivityWriterRepository {
     await this.bulkUpsertSessions(upserts);
   }
 
-  /** Two processes upserting the same new session race on the unique key; the retry then matches the winner's document. */
+  /**
+   * Two processes upserting the same new session race on the unique key; the
+   * retry then matches the winner's document.
+   */
   private async bulkUpsertSessions(
     upserts: AnyBulkWriteOperation<UserSession>[],
   ): Promise<void> {

@@ -22,7 +22,7 @@ import type { RunKey } from '../submissions/write-outcome';
 import { ExternalRunsRepository } from './external-runs.repository';
 import type { HeldRow, SubmitTarget } from './external-runs.repository';
 
-/** Failed polls back off ×1.5 each, up to this. */
+/** Failed polls and submits back off ×1.5 each, up to this. */
 export const EXTERNAL_MAX_BACKOFF_MS = 30_000;
 export const UNMAPPED_LANGUAGE_MESSAGE = (languageKey: string) =>
   `Language ${languageKey} is not supported for this problem`;
@@ -30,6 +30,9 @@ export const FILE_SUBMISSION_MESSAGE =
   'The external judge does not take file submissions';
 export const TIMED_OUT_MESSAGE = (minutes: number) =>
   `No result from the external judge within ${minutes} minutes`;
+
+/** Answers of a remote that did not take the run; after any other failure it may have it. */
+const NOT_TAKEN_STATUSES = new Set([429, 500, 502, 503]);
 
 type FinalOutcome = Exclude<ExternalOutcome, { kind: 'processing' }>;
 
@@ -53,9 +56,9 @@ const caseRowOf = (testCase: ExternalCase): SubmissionCase => ({
 });
 
 /**
- * The external judge as a pseudo-judge (`@external`): claims queued submissions of external problems, submits them to the PCD VJudge,
- * polls the remote run and writes the result through the same seq-checked writes a judge's messages cause (seq 1 accepted, 2 grading,
- * 3 the one case, then Final). Mongo is the truth: every tick re-reads the rows it holds, so a restart resumes polling.
+ * A pseudo-judge that runs external problems on the PCD VJudge and uses the
+ * same seq-checked writes as a judge. It re-reads Mongo each tick, so a restart
+ * resumes polling.
  */
 @Injectable()
 export class ExternalRunnerService {
@@ -65,6 +68,9 @@ export class ExternalRunnerService {
   private tickAgain = false;
   private stopped = true;
   private lastSubmitAt = 0;
+  /** Submits fail since `since`: no new claim before `retryAt`. */
+  private outage: { since: number; failures: number; retryAt: number } | null =
+    null;
 
   constructor(
     @Inject(BRIDGE_TIMINGS) private readonly timings: BridgeTimings,
@@ -98,7 +104,10 @@ export class ExternalRunnerService {
     });
   }
 
-  /** The api aborted a submission: a run the adapter holds ends as AB; the remote run is left to finish and its answer ignored. */
+  /**
+   * The api aborted a submission: a run the adapter holds ends as AB; the
+   * remote run is left to finish and its answer ignored.
+   */
   async abort(submissionId: string): Promise<void> {
     const row = await this.repository.heldRow(submissionId);
     if (row)
@@ -118,7 +127,11 @@ export class ExternalRunnerService {
     } while (this.tickAgain && !this.stopped);
   }
 
-  /** Held runs first (they free capacity), then new claims up to `externalJudge.maxInFlight`. Unconfigured: nothing moves; queued rows wait. */
+  /**
+   * Held runs first (they free capacity), then new claims up to
+   * `externalJudge.maxInFlight`, none while submits back off. Unconfigured:
+   * nothing moves; queued rows wait.
+   */
   private async tick(): Promise<void> {
     if (!this.client.isConfigured()) return;
     const held = await this.repository.heldRows();
@@ -126,6 +139,7 @@ export class ExternalRunnerService {
       if (this.stopped) return;
       await this.advance(row);
     }
+    if (this.isPaused()) return;
     const capacity =
       this.settings.get('externalJudge.maxInFlight') - held.length;
     const ids = await this.repository.queuedIds(capacity);
@@ -133,13 +147,17 @@ export class ExternalRunnerService {
       ? await this.submissions.loadQueued(ids, { external: true })
       : [];
     for (const submission of queued) {
-      if (this.stopped) return;
+      if (this.stopped || this.isPaused()) return;
       await this.waitForSubmitGap();
       await this.claimAndSubmit(submission);
     }
   }
 
-  /** One held run: lost (no remote id for this generation), not due yet, still judging, or finished; past maxWaitMinutes it is polled once more and ends as IE unless that answer is final. */
+  /**
+   * One held run: lost (no remote id for this generation), not due yet, still
+   * judging, or finished; past maxWaitMinutes it is polled once more and ends
+   * as IE unless that answer is final.
+   */
   private async advance(row: HeldRow): Promise<void> {
     const run = await this.repository.runOf(row.id);
     if (!run || run.generation !== row.generation || !run.remoteId)
@@ -158,7 +176,10 @@ export class ExternalRunnerService {
       });
   }
 
-  /** The bridge stopped between claim and submit: the remote may or may not have the run. Requeued once (the judge-loss rule), internal error the second time, so it is submitted at most twice and never lost. */
+  /**
+   * The remote may or may not have the run. It is requeued once, then ends IE,
+   * so it is submitted at most twice and never lost.
+   */
   private async lost(row: HeldRow): Promise<void> {
     const outcome = await this.runs.graceExpired(
       keyOf(row, 0).ref,
@@ -170,25 +191,49 @@ export class ExternalRunnerService {
     );
   }
 
-  private isTimedOut(run: ExternalRun): boolean {
+  private isOverMaxWait(since: number): boolean {
     const maxWaitMs =
       this.settings.get('externalJudge.maxWaitMinutes') * MINUTE_MS;
-    return (
-      !!run.submittedAt && Date.now() - run.submittedAt.getTime() > maxWaitMs
-    );
+    return Date.now() - since > maxWaitMs;
+  }
+
+  private isTimedOut(run: ExternalRun): boolean {
+    return !!run.submittedAt && this.isOverMaxWait(run.submittedAt.getTime());
   }
 
   private isDue(run: ExternalRun): boolean {
     const since = run.lastPolledAt ?? run.submittedAt;
     if (!since) return true;
-    const interval = Math.min(
-      this.timings.externalPollMs * 1.5 ** Math.min(run.pollErrors, 5),
-      EXTERNAL_MAX_BACKOFF_MS,
-    );
-    return Date.now() - since.getTime() >= interval;
+    return Date.now() - since.getTime() >= this.backoffMs(run.pollErrors);
   }
 
-  /** What the remote says now, or null after a transient failure (backs off); any other failure is an internal error. */
+  private backoffMs(failures: number): number {
+    return Math.min(
+      this.timings.externalPollMs * 1.5 ** Math.min(failures, 5),
+      EXTERNAL_MAX_BACKOFF_MS,
+    );
+  }
+
+  private isPaused(): boolean {
+    return this.outage !== null && Date.now() < this.outage.retryAt;
+  }
+
+  private pauseClaims(): void {
+    const { since, failures } = this.outage ?? {
+      since: Date.now(),
+      failures: 0,
+    };
+    this.outage = {
+      since,
+      failures: failures + 1,
+      retryAt: Date.now() + this.backoffMs(failures + 1),
+    };
+  }
+
+  /**
+   * What the remote says now, or null after a transient failure (backs off);
+   * any other failure is an internal error.
+   */
   private async poll(
     row: HeldRow,
     remoteId: string,
@@ -271,12 +316,9 @@ export class ExternalRunnerService {
         source,
       });
     } catch (error) {
-      const message =
-        error instanceof ExternalJudgeError
-          ? error.message
-          : SUBMIT_FAILED_MESSAGE;
-      return this.finish(row, { kind: 'internal-error', message });
+      return this.submitFailed(row, error);
     }
+    this.outage = null;
     if (isSubmitFailed(answer) || !answer.remoteId)
       return this.finish(row, {
         kind: 'internal-error',
@@ -287,7 +329,32 @@ export class ExternalRunnerService {
       await this.runs.started(keyOf(row, 2), false);
   }
 
-  /** The run's last writes from wherever it stands (a restart may leave it at any seq); a write that is not applied (rejudged, aborted) ends it. */
+  /** An outage keeps the submission queued, up to maxWaitMinutes; any other failure is an internal error. */
+  private async submitFailed(row: HeldRow, error: unknown): Promise<void> {
+    if (!(error instanceof ExternalJudgeError))
+      return this.finish(row, {
+        kind: 'internal-error',
+        message: SUBMIT_FAILED_MESSAGE,
+      });
+    if (error.isTransient) this.pauseClaims();
+    else this.outage = null;
+    if (!this.outage || this.isOverMaxWait(this.outage.since))
+      return this.finish(row, {
+        kind: 'internal-error',
+        message: error.message,
+      });
+    this.logger.warn(
+      `Submitting ${row.id} to the external judge failed, new submits wait: ${error.message} (HTTP ${error.status ?? 'none'})`,
+    );
+    if (!error.isUnsent && !NOT_TAKEN_STATUSES.has(error.status ?? 0))
+      return this.lost(row);
+    await this.runs.release(keyOf(row, 0).ref, EXTERNAL_JUDGE_NAME);
+  }
+
+  /**
+   * The run's last writes from wherever it stands (a restart may leave it at
+   * any seq); a write that is not applied (rejudged, aborted) ends it.
+   */
   private async finish(row: HeldRow, outcome: FinalOutcome): Promise<void> {
     if (outcome.kind === 'compile-error')
       return void (await this.runs.final(keyOf(row, row.judgeSeq + 1), {
@@ -310,7 +377,10 @@ export class ExternalRunnerService {
       });
   }
 
-  /** Accepted, grading and the case, each only if not written yet; the seq reached, or null when a write was refused. */
+  /**
+   * Accepted, grading and the case, each only if not written yet; the seq
+   * reached, or null when a write was refused.
+   */
   private async writeCase(
     row: HeldRow,
     testCase: ExternalCase,

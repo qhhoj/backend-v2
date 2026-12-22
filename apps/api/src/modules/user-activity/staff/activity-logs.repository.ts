@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { escapeRegExp } from '@libs/common';
+import { containsText } from '@libs/common';
 import { ACTIVITY_PAGE_SIZE } from '@libs/community';
 import { User, UserActivity, UserSession, uuidStr } from '@libs/database';
 import type { FilterQuery, Model } from 'mongoose';
 
-const FRAGMENT_USERS_MAX = 100;
-/** `{ at }` only: the `{at}`, `{userId, at}` and `{ip, at}` indexes serve it as a backward scan with no sort stage. A tie-breaker on `_id` would force a blocking sort of the whole window. Rows of one millisecond may repeat or skip across a page boundary; acceptable for logs. */
+/**
+ * Sorting by `at` alone lets the indexes serve the order. A tie-breaker would
+ * force a blocking sort, so tied rows may repeat or skip between pages.
+ */
 const NEWEST_FIRST = { at: -1 } as const;
 
 export interface ActivityLogRow {
@@ -36,11 +38,10 @@ export class ActivityLogsRepository {
     @InjectModel(User.name) private readonly users: Model<User>,
   ) {}
 
-  /** At most 100 users whose name contains `fragment`; staff search, not a public lookup. */
+  /** Every user whose name contains `fragment`: a cap would silently hide rows. */
   async userIdsMatching(fragment: string): Promise<string[]> {
     const rows = await this.users
-      .find({ username: new RegExp(escapeRegExp(fragment), 'i') }, { _id: 1 })
-      .limit(FRAGMENT_USERS_MAX)
+      .find({ username: containsText(fragment) }, { _id: 1 })
       .lean()
       .exec();
     return rows.map((row) => uuidStr(row._id));
@@ -80,7 +81,10 @@ export class ActivityLogsRepository {
     };
   }
 
-  /** Rows and sessions of one user. The empty id is refused: an undefined `userId` would be dropped from the filter and delete everything. */
+  /**
+   * Rows and sessions of one user. The empty id is refused: an undefined
+   * `userId` would be dropped from the filter and delete everything.
+   */
   async deleteForUser(userId: string): Promise<DeletedCounts> {
     if (!userId) throw new Error('deleteForUser needs a user id');
     return this.deleteWhere({ userId });

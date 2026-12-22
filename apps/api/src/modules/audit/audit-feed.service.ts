@@ -12,7 +12,10 @@ import type {
   AuditFeedResponse,
 } from './dto/audit-entry.response';
 
-/** The permission that lets a viewer read the free-text note of a record of this kind: notes can carry values (an e-mail address, a user id, a contest name, a score-override reason) that the kind's own routes protect. */
+/**
+ * The permission needed to read a record's note. A note can carry values that
+ * the record's own routes protect, such as an e-mail address.
+ */
 const NOTE_PERMISSION: Partial<Record<string, Permission>> = {
   user: 'auth.change_user',
   problem: 'judge.edit_all_problem',
@@ -22,7 +25,11 @@ const NOTE_PERMISSION: Partial<Record<string, Permission>> = {
   share: 'judge.manage_share',
 };
 
-/** Kinds whose writers store only fixed notes ("Edited from site", a judge name), shown to every viewer. Any other kind without a permission above is redacted, so a new writer cannot leak by omission. */
+/**
+ * Kinds whose writers store only fixed notes ("Edited from site", a judge
+ * name), shown to every viewer. Any other kind without a permission above is
+ * redacted, so a new writer cannot leak by omission.
+ */
 const FIXED_NOTE_KINDS: ReadonlySet<string> = new Set([
   'tagProblem',
   'problemType',
@@ -38,7 +45,10 @@ const FIXED_NOTE_KINDS: ReadonlySet<string> = new Set([
   'setting',
 ]);
 
-/** The permission that lets a viewer read the label of a record of this kind: these labels name objects that can be private or hidden (a private problem's code, a hidden contest's key, an unlisted organization's slug, a draft post's title, a share code). Other kinds name public things (usernames, catalog entries, pages, setting keys). */
+/**
+ * The permission needed to read a record's label, for kinds whose label can
+ * name a private or hidden object. Other kinds name public things.
+ */
 const LABEL_PERMISSION: Partial<Record<string, Permission>> = {
   problem: 'judge.edit_all_problem',
   contest: 'judge.edit_all_contest',
@@ -123,7 +133,10 @@ export class AuditFeedService {
   }
 }
 
-/** The note, or empty when its kind needs a permission the viewer lacks or has no mapped permission and no fixed notes. */
+/**
+ * The note, or empty when its kind needs a permission the viewer lacks or has
+ * no mapped permission and no fixed notes.
+ */
 function noteFor(record: AuditRecord, viewer: Principal): string {
   if (FIXED_NOTE_KINDS.has(record.type)) return record.comment;
   const needed = NOTE_PERMISSION[record.type];
@@ -138,9 +151,11 @@ function labelFor(
 ): AuditEntryResponse['object'] {
   const needed = LABEL_PERMISSION[record.type];
   const shown = !needed || hasPermission(viewer, needed);
+  // A config key's id is a hash of the key; its writer stores the key as the note.
+  const label = record.type === 'miscConfig' ? record.comment : found.label;
   return {
     id: record.objectId,
-    label: shown ? found.label : null,
+    label: shown ? label : null,
     deleted: found.deleted,
   };
 }

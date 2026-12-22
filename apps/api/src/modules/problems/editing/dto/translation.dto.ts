@@ -24,6 +24,10 @@ export class PutTranslationDto {
   @IsStatementText() @Length(1, 100) name!: string;
   /** Translated statement in markdown. */
   @IsStatementText() @MaxLength(MAX_MARKDOWN_LENGTH) description!: string;
-  /** Sets whether the sent description is trusted: on a full-markup problem trusted text renders unsanitized. Changing it needs `judge.problem_full_markup`; left out, a save never raises the trust. */
+  /**
+   * Sets whether the sent description is trusted: on a full-markup problem
+   * trusted text renders unsanitized. Changing it needs
+   * `judge.problem_full_markup`; left out, a save never raises the trust.
+   */
   @IsOptional() @IsBoolean() isMarkupTrusted?: boolean;
 }

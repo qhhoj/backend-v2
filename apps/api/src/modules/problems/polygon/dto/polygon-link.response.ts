@@ -19,7 +19,10 @@ export class PolygonLinkOptionsResponse {
   appendMainSolution!: boolean;
   /** Whether the package statement's tutorial becomes the editorial. */
   importTutorial!: boolean;
-  /** Testcase limit of the user who linked the problem; a sync of more tests fails with `too_many_testcases`. Not editable. */
+  /**
+   * Testcase limit of the user who linked the problem; a sync of more tests
+   * fails with `too_many_testcases`. Not editable.
+   */
   maxCases!: number;
 }
 
@@ -45,7 +48,10 @@ export class PolygonLinkResponse {
   lastSyncResult!: PolygonSyncResult | null;
   /** Why the last sync failed, as shown to the requester. */
   lastSyncError!: string | null;
-  /** The last sync's failure as a code (`imported_needs_attention` when it imported but needs a repair); null after a success. */
+  /**
+   * The last sync's failure as a code (`imported_needs_attention` when it
+   * imported but needs a repair); null after a success.
+   */
   @ApiImportErrorCode()
   lastSyncErrorCode!: PolygonImportErrorCode | null;
   @ApiImportErrorParams()
@@ -56,8 +62,14 @@ export class PolygonLinkResponse {
 
 export class PolygonLinkStateResponse {
   link!: PolygonLinkResponse;
-  /** The newest package on Polygon now; null when Polygon could not be asked (not connected, unreachable, access revoked). */
+  /**
+   * The newest package on Polygon now; null when Polygon could not be asked
+   * (not connected, unreachable, access revoked).
+   */
   latestPackage!: PolygonLatestPackageResponse | null;
-  /** The queued or running sync (or update import) of the problem, to poll at `GET /problems/imports/{jobId}`; null when none. */
+  /**
+   * The queued or running sync (or update import) of the problem, to poll at
+   * `GET /problems/imports/{jobId}`; null when none.
+   */
   runningJobId!: string | null;
 }

@@ -8,7 +8,10 @@ type ContestWindow = Pick<
 const shifted = (time: Date | null, deltaMs: number): Date | null =>
   time && new Date(time.getTime() + deltaMs);
 
-/** A clone's times: every time of the source moved by one amount, so the copy starts at `newStart` with the same length and registration window. */
+/**
+ * A clone's times: every time of the source moved by one amount, so the copy
+ * starts at `newStart` with the same length and registration window.
+ */
 export function shiftedWindow(
   source: ContestWindow,
   newStart: Date,

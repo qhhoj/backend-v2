@@ -64,7 +64,7 @@ as_shell -c 'id' > "$out" 2>&1 && fail "the login shell refuses other commands"
 SSH_CONNECTION='192.0.2.1 50000 192.0.2.2 22' serve 'rsync --server -logDtpre.iLsfxCIvu . /var/lib/qhhoj-deploy/incoming/' \
   > "$out" 2>&1 \
   && fail "QHHOJ_DEPLOY_ROOT must be ignored under sshd"
-# The staging key (RUNBOOK "Staging frontend" step 6): sshd runs the login shell (the dispatcher) with -c and the forced
+# The staging key (RUNBOOK "Staging frontend"): sshd runs the login shell (the dispatcher) with -c and the forced
 # command, SSH_ORIGINAL_COMMAND holding the client's command.
 FORCED_STAGING='/usr/local/sbin/qhhoj-deploy-serve --staging-only'
 staging() { SSH_ORIGINAL_COMMAND="$1" QHHOJ_DEPLOY_ROOT="$host" bash "$here/qhhoj-deploy-serve" -c "$FORCED_STAGING"; }

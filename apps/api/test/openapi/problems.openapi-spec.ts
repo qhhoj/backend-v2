@@ -8,7 +8,10 @@ import {
 import { loadDocument, operationOf, parameterOf } from './document';
 import { inlineEnumSites, looseSites } from './schema-scans';
 
-/** Schemas whose classes live in the problems and tags modules (UserSummaryResponse is shared and owned by M0). */
+/**
+ * Schemas whose classes live in the problems and tags modules, without the
+ * shared UserSummaryResponse.
+ */
 const OWN_SCHEMAS = [
   'AssignTagsDto',
   'CatalogItemResponse',
@@ -69,7 +72,7 @@ describe('problem and tag schemas', () => {
     if (!found) throw new Error(`The document has no schema ${name}`);
     return found as SchemaObject;
   };
-  /** Sites on the problem and tag routes (ticket routes are checked in their own spec). */
+  /** Ticket routes are left out, because their own test checks them. */
   const ownSites = (sites: string[]) =>
     sites.filter(
       (site) =>

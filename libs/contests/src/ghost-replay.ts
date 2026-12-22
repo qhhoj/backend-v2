@@ -28,7 +28,10 @@ export interface GhostReplay {
 const IGNORES_POINTS: readonly string[] = ['icpc', 'vnoj'];
 const pad = (value: number): string => String(value).padStart(5, '0');
 
-/** Wrong tries first (smaller ids sort before the solve at the same instant), then the solve: the rows a real participation with these tries would have. */
+/**
+ * Wrong tries first (smaller ids sort before the solve at the same instant),
+ * then the solve: the rows a real participation with these tries would have.
+ */
 function rowsOfCell(
   cell: GhostCell,
   index: number,
@@ -75,7 +78,10 @@ function contextOf(setup: GhostSetup): ScoringContext {
   };
 }
 
-/** Ranked ghosts first, then unranked, each group by label: an unranked row never sits among the standings, and the index of an event is its ghost's position in this list. Equal tuples between a ghost and a real row are the SPA's to order: real before ghost. */
+/**
+ * Ranked ghosts come first, so that unranked rows never sit among the
+ * standings. An event refers to its ghost by the position in this list.
+ */
 export function ghostReplays(
   ghosts: readonly GhostInput[],
   setup: GhostSetup,
@@ -93,7 +99,11 @@ export function ghostReplays(
   return ordered.map((ghost, index) => ghostReplay(ghost, index, setup));
 }
 
-/** A ghost scored through the contest's own `scoreParticipation`, so its numbers share units with real rows. `index` is its `participantIndex`. A ghost the format cannot rank has no events. */
+/**
+ * A ghost scored through the contest's own `scoreParticipation`, so its numbers
+ * share units with real rows. `index` is its `participantIndex`. A ghost the
+ * format cannot rank has no events.
+ */
 export function ghostReplay(
   ghost: GhostInput,
   index: number,

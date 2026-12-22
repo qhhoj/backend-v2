@@ -21,9 +21,9 @@ import { IsMailAddress } from '../../../accounts/email';
 import { IsUsername } from '../../../accounts/username';
 import { FIRST_NAME_MAX_LENGTH } from '../../profile/dto/profile.dto';
 
-/** Legacy `username_display_override` max_length. */
+/** Longest display name. */
 export const DISPLAY_NAME_MAX_LENGTH = 100;
-/** Legacy `VNOJ_DISPLAY_RANKS` without `banned`, which only the ban route sets. */
+/** Ranks that staff may set; only the ban route sets `banned`. */
 export const STAFF_DISPLAY_RANKS = [
   'user',
   'setter',
@@ -74,9 +74,13 @@ export class UpdateUserByStaffDto {
   @IsString()
   @MaxLength(STAFF_NOTES_MAX_LENGTH)
   notes?: string;
-  /** `true` takes the user out of the contest they are in (legacy `current_contest` cleared). */
+  /** `true` takes the user out of the contest they are in. */
   @IsOptional() @Equals(true) leaveCurrentContest?: true;
-  /** Activate or deactivate the account (needs `auth.change_user`); deactivating signs the user out everywhere and revokes the API token. A banned account is unbanned through its own route. */
+  /**
+   * Activate or deactivate the account (needs `auth.change_user`); deactivating
+   * signs the user out everywhere and revokes the API token. A banned account
+   * is unbanned through its own route.
+   */
   @IsOptional() @IsBoolean() isActive?: boolean;
   /** Your own password; required with an `email` change, like a password set. */
   @IsOptional()

@@ -56,13 +56,11 @@ export class SubmissionCreateController {
    * Submit a solution as an uploaded file
    *
    * @remarks
-   * Same rules and errors as the typed submission, for languages that take a
-   * file (`fileOnly`); a typed-source language is 400 `language_takes_text`.
-   * Send a multipart form with `language`, optional `judgeId` and one `file`
-   * whose extension is the language's (400 `file_wrong_extension`) and whose
-   * size is within the language's `fileSizeLimit` in MB (413 `file_too_large`;
-   * 400 `file_upload_disabled` when uploads are off). The file is stored and its
-   * media URL becomes the submission's source.
+   * Follows the rules of a typed submission, for file languages only (else 400
+   * `language_takes_text`). Send multipart `language`, an optional `judgeId`
+   * and one `file`. Its extension must match (400 `file_wrong_extension`) and
+   * its size fit `fileSizeLimit` in MB (413 `file_too_large`). 400
+   * `file_upload_disabled` when uploads are off.
    */
   @ApiConsumes('multipart/form-data')
   @ApiBody({

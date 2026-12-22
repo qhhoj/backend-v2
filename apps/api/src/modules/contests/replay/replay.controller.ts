@@ -25,15 +25,12 @@ export class ReplayController {
    * Get the replay of a contest
    *
    * @remarks
-   * Returns the ended contest's ranking over time in chunks. Chunk 0 (the
-   * default) carries participants, problems, ghosts and a `buildId`; later
-   * chunks need that `build` id so a reader never mixes builds. When no replay
-   * is stored yet it answers 202 with state `building` and queues a single
-   * build, so poll again after a few seconds. Refusals are 403 when the board
-   * is hidden or frozen for the viewer, 409 `contest_not_ended`,
-   * `replay_unsupported` (final-submission format) or `replay_changed`, 404
-   * `replay_not_ready` or `replay_chunk_not_found`, and 400
-   * `replay_build_required`. Responses are cached privately for 60 seconds.
+   * Public. Returns the ranking over time in chunks. Chunk 0 has the
+   * participants, problems and `buildId`; send it as `build` for later chunks.
+   * A 202 (`building`) means to poll again. Refusals: 403 for a hidden or
+   * frozen board, 409 `contest_not_ended`, `replay_unsupported` or
+   * `replay_changed`, 404 `replay_not_ready` or `replay_chunk_not_found`, and
+   * 400 `replay_build_required`.
    */
   @Public()
   @Get()

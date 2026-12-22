@@ -1,4 +1,4 @@
-/** Legacy `DMOJ_PP_STEP`, `DMOJ_PP_ENTRIES` and `DMOJ_PP_BONUS_FUNCTION` (0.05 per solved problem). */
+/** Constants of the performance points formula. */
 export const PP_STEP = 0.98514;
 export const PP_ENTRIES = 300;
 export const PP_BONUS_PER_SOLVED = 0.05;
@@ -17,7 +17,7 @@ export interface UserPoints {
   problemCount: number;
 }
 
-/** Legacy `user_completed_ids`: an AC whose cases earned everything, as an aggregation expression over a submission. */
+/** Solved means an AC whose cases earned every point. */
 export const IS_SOLVED = {
   $and: [{ $eq: ['$result', 'AC'] }, { $gte: ['$casePoints', '$caseTotal'] }],
 };
@@ -31,7 +31,10 @@ export const SOLVED_FILTER = {
 /** `$group` accumulator: 1 when some submission of the group is solved, else 0. */
 export const ANY_SOLVED = { $max: { $cond: [IS_SOLVED, 1, 0] } };
 
-/** Legacy `Profile.calculate_points`: positive bests sorted descending; `points` sums them all, performance points weigh the first 300 by 0.98514^rank and add 0.05 per solved problem. V8's `**` differs from CPython's `pow` by 1 ulp on some ranks (~1e-12, far below legacy's 1e-6 float_compare), so recomputed legacy values may churn at that level. */
+/**
+ * Ranks use `**`, which can differ by about 1e-12 from the values in rows
+ * imported from the old site, so a recompute may change them that little.
+ */
 export function userPoints(bests: readonly ProblemBest[]): UserPoints {
   const earned = bests
     .map((best) => best.maxPoints)
@@ -49,6 +52,5 @@ export function userPoints(bests: readonly ProblemBest[]): UserPoints {
   };
 }
 
-/** Legacy `Problem.update_stats`: the percentage of accepted submissions, 0 without any. */
 export const acceptanceRate = (accepted: number, total: number): number =>
   total ? (100 * accepted) / total : 0;

@@ -19,8 +19,8 @@ export const nextRetryDelay = (delayMs: number): number =>
   Math.min(delayMs * 2, MAX_RETRY_DELAY_MS);
 
 /**
- * Reads the api's command stream on a dedicated blocking connection (never the shared client) and applies each command to the dispatcher in order.
- * The connection never reconnects by itself: a dropped link or a failing read is logged, waited out with a doubling delay (`stop` cuts the wait short) and retried on a fresh connection from the last id read.
+ * Applies the api's commands in order, on its own blocking connection. A failed
+ * read is retried with backoff on a fresh connection, from the last id read.
  */
 @Injectable()
 export class CommandsService {
@@ -39,7 +39,10 @@ export class CommandsService {
     private readonly external: ExternalRunnerService,
   ) {}
 
-  /** The newest entry id (`0-0` when empty). Taken before the queue is rebuilt from Mongo, so a command published meanwhile is still read. */
+  /**
+   * The newest entry id (`0-0` when empty). Taken before the queue is rebuilt
+   * from Mongo, so a command published meanwhile is still read.
+   */
   async position(): Promise<string> {
     const [latest] = await this.connection().xrevrange(
       BRIDGE_COMMANDS_STREAM,
@@ -51,7 +54,10 @@ export class CommandsService {
     return latest?.[0] ?? '0-0';
   }
 
-  /** The id of the last stream entry applied (or skipped as malformed or failed); entries up to `start`'s id count as applied. The conformance runner waits on it, so an `api` step ends once the bridge acted on it. */
+  /**
+   * The last stream entry applied or skipped. The conformance runner waits on
+   * it to know that the bridge acted on an `api` step.
+   */
   get appliedId(): string {
     return this.lastApplied;
   }
@@ -156,12 +162,7 @@ export class CommandsService {
         const queued = await this.submissions.loadQueued(command.submissionIds);
         // submissions of external problems are not in `queued`: the adapter claims them
         this.external.wake();
-        return this.dispatch.enqueue(
-          queued.map((submission) => ({
-            ...submission,
-            judgeName: command.judgeName ?? submission.judgeName,
-          })),
-        );
+        return this.dispatch.enqueue(queued);
       }
       case 'abort':
         this.dispatch.abort(command.submissionId);

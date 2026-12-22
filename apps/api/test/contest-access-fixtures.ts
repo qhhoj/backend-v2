@@ -1,4 +1,3 @@
-/** Principals and contest views shared by contest-access.spec.ts (rules) and contest-access.db.spec.ts (the Mongo filters). */
 import type { Permission, Principal } from '@libs/auth';
 import { newId } from '@libs/database';
 import type { ContestAccessView } from '../src/modules/contests/core/contest-access';

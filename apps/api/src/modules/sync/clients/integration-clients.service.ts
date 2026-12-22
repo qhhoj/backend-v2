@@ -30,7 +30,10 @@ import {
 const CREATE_LIMIT = 10;
 const CREATE_WINDOW_SECONDS = 24 * 60 * 60;
 
-/** Creating, listing and revoking integration clients. The key leaves the server once, in the creation response; logs carry ids, never the key. */
+/**
+ * Creating, listing and revoking integration clients. The key leaves the server
+ * once, in the creation response; logs carry ids, never the key.
+ */
 @Injectable()
 export class IntegrationClientsService {
   private readonly logger = new Logger(IntegrationClientsService.name);
@@ -111,7 +114,10 @@ export class IntegrationClientsService {
     });
   }
 
-  /** An active, non-superuser user holding every `ACTS_AS_PERMISSIONS` codename; anything else is a 400 on the `actsAs` field. */
+  /**
+   * An active, non-superuser user holding every `ACTS_AS_PERMISSIONS` codename;
+   * anything else is a 400 on the `actsAs` field.
+   */
   private async actingUser(username: string): Promise<UserDocument> {
     const user = await this.users.findByUsername(username);
     if (!user?.isActive)

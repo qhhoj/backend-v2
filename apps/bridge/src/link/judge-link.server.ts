@@ -17,12 +17,10 @@ import type { BridgeTimings } from '../bridge-timings';
 import { DispatcherService } from '../dispatch/dispatcher.service';
 import { JudgesRepository } from '../judges/judges.repository';
 import { RunsService } from '../submissions/runs.service';
-import { ACCEPT_CLOCK } from './accept-clock';
-import type { AcceptClock } from './accept-clock';
+import { ACCEPT_CLOCK, HANDSHAKE_CLOCK } from '../clock';
+import type { AcceptClock, HandshakeClock } from '../clock';
 import { AuthFailures } from './auth-failures';
 import { ConnectionGuard, peerOfCall } from './connection-guard';
-import { HANDSHAKE_CLOCK } from './handshake-clock';
-import type { HandshakeClock } from './handshake-clock';
 import type { UnauthenticatedClose } from './connection-guard';
 import { addressOf, authenticateCall, loggableNameOf } from './judge-auth';
 import { JudgeSession } from './judge-session';
@@ -75,7 +73,10 @@ const STOPPING = 'the bridge is stopping';
 
 type AuthenticatedCall = Pick<SessionCall, 'metadata' | 'getPeer' | 'emit'>;
 
-/** The judge port: a TCP server with the connection caps of decision 87 whose sockets are handed to grpc-js (TLS unless loopback); `Session` streams become `JudgeSession`s (one handshake per judge), `FetchSource` serves held runs' files, an address with too many failed key checks is locked out, and a revoked judge loses its sessions and sockets. */
+/**
+ * The judge port. It applies the connection caps, locks out addresses with many
+ * failed key checks, and ends the sessions of a revoked judge.
+ */
 @Injectable()
 export class JudgeLinkServer {
   private readonly logger = new Logger(JudgeLinkServer.name);
@@ -98,7 +99,10 @@ export class JudgeLinkServer {
     maxPerWindow: 1,
     windowMs: FAILED_AUTH_WINDOW_MS,
   });
-  /** Bumped by each `revoke`; per judge, the value its last revoke set. A key check that started before it is refused. */
+  /**
+   * Bumped by each `revoke`; per judge, the value its last revoke set. A key
+   * check that started before it is refused.
+   */
   private revision = 0;
   private readonly revokedAt = new Map<string, number>();
 
@@ -132,7 +136,11 @@ export class JudgeLinkServer {
     );
   }
 
-  /** Binds the port and holds whoever connects: a second bridge process fails here, before it touches Mongo, and a judge that connects during start-up waits instead of being dropped. A non-loopback host without TLS refuses to start. */
+  /**
+   * Binds the port and holds connections until start-up ends. A second bridge
+   * fails here, before it touches Mongo. A non-loopback host without TLS
+   * refuses to start.
+   */
   async listen(): Promise<number> {
     const credentials = await serverCredentials(this.env);
     this.grpc.addService(LINK_SERVICE, {
@@ -193,7 +201,11 @@ export class JudgeLinkServer {
     this.grpc.forceShutdown();
   }
 
-  /** Blocked, key rotated or force-disconnected (after the dispatcher told its registered session): every session of the judge ends, those still in their handshake too, a key check already under way is refused, and its sockets close once the statuses are out. A welcomed session the dispatcher has not registered yet (its Welcome is out, its online write pending) still gets the forced Disconnect first. */
+  /**
+   * Ends every session of the judge, including handshakes and key checks under
+   * way. A welcomed but unregistered session still gets the forced Disconnect
+   * first.
+   */
   revoke(name: string): void {
     this.revision += 1;
     this.revokedAt.set(name, this.revision);
@@ -206,6 +218,8 @@ export class JudgeLinkServer {
   private onSocket(socket: Socket): void {
     if (this.accepting) return this.serve(socket);
     socket.pause();
+    // grpc-js listens only once the socket is served; an unheard 'error' ends the process
+    socket.on('error', () => socket.destroy());
     this.held.add(socket);
     socket.once('close', () => this.held.delete(socket));
   }
@@ -220,7 +234,8 @@ export class JudgeLinkServer {
   private async openSession(call: SessionCall): Promise<void> {
     const peer = peerOfCall(call.getPeer());
     const identity = await this.identify(call, peer);
-    // a stream that closed during the key check never emits 'close' again: a session on it would never finish, and close() would wait for it
+    // a stream that closed during the key check never emits 'close' again: a
+    // session on it would never finish, and close() would wait for it
     if (!identity || call.closed) return;
     const session = new JudgeSession(call, identity, this.services);
     this.guard.sessionOpened(peer, session.name);
@@ -232,7 +247,10 @@ export class JudgeLinkServer {
     });
   }
 
-  /** One handshake per judge: an older session of the judge that has not said Hello ends now. A helloed one is replaced by the dispatcher at the newer session's Hello (Disconnect, ABORTED, its runs move over), as the protocol's session rules require. */
+  /**
+   * Ends older sessions that have not said Hello. The dispatcher replaces a
+   * session that has, when the newer one says Hello, and moves its runs over.
+   */
   private endOlderHandshakes(newer: JudgeSession): void {
     for (const session of this.sessions)
       if (session.name === newer.name && !session.hasHelloed)
@@ -270,7 +288,11 @@ export class JudgeLinkServer {
       );
   }
 
-  /** Null after refusing the call: UNAVAILABLE while the bridge stops, UNAUTHENTICATED for bad credentials, PERMISSION_DENIED when the judge was revoked during the check. */
+  /**
+   * Null after refusing the call: UNAVAILABLE while the bridge stops,
+   * UNAUTHENTICATED for bad credentials, PERMISSION_DENIED when the judge was
+   * revoked during the check.
+   */
   private async identify(
     call: AuthenticatedCall,
     peer: string,
@@ -312,7 +334,11 @@ export class JudgeLinkServer {
     );
   }
 
-  /** A judge with a wrong CA, SNI or certificate fails its TLS handshake before any key check: logged by address, once per address and window (a scanner cannot flood the journal). grpc-js hides the TLS alert itself. */
+  /**
+   * A bad CA, SNI or certificate fails TLS before any key check, so this log is
+   * the only trace. It logs once per address and window, so a scanner cannot
+   * flood it.
+   */
   private unauthenticatedClosed(closed: UnauthenticatedClose): void {
     if (this.closing || this.silentCloses.record(closed.address) > 1) return;
     const how = closed.timedOut
@@ -323,7 +349,10 @@ export class JudgeLinkServer {
     );
   }
 
-  /** Logs the first failure of an address's window and the lock-out (never the key); a locked-out address loses the socket. */
+  /**
+   * Logs the first failure of an address's window and the lock-out (never the
+   * key); a locked-out address loses the socket.
+   */
   private keyCheckFailed(call: AuthenticatedCall, peer: string): void {
     const address = addressOf(peer);
     const count = this.failures.record(address);

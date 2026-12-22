@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { REDIS, runCoalesced } from '@libs/common';
 import { contestPhase, finalSubmissionFormat } from '@libs/contests';
@@ -14,6 +14,8 @@ import { ContestFinalJudgeRepository } from './contest-final-judge.repository';
 
 @Injectable()
 export class ContestFinalJudgeService {
+  private readonly logger = new Logger(ContestFinalJudgeService.name);
+
   constructor(
     private readonly repository: ContestFinalJudgeRepository,
     private readonly commands: BridgeCommandsService,
@@ -21,7 +23,11 @@ export class ContestFinalJudgeService {
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  /** Legacy `judge_final_submissions` for an ended FSO contest (a started one on an editor's request), for pending rows only: each participation's newest pending row per problem (the one the format scores) goes back to the queue at batch priority first, then every older pending row at backlog priority, behind all other work; each is announced as `queued` and commanded to the bridge a batch at a time. Serialised per contest across processes; a row leaves PD once, so racing triggers requeue each submission exactly once. Automatic runs skip `autoJudge: false`. Returns how many this call requeued. */
+  /**
+   * Queues the pending rows that count for the score first, and older ones at
+   * backlog priority. Serialised per contest, so racing triggers requeue each
+   * row once.
+   */
   async judgeFinal(
     contestId: string,
     { isManual, now = new Date() }: { isManual: boolean; now?: Date },
@@ -81,11 +87,22 @@ export class ContestFinalJudgeService {
     return ids.length;
   }
 
-  /** Every minute: ended FSO contests still holding pending rows (a lost delayed job, a submission stored at the last moment). */
+  /**
+   * Every minute: ended FSO contests still holding pending rows (a lost delayed
+   * job, a submission stored at the last moment).
+   */
   async sweep(now = new Date()): Promise<number> {
     let requeued = 0;
     for (const contestId of await this.repository.pendingContestIds())
-      requeued += await this.judgeFinal(contestId, { isManual: false, now });
+      try {
+        requeued += await this.judgeFinal(contestId, { isManual: false, now });
+      } catch (error) {
+        // Its rows stay pending for the next sweep and must not hold back the contests after it.
+        this.logger.error(
+          `Final judging of contest ${contestId} failed`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
     return requeued;
   }
 }

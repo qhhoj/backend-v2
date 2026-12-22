@@ -1,7 +1,12 @@
+import { randomUUID } from 'node:crypto';
 import type Redis from 'ioredis';
+import { execOrThrow } from '@libs/common';
 import type { ParticipationScore, ProblemCell } from './formats/format';
 
-/** A participation's result fields as stored (the schema keeps cells untyped), so a participation document fits without a cast. */
+/**
+ * A participation's result fields as stored (the schema keeps cells untyped),
+ * so a participation document fits without a cast.
+ */
 export interface ParticipationResults {
   score: number;
   cumtime: number;
@@ -9,7 +14,7 @@ export interface ParticipationResults {
   frozenScore: number;
   frozenCumtime: number;
   frozenTiebreaker: number;
-  /** Lean reads of contests migrated from legacy may lack the cells; missing is `{}`. */
+  /** Rows imported from the old site may lack the cells. Missing means `{}`. */
   formatData?: Record<string, unknown>;
   frozenFormatData?: Record<string, unknown>;
   isDisqualified: boolean;
@@ -51,7 +56,6 @@ export const standingOf = (
         cells: (results.formatData ?? {}) as Record<string, ProblemCell>,
       };
 
-/** Legacy `order_by('is_disqualified', '-score', 'cumtime', 'tiebreaker')`. */
 export const compareStandings = (
   left: RankedFields,
   right: RankedFields,
@@ -70,7 +74,10 @@ export const sameStanding = (
   left.cumtime === right.cumtime &&
   left.tiebreaker === right.tiebreaker;
 
-/** Legacy `recompute_results` for a disqualified row, applied to the frozen fields too so a frozen board never shows its score. */
+/**
+ * Also applies to the frozen fields, so that a frozen board never shows the old
+ * score.
+ */
 export const disqualify = (score: ParticipationScore): ParticipationScore => ({
   ...score,
   score: DISQUALIFIED_SCORE,
@@ -96,19 +103,35 @@ export const rankingCacheKeys = (contestId: string): string[] =>
     ),
   );
 
-/** The api caches per-problem solver counts per frozen view (`SolverCountsService`); the recomputes that drop the boards drop them too. */
+/**
+ * The api caches per-problem solver counts per frozen view
+ * (`SolverCountsService`); the recomputes that drop the boards drop them too.
+ */
 export const solverCountsCacheKey = (
   contestId: string,
   isFrozenView: boolean,
 ): string => `contest-solvers:${contestId}:${isFrozenView ? 'frozen' : 'open'}`;
 
-/** Every recompute of a contest's participation drops all four boards, the frozen ones included (legacy left those stale), and both solver-count keys. */
-export const purgeRankingCache = (
+/** Changes with every purge, so a board whose build began before one is not stored after it. */
+export const rankingPurgeKey = (contestId: string): string =>
+  `contest-purged:${contestId}`;
+
+/** Longer than any build runs. */
+const PURGE_MARK_SECONDS = 60 * 60;
+
+/** Every recompute of a contest's participation drops all four boards, frozen ones included, and both solver counts. */
+export const purgeRankingCache = async (
   redis: Redis,
   contestId: string,
-): Promise<number> =>
-  redis.del(
-    ...rankingCacheKeys(contestId),
-    solverCountsCacheKey(contestId, false),
-    solverCountsCacheKey(contestId, true),
+): Promise<void> => {
+  await execOrThrow(
+    redis
+      .multi()
+      .set(rankingPurgeKey(contestId), randomUUID(), 'EX', PURGE_MARK_SECONDS)
+      .del(
+        ...rankingCacheKeys(contestId),
+        solverCountsCacheKey(contestId, false),
+        solverCountsCacheKey(contestId, true),
+      ),
   );
+};

@@ -56,7 +56,10 @@ export class ContestsRepository {
     return row ? uuidStr(row._id) : null;
   }
 
-  /** Whether any contest, past or future, lists the problem (`problems.problem` index): such a problem cannot be deleted. */
+  /**
+   * Whether any contest, past or future, lists the problem (`problems.problem`
+   * index): such a problem cannot be deleted.
+   */
   async isProblemInAnyContest(problemId: string): Promise<boolean> {
     return (
       (await this.contests.exists({ 'problems.problem': problemId }).exec()) !==
@@ -108,7 +111,10 @@ export class ContestsRepository {
       : Promise.resolve(null);
   }
 
-  /** Contests that can hide a submission list now: not ended, a scoreboard other than V, or a freezing format with a freeze (which outlives the end). Ended, always-visible boards (most contests) are never read. `among` narrows the read to those ids. */
+  /**
+   * Only contests that can hide a submission list now. Ended contests with an
+   * always-visible board are skipped, and they are most contests.
+   */
   candidatesHidingSubmissions(
     now: Date,
     among?: readonly string[],
@@ -176,7 +182,10 @@ export class ContestsRepository {
       .exec();
   }
 
-  /** Puts `keys` back to their values in `previous` (a key it lacked is unset): undoes a save that turned out invalid. A raised `rulesRevision` stays raised, so a revision number never names two rules texts. */
+  /**
+   * Undoes an invalid save. A raised `rulesRevision` stays raised, so that one
+   * revision number never names two rule texts.
+   */
   async revert(
     previous: ContestDocument,
     keys: (keyof Contest)[],
@@ -195,7 +204,11 @@ export class ContestsRepository {
       .exec();
   }
 
-  /** Writes `changes` and raises `rulesRevision` by one in the same update, only while the stored rules are still `previousRules`; null when another save changed them first. */
+  /**
+   * Writes `changes` and raises `rulesRevision` by one in the same update, only
+   * while the stored rules are still `previousRules`; null when another save
+   * changed them first.
+   */
   async updateRules(
     id: string,
     previousRules: string,
@@ -213,7 +226,10 @@ export class ContestsRepository {
       .exec();
   }
 
-  /** Submissions final judging would still requeue (`PD` and not rejected, held by `final_submission`) in the contest. */
+  /**
+   * Submissions final judging would still requeue (`PD` and not rejected, held
+   * by `final_submission`) in the contest.
+   */
   async hasPendingSubmissions(contestId: string): Promise<boolean> {
     return (
       (await this.submissions
@@ -229,7 +245,10 @@ export class ContestsRepository {
       .exec();
   }
 
-  /** Per contest id, the submissions final judging would still requeue; contests with none are left out. One aggregate for a whole list page. */
+  /**
+   * Per contest id, the submissions final judging would still requeue; contests
+   * with none are left out. One aggregate for a whole list page.
+   */
   async pendingCountsOf(
     contestIds: readonly string[],
   ): Promise<Map<string, number>> {
@@ -248,7 +267,10 @@ export class ContestsRepository {
     return new Map(rows.map((row) => [uuidStr(row._id), row.count]));
   }
 
-  /** Legacy `set_locked_after`:the lock is copied onto every live submission of the contest, a chunk at a time. */
+  /**
+   * Copies the lock onto every live submission of the contest, one chunk at a
+   * time.
+   */
   async propagateLock(
     contestId: string,
     lockedAfter: Date | null,

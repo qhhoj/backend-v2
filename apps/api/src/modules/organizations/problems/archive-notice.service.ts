@@ -15,7 +15,11 @@ export class ArchiveNoticeService {
     private readonly organizations: OrganizationsRepository,
   ) {}
 
-  /** The viewer's organizations that archived the problem, for the notice on the problem page. A viewer who cannot see the problem gets the same 404 as everyone. */
+  /**
+   * The viewer's organizations that archived the problem, for the notice on the
+   * problem page. A viewer who cannot see the problem gets the same 404 as
+   * everyone.
+   */
   async organizationsFor(
     principal: Principal,
     code: string,
@@ -29,13 +33,12 @@ export class ArchiveNoticeService {
     const ids = await this.links.archivedOrganizationIds(problem._id);
     const organizations = await this.organizations.findByIds(ids);
     return organizations
-      .filter((organization) => {
-        const view = OrganizationAccess.accessView(organization);
-        return (
-          OrganizationAccess.isMember(principal, view.id) ||
-          OrganizationAccess.canAdminister(principal, view)
-        );
-      })
+      .filter((organization) =>
+        OrganizationAccess.canReadInside(
+          principal,
+          OrganizationAccess.accessView(organization),
+        ),
+      )
       .map(({ slug, name }) => ({ slug, name }));
   }
 }

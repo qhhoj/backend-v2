@@ -30,26 +30,13 @@ export class ProblemImportsController {
    * Import a Polygon package as a new or existing problem
    *
    * @remarks
-   * Needs the rights of the change: creating a problem needs
-   * `judge.add_problem` (or, with `organization`, that organization's creation
-   * rights), updating needs write access to the problem's test data (else 403
-   * `forbidden`). No Polygon-specific permission.
-   * Send the Polygon package as a multipart `file` (a zip with `problem.xml` at
-   * its root, up to 512 MiB) and the options in the query string: `code`, `mode`
-   * (`create` or `update`), `organization`, authors, curators, group, types,
-   * points, statement language mapping and the zero-point and main-solution
-   * switches. A create with `organization` (a slug) makes the problem private
-   * to that organization under the rules of
-   * `POST /organizations/{slug}/problems` instead of `judge.add_problem`: its
-   * rights (404 unknown organization, 403 `forbidden`), authors and curators
-   * from its administrators only (else `judge.edit_all_problem`), the code prefix (400
-   * `organization_code_prefix`), its credits (spent when the job is queued,
-   * kept if the job fails later) and its storage. The package
-   * is checked, then imported by a background job; the answer is 202 with a
-   * `jobId` to poll at `GET /problems/imports/{jobId}`. Limited to 10 imports
-   * per hour per user. Errors: 400 `code_taken`, 400 for a bad package
-   * (`no_problem_xml` or a zip error code), 403 `quota_exceeded`, 413
-   * `file_too_large`, 429 `rate_limited`.
+   * Creating needs `judge.add_problem`, or the organization creation rights
+   * with `organization`; updating needs write access to the test data (403
+   * `forbidden`). Send a zip with `problem.xml` at its root (at most 512 MiB);
+   * options go in the query. Answers 202 with a `jobId`. Limited to 10 imports
+   * per hour (429 `rate_limited`). Errors: 400 `code_taken`,
+   * `organization_code_prefix`, `no_problem_xml` or a zip error code, 404
+   * unknown organization, 403 `quota_exceeded`, 413 `file_too_large`.
    */
   @ApiFileUpload()
   @Post()
@@ -84,21 +71,12 @@ export class ProblemImportsController {
    * Get the state of a Polygon import job
    *
    * @remarks
-   * Returns the job state (`waiting`,
-   * `active`, `completed`, `failed`, ...), its code, mode and purpose, its
-   * place in the queue while it waits, the imported problem with a conversion
-   * summary (checker mapping, tests, cases, batches, clamped limits) when
-   * completed, or `result.attention` when the problem was imported but a file
-   * step after the write failed (a sync repairs it), and, when it failed, the
-   * error written for the requester with `errorCode`, `errorParams` and
-   * `retryable` (whether the same request may pass later). An outage (Polygon
-   * unreachable, no judge to generate tests) is retried once two minutes
-   * later; the job is `delayed` meanwhile. The user who
-   * started the job and a superuser can read it, and so can anyone with write
-   * access to the test data of the problem an update (a sync too) imports
-   * into; anyone else gets the same 404 `not_found` as for an unknown id. The
-   * step and progress are shown only while the job runs. Finished jobs stay
-   * readable for a day.
+   * For the user who started the job, a superuser, or anyone who may write the
+   * test data of an updated problem; others get 404 `not_found`. Returns the
+   * state, the place in the queue, the result and any error with `errorCode`
+   * and `retryable`. `result.attention` means a sync must repair a file step.
+   * An outage is retried once after two minutes (`delayed`). Finished jobs stay
+   * for a day.
    */
   @Get(':jobId')
   status(

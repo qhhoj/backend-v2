@@ -42,7 +42,11 @@ export class ProblemDataLimitsResponse {
 export class SourceCheckResponse implements SourceCheck {
   /** The uploaded file this check is about. */
   file!: string;
-  /** `pending` (queued or compiling on a judge), `ok`, `error` (see `log`) or `unavailable` (no judge with `generate.compile` could compile it; `log` says why). */
+  /**
+   * `pending` (queued or compiling on a judge), `ok`, `error` (see `log`) or
+   * `unavailable` (no judge with `generate.compile` could compile it; `log`
+   * says why).
+   */
   status!: SourceCheck['status'];
   /** Compile log of an `error`, reason of an `unavailable`; empty otherwise. */
   log!: string;
@@ -66,7 +70,10 @@ export class ProblemDataResponse {
   customChecker!: string | null;
   /** Name of the uploaded grader source; null when none. */
   customGrader!: string | null;
-  /** Name of the uploaded header file: the signature grader's, and compiled beside a custom checker too; null when none. */
+  /**
+   * Name of the uploaded header file: the signature grader's, and compiled
+   * beside a custom checker too; null when none.
+   */
   customHeader!: string | null;
   /** Problem-wide checker. */
   checker!: Checker;
@@ -92,7 +99,11 @@ export class ProblemDataResponse {
   archiveFiles!: string[];
   /** Whether an `init.yml` was generated; see `GET /problems/{code}/data/init`. */
   hasInit!: boolean;
-  /** Whether the problem has data (an archive or cases) but no `init.yml`: the judge cannot grade it and submissions are refused (409 `problem_has_no_tests`). The editor shows a warning. */
+  /**
+   * Whether the problem has data (an archive or cases) but no `init.yml`: the
+   * judge cannot grade it and submissions are refused (409
+   * `problem_has_no_tests`). The editor shows a warning.
+   */
   isMissingTests!: boolean;
   /** Case count limits for the editor. */
   limits!: ProblemDataLimitsResponse;

@@ -9,7 +9,6 @@ import { ProblemsRepository } from '../../problems/core/problems.repository';
 import { ContestAccess } from '../core/contest-access';
 import { ContestStatsRepository } from './contest-stats.repository';
 import { ContestViewerService } from '../core/contest-viewer.service';
-import { ContestsService } from '../core/contests.service';
 import type { ContestStatsResponse } from './dto/contest-stats.response';
 
 const ERROR_RESULTS: readonly SubmissionResult[] = [
@@ -37,11 +36,9 @@ const countOf = (
     )
     .reduce((sum, row) => sum + row.count, 0);
 
-/** Legacy `ContestStats`: result counts per problem and per language. */
 @Injectable()
 export class ContestStatsService {
   constructor(
-    private readonly contestsService: ContestsService,
     private readonly viewers: ContestViewerService,
     private readonly stats: ContestStatsRepository,
     private readonly problems: ProblemsRepository,
@@ -53,7 +50,7 @@ export class ContestStatsService {
     key: string,
     now = new Date(),
   ): Promise<ContestStatsResponse> {
-    const contest = await this.contestsService.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     const viewer = await this.viewers.viewerOf(principal, contest, now);
     if (
       !ContestAccess.canSeeFullSubmissionList(

@@ -16,7 +16,10 @@ export class ShareModerationController {
    * Take a share down
    *
    * @remarks
-   * Requires `judge.manage_share`. Everyone else gets 404 for the link from now on; the owner sees the takedown and its `reason` in their list. Reversible with restore; both are audit-logged. 404 `not_found` for an unknown or expired code, 409 `conflict` when already down. Returns 204.
+   * Requires `judge.manage_share`. Everyone else gets 404 for the link from now
+   * on; the owner sees the takedown and its `reason` in their list. Reversible
+   * with restore; both are audit-logged. 404 `not_found` for an unknown or
+   * expired code, 409 `conflict` when already down. Returns 204.
    */
   @RequirePermission(MANAGE_SHARE)
   @Post(':code/takedown')
@@ -33,7 +36,10 @@ export class ShareModerationController {
    * Restore a taken-down share
    *
    * @remarks
-   * Requires `judge.manage_share`. The link reads again as before (a banned author's links stay down until the ban is lifted). Audit-logged. 404 `not_found` for an unknown or expired code, 409 `conflict` when it is not down. Returns 204.
+   * Requires `judge.manage_share`. The link reads again as before (a banned
+   * author's links stay down until the ban is lifted). Audit-logged. 404
+   * `not_found` for an unknown or expired code, 409 `conflict` when it is not
+   * down. Returns 204.
    */
   @RequirePermission(MANAGE_SHARE)
   @Post(':code/restore')

@@ -65,9 +65,9 @@ function looseData(document: OpenAPIObject): string[] {
 }
 
 /**
- * Places where the document says "an object with nothing in it" although the code means something more: the swagger
- * plugin writes `Object` for a property it cannot type, and the generated frontend type then accepts anything.
- * An object that is meant to be free-form says so with `additionalProperties`.
+ * The swagger plugin writes `Object` for a property it cannot type, and the
+ * frontend type then accepts anything. A free-form object says
+ * `additionalProperties`.
  */
 export const looseSites = (document: OpenAPIObject): string[] =>
   [
@@ -77,8 +77,8 @@ export const looseSites = (document: OpenAPIObject): string[] =>
   ].sort();
 
 /**
- * Places where an enumeration with exactly `values` is spelled inline (on a property, an array's items or a parameter)
- * instead of by reference to its named component (`enumName`), so every use shares one generated type.
+ * Places that spell an enum with exactly `values` inline. A reference to the
+ * named component (`enumName`) gives every use one generated type.
  */
 export function inlineEnumSites(
   document: OpenAPIObject,
@@ -104,7 +104,10 @@ export function inlineEnumSites(
 const enumKey = (values: readonly (string | number)[]): string =>
   values.map(String).sort().join('|');
 
-/** Names of the component schemas that are an enumeration of exactly `values`: one name means every site shares one generated type. */
+/**
+ * Names of the component schemas that are an enumeration of exactly `values`:
+ * one name means every site shares one generated type.
+ */
 export function namedEnumsWith(
   document: OpenAPIObject,
   values: readonly (string | number)[],
@@ -119,7 +122,10 @@ export function namedEnumsWith(
     .sort();
 }
 
-/** Groups of component enumerations that list the same values under different names (a renamed `enumName` at one site). */
+/**
+ * Groups of component enumerations that list the same values under different
+ * names (a renamed `enumName` at one site).
+ */
 export function duplicateEnums(document: OpenAPIObject): string[][] {
   const byValues = new Map<string, string[]>();
   for (const [name, schema] of Object.entries(
@@ -135,7 +141,10 @@ export function duplicateEnums(document: OpenAPIObject): string[][] {
   return [...byValues.values()].filter((names) => names.length > 1);
 }
 
-/** JSON pointers of every `enum` list in `document` that is not in canonical order (numbers numerically, strings by code point). */
+/**
+ * JSON pointers of every `enum` list in `document` that is not in canonical
+ * order (numbers numerically, strings by code point).
+ */
 export function unsortedEnumSites(document: unknown): string[] {
   const sites: string[] = [];
   const visit = (node: unknown, path: string): void => {
@@ -153,8 +162,8 @@ export function unsortedEnumSites(document: unknown): string[] {
 }
 
 /**
- * Parameters and properties that have a `default` yet are `required`: the generated client then forces callers to send
- * a value the server would fill in anyway. A defaulted member is optional by definition.
+ * A required member with a `default` forces the generated client to send a
+ * value that the server would fill in.
  */
 export function defaultedRequiredSites(document: OpenAPIObject): string[] {
   const parameters = operationsOf(document).flatMap(({ label, operation }) =>

@@ -50,7 +50,6 @@ class Target implements DispatchTarget {
   }
 }
 
-/** The generation queue is empty and holds nothing here; its own spec covers it. */
 const NO_GENERATIONS = {
   hasQueuedFor: () => false,
   judgeLost: () => Promise.resolve(),
@@ -101,7 +100,10 @@ describe('DispatcherService', () => {
   let requeueFails: boolean;
   let dispatcher: DispatcherService;
   const runs = {
-    /** Mongo's compare-and-set: a row read before a later claim is no longer QU at that generation, so the claim misses. */
+    /**
+     * Mimics Mongo's compare-and-set: the claim misses a row that was read
+     * before a later claim.
+     */
     claim: async (queued: QueuedSubmission) => {
       await claimGate;
       if ((generations.get(queued.id) ?? 0) !== queued.generation) return null;
@@ -143,7 +145,10 @@ describe('DispatcherService', () => {
     },
   } as unknown as RunsService;
   const submissions = {
-    loadQueued: (ids: string[]) =>
+    /** Without ids: the rows no judge runs. */
+    loadQueued: (
+      ids = [...rows.keys()].filter((id) => !dispatcher.heldIds().includes(id)),
+    ) =>
       Promise.resolve(
         ids.flatMap((id) => {
           const row = rows.get(id);
@@ -282,8 +287,44 @@ describe('DispatcherService', () => {
     expect(judge.inFlight.get(submission.id)).toBe(1);
   });
 
+  it('gives no work to a judge disabled during its handshake', async () => {
+    const read = entry();
+    let open: () => void = () => undefined;
+    resumeGates.set(read.id, new Promise((resolve) => (open = resolve)));
+    const judge = new Target('j1');
+    const resuming = dispatcher.resume(judge, [
+      { ref: { submissionId: read.id, generation: 1 }, lastSeqSent: 1 },
+    ]);
+    await dispatcher.setDisabled('j1', true);
+    open();
+    await resuming;
+    judge.winding.clear();
+    await dispatcher.register(judge);
+    await queue(entry());
+    expect(judge.assigned).toEqual([]);
+  });
+
+  it('names a judge whose slot stays taken long after its run was aborted, and no judge that freed it', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
+    const [stuck, prompt] = [entry(), entry()];
+    const judge = await online(new Target('j1', 3));
+    await queue(stuck, prompt);
+    for (const { id } of [stuck, prompt])
+      dispatcher.windDown(judge, { submissionId: id, generation: 1 });
+    await dispatcher.windingEnded(judge, {
+      submissionId: prompt.id,
+      generation: 1,
+    });
+    jest.advanceTimersByTime(TIMINGS.runMarginMs);
+    const lines = warn.mock.calls.map(([line]) => String(line));
+    warn.mockRestore();
+    expect(lines).toEqual([expect.stringContaining('j1')]);
+    expect(lines[0]).toContain(stuck.id);
+  });
+
   it('voids a run resumed by a session still in its handshake when its row is rejudged: the Abort follows the Welcome and the new generation takes a spare slot', async () => {
-    // three slots: the other resumed run is live, the voided one winds down, a rejudge never takes the last opening slot
+    // three slots: the other resumed run is live, the voided one winds down, a
+    // rejudge never takes the last opening slot
     const judge = await online(new Target('j1', 3));
     const [rejudged, other] = [entry(), entry()];
     await queue(rejudged, other);
@@ -491,7 +532,8 @@ describe('DispatcherService', () => {
     });
 
     it('lets a legitimate long run finish under the production timings: 400 cases at the 2 s limit, each TLE at its 2.5 s cap', async () => {
-      // judge-v2 runs cases one by one; a partial problem (no short-circuit) runs all of them. CPU-bound TLE stops at TL + 0.5 s.
+      // judge-v2 runs cases one by one; a partial problem (no short-circuit)
+      // runs all of them. CPU-bound TLE stops at TL + 0.5 s.
       const CASES = 400;
       const perCaseMs = (2 + 0.5) * 1000;
       dispatcher.stop();
@@ -863,46 +905,68 @@ describe('DispatcherService', () => {
     expect(dispatcher.queuedIds()).toEqual([submission.id]);
   });
 
-  it('gives a queued entry the features and data version its problem has now, keeping its pin and bans', async () => {
-    // j2 comes first: it would take the entry if the refresh dropped the pin.
-    const free = await online(new Target('j2'));
-    const judge = await online(new Target('j1', 2));
-    const pinned = entry({
-      judgeName: 'j1',
-      bannedJudges: ['j9'],
-      requiredFeatures: ['interactive.checker'],
-    });
-    await queue(pinned);
-    expect(judge.assigned).toEqual([]);
-    // The problem was re-imported without the feature; the resync reads the row again.
-    await dispatcher.refreshRequiredFeatures([
-      { ...pinned, judgeName: null, bannedJudges: [], requiredFeatures: [] },
-    ]);
-    expect(judge.assigned.map(({ ref }) => ref.submissionId)).toEqual([
-      pinned.id,
-    ]);
-    expect(free.assigned).toEqual([]);
+  describe('a resync tick', () => {
+    /** The row changes in Mongo while its entry waits, then a tick runs. */
+    const change = async (
+      submission: QueuedSubmission,
+      fields: Partial<QueuedSubmission>,
+    ) => {
+      rows.set(submission.id, { ...submission, ...fields });
+      await dispatcher.resyncQueue();
+    };
 
-    await dispatcher.setDisabled('j2', true);
-    const other = entry();
-    await dispatcher.setDisabled('j1', true);
-    await queue(other);
-    await dispatcher.refreshRequiredFeatures([
-      { ...other, requiredFeatures: ['interactive.checker'] },
-    ]);
-    await dispatcher.setDisabled('j1', false);
-    expect(dispatcher.queuedIds()).toEqual([other.id]);
-
-    // j1 refused this data; a data save lifts the refusal at the next tick.
-    const refused = entry({
-      refusedBy: [{ name: 'j1', build: 'test', dataVersion: 0 }],
+    it('stops offering a waiting submission to a judge banned meanwhile', async () => {
+      const judge = await online(new Target('j1'));
+      await dispatcher.setDisabled('j1', true);
+      const submission = entry();
+      await queue(submission);
+      await change(submission, { bannedJudges: ['j1'] });
+      await dispatcher.setDisabled('j1', false);
+      expect(judge.assigned).toEqual([]);
+      expect(dispatcher.queuedIds()).toEqual([submission.id]);
     });
-    await queue(refused);
-    expect(dispatcher.queuedIds()).toContain(refused.id);
-    await dispatcher.refreshRequiredFeatures([{ ...refused, dataVersion: 1 }]);
-    expect(judge.assigned.map(({ ref }) => ref.submissionId)).toContain(
-      refused.id,
-    );
+
+    it('hands out a waiting submission once its problem needs no missing feature, or its data changed after a refusal', async () => {
+      const judge = await online(new Target('j1', 2));
+      const featured = entry({ requiredFeatures: ['interactive.checker'] });
+      const refused = entry({
+        refusedBy: [{ name: 'j1', build: 'test', dataVersion: 0 }],
+      });
+      await queue(featured, refused);
+      expect(judge.assigned).toEqual([]);
+      await change(featured, { requiredFeatures: [] });
+      await change(refused, { dataVersion: 1 });
+      expect(judge.assigned.map(({ ref }) => ref.submissionId)).toEqual([
+        featured.id,
+        refused.id,
+      ]);
+    });
+
+    it('drops a waiting submission no judge may take any more', async () => {
+      const submission = entry();
+      await queue(submission);
+      rows.delete(submission.id);
+      await dispatcher.resyncQueue();
+      expect(dispatcher.queuedIds()).toEqual([]);
+    });
+
+    it('keeps a submission queued while the tick reads', async () => {
+      const [waiting, late] = [entry(), entry()];
+      await queue(waiting);
+      const tick = dispatcher.resyncQueue();
+      await dispatcher.enqueue([late]);
+      await tick;
+      expect(dispatcher.queuedIds()).toEqual([waiting.id, late.id]);
+    });
+
+    it('hands out a submission whose backoff has passed', async () => {
+      const judge = await online(new Target('j1'));
+      await queue(entry({ retryAfter: Date.now() + 1000 }));
+      expect(judge.assigned).toEqual([]);
+      jest.advanceTimersByTime(1000);
+      await dispatcher.resyncQueue();
+      expect(judge.assigned).toHaveLength(1);
+    });
   });
 
   it('releases an unaccepted Assign alone and hands it to a free slot', async () => {
@@ -947,7 +1011,7 @@ describe('DispatcherService', () => {
     expect(judge.assigned).toHaveLength(1);
     expect(dispatcher.queuedIds()).toEqual([submission.id]);
     await dispatcher.slotsRefused(judge, ref);
-    await dispatcher.clearRetryBans();
+    await dispatcher.resyncQueue();
     expect(judge.assigned.map((request) => request.ref.generation)).toEqual([
       1, 2,
     ]);
@@ -976,7 +1040,7 @@ describe('DispatcherService', () => {
     );
     expect(judge.assigned).toHaveLength(1);
     expect(dispatcher.queuedIds()).toEqual([submission.id]);
-    await dispatcher.clearRetryBans();
+    await dispatcher.resyncQueue();
     expect(judge.assigned.map((request) => request.ref.generation)).toEqual([
       1, 2,
     ]);
@@ -1034,7 +1098,7 @@ describe('DispatcherService', () => {
     expect(judge.winding.size).toBe(0);
     judge.settling.clear();
     await dispatcher.runEnded(judge, ref, { retried: true });
-    await dispatcher.clearRetryBans();
+    await dispatcher.resyncQueue();
     expect(judge.assigned.map((request) => request.ref.generation)).toEqual([
       1, 2,
     ]);

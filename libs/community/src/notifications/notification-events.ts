@@ -1,6 +1,9 @@
 import { isUuid, jsonObjectOf } from '@libs/database';
 
-/** Redis pub/sub, best effort: the writer of a row publishes, every api process nudges the owner's open `user` streams. Ids only; the page reads the content. */
+/**
+ * Redis pub/sub, best effort: the writer of a row publishes, every api process
+ * nudges the owner's open `user` streams. Ids only; the page reads the content.
+ */
 export const NOTIFICATION_EVENTS_CHANNEL = 'notification-events';
 
 export interface NotificationEvent {

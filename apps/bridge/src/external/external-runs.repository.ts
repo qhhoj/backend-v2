@@ -37,7 +37,10 @@ const answerFields = (answer: RemoteRun) => ({
   memoryKb: answer.memoryKb,
 });
 
-/** Mongo side of the external adapter: which rows it takes and holds, and the remote state of each run (`externalRuns`). */
+/**
+ * Mongo side of the external adapter: which rows it takes and holds, and the
+ * remote state of each run (`externalRuns`).
+ */
 @Injectable()
 export class ExternalRunsRepository {
   constructor(
@@ -106,7 +109,7 @@ export class ExternalRunsRepository {
     return rows.map((row) => uuidStr(row._id));
   }
 
-  /** The problem's external link and the remote language of the submission's language; null when the problem no longer has an active link. */
+  /** Null when the problem has no active external link. */
   async submitTarget(submissionId: string): Promise<SubmitTarget | null> {
     const submission = await this.submissions
       .findById(submissionId, { problem: 1, language: 1 })

@@ -75,11 +75,10 @@ export class ProblemDataService {
       comment: 'Data edited from site',
     });
     if (stored.grader !== previous.grader)
-      await this.sourceChecks.afterFileChange(
-        problem._id,
-        'customGrader',
-        stored,
-      );
+      await this.sourceChecks.afterFileChange(problem._id, 'customGrader', {
+        data: stored,
+        dataVersion: version + 1,
+      });
     return this.store.response(auth.principal, problem, stored, archiveFiles);
   }
 
@@ -91,7 +90,10 @@ export class ProblemDataService {
     return yaml;
   }
 
-  /** Clears the field and recompiles first (Mongo stays authoritative), then drops the file unless another field still names it. */
+  /**
+   * Clears the field and recompiles first (Mongo stays authoritative), then
+   * drops the file unless another field still names it.
+   */
   async deleteFile(
     auth: AuthContext,
     code: string,
@@ -121,11 +123,17 @@ export class ProblemDataService {
       after: stored,
       comment: `${kind} removed`,
     });
-    await this.sourceChecks.afterFileChange(problem._id, kind, stored);
+    await this.sourceChecks.afterFileChange(problem._id, kind, {
+      data: stored,
+      dataVersion: version + 1,
+    });
     return this.store.response(auth.principal, problem, stored, archiveFiles);
   }
 
-  /** Legacy `problem_data_file`: editors only (manually managed problems included), an unsafe or unknown name is a 404. */
+  /**
+   * Also serves manually managed problems, so their editors can still download
+   * files.
+   */
   async download(
     auth: AuthContext,
     code: string,

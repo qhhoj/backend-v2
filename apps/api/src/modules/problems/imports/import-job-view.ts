@@ -76,7 +76,10 @@ const stepOf = (state: string, progress: ImportProgress | null): ImportStep => {
   return progress?.step ?? 'queued';
 };
 
-/** Only a failure the worker wrote for the requester (a `JobFailure`, the same for an automatic sync) is shown; the rest may carry paths and driver details. */
+/**
+ * Only a failure the worker wrote for the requester (a `JobFailure`, the same
+ * for an automatic sync) is shown; the rest may carry paths and driver details.
+ */
 const shownReason = (job: ImportJob): string =>
   failureOf(problemJobs.polygonImport, job)?.slice(0, MAX_SHOWN_REASON) ??
   GENERIC_FAILURE;

@@ -26,7 +26,10 @@ async function withMigrationRunner<T>(
   }
 }
 
-/** The worker refuses to start while a migration is pending: it never serves data `worker migrate` has not brought up to date. */
+/**
+ * The worker refuses to start while a migration is pending: it never serves
+ * data `worker migrate` has not brought up to date.
+ */
 async function bootstrap() {
   await withMigrationRunner((runner) => runner.assertNonePending());
   const { logLevel } = workerConfig.load();
@@ -34,7 +37,6 @@ async function bootstrap() {
     logger: nestLogLevels(logLevel),
   });
   app.enableShutdownHooks();
-  await app.init();
 }
 
 async function indexes() {
@@ -53,13 +55,20 @@ async function migrate() {
   await withMigrationRunner((runner) => runner.runPending());
 }
 
-/** One-shot steps the deploy runs with the new image before the restart (`deploy/qhhoj-deploy`); a failure exits non-zero and stops the deploy. Their errors carry no row data or path (`indexBuildFailure`, `migrationFailure`), since the deploy log is public. Also listed in the Containerfile's `org.qhhoj.deploy-steps` label. */
+/**
+ * Steps the deploy runs before the restart. A failure stops the deploy, and
+ * errors carry no row data, because the log is public.
+ */
 const DEPLOY_STEPS = new Map<string, (args: string[]) => Promise<void>>([
   ['indexes', indexes],
   ['migrate', migrate],
 ]);
 
-/** Manual, operator-run content jobs (`maintenance/`): dry run by default, `--apply --backup <file>` to write. Not in the deploy-steps label, so a deploy never runs them. */
+/**
+ * Manual, operator-run content jobs (`maintenance/`): dry run by default,
+ * `--apply --backup <file>` to write. Not in the deploy-steps label, so a
+ * deploy never runs them.
+ */
 const STEPS = new Map([
   ...DEPLOY_STEPS,
   ['rehost-hackmd-images', contentJobStep(RehostHackmdImagesJob)],

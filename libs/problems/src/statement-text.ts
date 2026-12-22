@@ -1,4 +1,7 @@
-/** Legacy DMOJ_PROBLEM_STATEMENT_DISALLOWED_CHARACTERS: typographic quotes, the minus sign and ligatures pasted from word processors. */
+/**
+ * Characters that word processors paste into statements: typographic quotes,
+ * the minus sign and ligatures.
+ */
 export const DISALLOWED_STATEMENT_CHARACTERS: readonly string[] = [
   '“',
   '”',

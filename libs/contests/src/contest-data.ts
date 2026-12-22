@@ -2,7 +2,7 @@ import { join } from 'node:path';
 import { isUuid } from '@libs/database';
 import { DAY_MS } from '@libs/common';
 
-/** Legacy `DMOJ_CONTEST_DATA_DOWNLOAD_RATELIMIT`: one prepare per day unless the zip is missing. */
+/** A contest's zip is rebuilt at most this often while the zip exists. */
 export const CONTEST_DATA_PREPARE_INTERVAL_MS = DAY_MS;
 
 const fileName = (contestId: string) => {
@@ -25,7 +25,10 @@ export const canPrepareData = (
 /** Problem codes plus `*` and `?`, checked by the api before a job is queued. */
 export const PROBLEM_GLOB_PATTERN = /^[a-z0-9_*?]{1,100}$/;
 
-/** Legacy `fnmatch` on problem codes (`*` any run, `?` one character): greedy two-pointer matching, O(glob × code), never a regex built from input. */
+/**
+ * Greedy two-pointer matching in O(glob x code). It never builds a regex from
+ * input.
+ */
 export function matchesGlob(glob: string, code: string): boolean {
   let globIndex = 0;
   let codeIndex = 0;

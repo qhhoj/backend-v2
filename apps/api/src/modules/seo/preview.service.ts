@@ -11,7 +11,10 @@ const DESCRIPTION_LENGTH = 200;
 const IMAGE_PATH = '/og-image.png';
 
 type Kind = 'problem' | 'contest' | 'post' | 'user';
-/** Both the SPA routes and the legacy links mails and Discord carry. */
+/**
+ * Matches the SPA routes and the old URLs that mails and Discord messages still
+ * carry.
+ */
 const ROUTES: Array<[RegExp, Kind, string]> = [
   [/^\/problems?\/([^/]+)\/?$/, 'problem', '/problems'],
   [/^\/contests?\/([^/]+)\/?$/, 'contest', '/contests'],
@@ -28,7 +31,11 @@ const SHARE_PREVIEW: Preview = {
   isNoindex: true,
 };
 
-/** Head tags for link-preview bots (Discord, Facebook, ...); a page that is missing or not public gets the site's generic tags, so a preview never confirms a private page exists. */
+/**
+ * Head tags for link-preview bots (Discord, Facebook, ...); a page that is
+ * missing or not public gets the site's generic tags, so a preview never
+ * confirms a private page exists.
+ */
 @Injectable()
 export class PreviewService {
   constructor(

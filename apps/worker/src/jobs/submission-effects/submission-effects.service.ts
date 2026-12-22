@@ -29,7 +29,13 @@ import { ContestResultsRepository } from './contest-results.repository';
 import type { ScoringContest } from './contest-results.repository';
 import { SubmissionEffectsRepository } from './submission-effects.repository';
 
-/** The only place a user's points, a problem's stats or a contest participation's results are recomputed (graded jobs, the sweep, rescores). Each recompute reads Mongo and `$set`s, serialised per key across processes. */
+/** Users recomputed at once. */
+const USER_PARALLELISM = 8;
+
+/**
+ * The only place that recomputes user points, problem stats and participation
+ * results. Each recompute is serialised per key across processes.
+ */
 @Injectable()
 export class SubmissionEffectsService {
   constructor(
@@ -45,7 +51,11 @@ export class SubmissionEffectsService {
     private readonly ratings: JobProducer<ContestRatingJob>,
   ) {}
 
-  /** The graded job (and the sweep's repair of one that was lost): the effects, then the run's judging time is charged (once per grading attempt, also for a deleted problem; after the effects, so billing never holds back a score), then the row's `effectsDueAt` is cleared, but only the stamp read before them, so a run that finished meanwhile keeps its own and a failed charge is repaired by the sweep. */
+  /**
+   * Charges judging time after the effects, so billing never delays a score.
+   * Clears only the `effectsDueAt` read at the start, so a failed charge is
+   * retried.
+   */
   async apply(job: SubmissionGradedJob): Promise<void> {
     const due = await this.repository.effectsDueAt(job.submissionId);
     const isApplied = await this.applyEffects(job);
@@ -54,7 +64,10 @@ export class SubmissionEffectsService {
       await this.repository.clearEffectsDue(job.submissionId, due);
   }
 
-  /** Legacy `on_grading_end`: the user only when the problem counts for points, then the problem's stats. A deleted problem has nothing to update; its pending gradings finish without effects. False when the participation's recompute was left to another owner: only rows still due bring a participation back in the sweep (users and problems come back by date). */
+  /**
+   * A deleted problem has no effects. False when the participation was left to
+   * another owner, so the row stays due for the sweep.
+   */
   private async applyEffects(job: SubmissionGradedJob): Promise<boolean> {
     const problem = await this.repository.findProblem(job.problemId);
     if (!problem || problem.deletedAt) return true;
@@ -64,7 +77,10 @@ export class SubmissionEffectsService {
     return this.applyContest(job.submissionId);
   }
 
-  /** Legacy `update_contest`: a contest submission's points from its case totals, then its participation. A problem no longer in the contest keeps its points. False when the participation's recompute was left to another owner (`runCoalesced`). */
+  /**
+   * A problem removed from the contest keeps its points. False when the
+   * participation recompute was left to another owner.
+   */
   async applyContest(submissionId: string): Promise<boolean> {
     const entry = await this.contestResults.findContestSubmission(submissionId);
     if (!entry) return true;
@@ -96,10 +112,8 @@ export class SubmissionEffectsService {
   }
 
   /**
-   * A verdict that lands after the end (judge backlog, rejudge, reject, score override) on a live, qualified row is
-   * missing from what was built from the final board: the replay (`final_submission` has none) and, when the contest
-   * has ratings, the ratings. The replay request never throws (derived data); a failed re-rate request fails the job,
-   * whose retry recomputes the same results and asks again.
+   * A late verdict is missing from the replay and ratings. A replay request
+   * never throws, but a failed re-rate request fails the job, so it retries.
    */
   private async followUpAfterEnd(
     contest: ScoringContest,
@@ -119,7 +133,7 @@ export class SubmissionEffectsService {
       await requestContestRerate(this.ratings, contestId);
   }
 
-  /** Legacy `recompute_results` through the contest's format, then the contest's ranking cache is dropped (all four keys). */
+  /** Also drops the contest's cached ranking. */
   recomputeParticipation(participationId: string): Promise<boolean> {
     return runCoalesced(
       this.redis,
@@ -157,7 +171,9 @@ export class SubmissionEffectsService {
     );
   }
 
-  /** Legacy `Profile.calculate_points`, which also recomputed the user's organizations when the PP moved. */
+  /**
+   * Also updates the user's organizations when the performance points change.
+   */
   recomputeUser(userId: string): Promise<boolean> {
     return runCoalesced(this.redis, `effects:user:${userId}`, async () => {
       const points = userPoints(await this.repository.problemBests(userId));
@@ -169,6 +185,15 @@ export class SubmissionEffectsService {
           previous.organizations,
         );
     });
+  }
+
+  async recomputeUsers(userIds: readonly string[]): Promise<void> {
+    for (let start = 0; start < userIds.length; start += USER_PARALLELISM)
+      await Promise.all(
+        userIds
+          .slice(start, start + USER_PARALLELISM)
+          .map((userId) => this.recomputeUser(userId)),
+      );
   }
 
   recomputeProblem(problemId: string): Promise<boolean> {

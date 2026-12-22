@@ -59,7 +59,7 @@ export function atomFeed(
   );
 }
 
-/** Rendered HTML to at most `length` code points of text (legacy problem feed cut the statement at 500). */
+/** Turns rendered HTML into at most `length` code points of plain text. */
 export const textExcerpt = (html: string, length: number): string =>
   excerpt(
     html

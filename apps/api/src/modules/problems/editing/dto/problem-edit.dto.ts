@@ -52,7 +52,10 @@ export class LanguageLimitDto {
  * Defaults come from the schema, or from `ProblemEditingService.create`.
  */
 export class CreateProblemDto {
-  /** Unique code: lowercase letters, digits and underscores, 1 to 32 characters; a few words used by routes are reserved. */
+  /**
+   * Unique code: lowercase letters, digits and underscores, 1 to 32 characters;
+   * a few words used by routes are reserved.
+   */
   @IsProblemCode()
   code!: string;
   /** Base-language title, 1 to 100 characters. */
@@ -61,7 +64,11 @@ export class CreateProblemDto {
   @IsOptional() @IsString() @MaxLength(200) source?: string;
   /** Short summary for previews, up to 1000 characters. Needs `judge.edit_all_problem`. */
   @IsOptional() @IsString() @MaxLength(1000) summary?: string;
-  /** Statement in markdown. Rendered with the problem style, or as raw HTML when `isFullMarkup` is set and the text is trusted (see `isDescriptionMarkupTrusted` on `PATCH`). */
+  /**
+   * Statement in markdown. Rendered with the problem style, or as raw HTML when
+   * `isFullMarkup` is set and the text is trusted (see
+   * `isDescriptionMarkupTrusted` on `PATCH`).
+   */
   @IsOptional()
   @IsStatementText()
   @MaxLength(MAX_MARKDOWN_LENGTH)
@@ -92,7 +99,11 @@ export class CreateProblemDto {
   @LowercaseUuid() @IsUUID('7') groupId!: string;
   /** License id; null for none. Needs `judge.edit_all_problem`. */
   @IsOptional() @LowercaseUuid() @IsUUID('7') licenseId?: string | null;
-  /** Who may read submitted sources: `F` follow the site setting, `A` everyone who sees the problem, `S` users who solved it, `O` only the owner, testers and editors. */
+  /**
+   * Who may read submitted sources: `F` follow the site setting, `A` everyone
+   * who sees the problem, `S` users who solved it, `O` only the owner, testers
+   * and editors.
+   */
   @ApiSubmissionSourceVisibility(false)
   @IsOptional()
   @IsIn(SUBMISSION_SOURCE_VISIBILITIES)
@@ -102,7 +113,10 @@ export class CreateProblemDto {
   @IsOptional()
   @IsIn(TESTCASE_VISIBILITIES)
   testcaseVisibility?: string;
-  /** How much of the test case results is shown: `A` every case, `B` batch summaries, `S` totals only. Needs `judge.edit_all_problem`. */
+  /**
+   * How much of the test case results is shown: `A` every case, `B` batch
+   * summaries, `S` totals only. Needs `judge.edit_all_problem`.
+   */
   @ApiTestcaseResultVisibility(false)
   @IsOptional()
   @IsIn(TESTCASE_RESULT_VISIBILITIES)
@@ -121,11 +135,23 @@ export class CreateProblemDto {
   languageLimits?: LanguageLimitDto[];
   /** Whether the problem is public. Changing it needs `judge.change_public_visibility`. */
   @IsOptional() @IsBoolean() isPublic?: boolean;
-  /** Whether test data is managed outside the site, turning the data editor off. Changing it needs `judge.change_manually_managed`. */
+  /**
+   * Whether test data is managed outside the site, turning the data editor off.
+   * Changing it needs `judge.change_manually_managed`.
+   */
   @IsOptional() @IsBoolean() isManuallyManaged?: boolean;
-  /** Whether the statement may contain unsanitized HTML. Changing it needs `judge.problem_full_markup`. Only text a holder of `judge.problem_full_markup` marked trusted renders unsanitized; other text stays sanitized. */
+  /**
+   * Whether the statement may contain unsanitized HTML. Changing it needs
+   * `judge.problem_full_markup`. Only text a holder of
+   * `judge.problem_full_markup` marked trusted renders unsanitized; other text
+   * stays sanitized.
+   */
   @IsOptional() @IsBoolean() isFullMarkup?: boolean;
-  /** Author user ids. This field and the ones below up to `date` need `judge.edit_all_problem` (the organization fields only on create, see `organizations`). */
+  /**
+   * Author user ids. This field and the ones below up to `date` need
+   * `judge.edit_all_problem` (the organization fields only on create, see
+   * `organizations`).
+   */
   @IsOptional()
   @LowercaseUuid()
   @IsUUID('7', { each: true })
@@ -140,13 +166,20 @@ export class CreateProblemDto {
   @LowercaseUuid()
   @IsUUID('7', { each: true })
   bannedUsers?: string[];
-  /** Ids of languages solutions may use, at least one when given; defaults to the languages flagged for new problems. */
+  /**
+   * Ids of languages solutions may use, at least one when given; defaults to
+   * the languages flagged for new problems.
+   */
   @IsOptional()
   @ArrayMinSize(1, { message: 'Chọn ít nhất 1 ngôn ngữ.' })
   @LowercaseUuid()
   @IsUUID('7', { each: true })
   allowedLanguages?: string[];
-  /** Ids of the organizations the problem is private to (with `isOrganizationPrivate`). On create it needs `judge.edit_all_problem`; on update the organization rules of `PATCH /problems/{code}` apply instead. */
+  /**
+   * Ids of the organizations the problem is private to (with
+   * `isOrganizationPrivate`). On create it needs `judge.edit_all_problem`; on
+   * update the organization rules of `PATCH /problems/{code}` apply instead.
+   */
   @IsOptional()
   @LowercaseUuid()
   @IsUUID('7', { each: true })
@@ -162,11 +195,18 @@ export class CreateProblemDto {
 export const MAX_CHANGE_MESSAGE_LENGTH = 500;
 
 export class UpdateProblemDto extends PartialType(CreateProblemDto) {
-  /** Why the change was made, kept as the comment of the revision this edit writes; never stored on the problem. Up to 500 characters. */
+  /**
+   * Why the change was made, kept as the comment of the revision this edit
+   * writes; never stored on the problem. Up to 500 characters.
+   */
   @IsOptional()
   @IsString()
   @MaxLength(MAX_CHANGE_MESSAGE_LENGTH)
   changeMessage?: string;
-  /** Sets whether `description` (required with this field) is trusted: on a full-markup problem trusted text renders unsanitized. Changing it needs `judge.problem_full_markup`; left out, a save never raises the trust. */
+  /**
+   * Sets whether `description` (required with this field) is trusted: on a
+   * full-markup problem trusted text renders unsanitized. Changing it needs
+   * `judge.problem_full_markup`; left out, a save never raises the trust.
+   */
   @IsOptional() @IsBoolean() isDescriptionMarkupTrusted?: boolean;
 }

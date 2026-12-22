@@ -27,7 +27,11 @@ interface PublishContext {
   now: Date;
 }
 
-/** The recorded editor must still edit the contest, as the manual route requires (`ContestAccess.canEdit`: `judge.edit_all_contest`, or `judge.edit_own_contest` as author or curator). */
+/**
+ * The recorded editor must still edit the contest, as the manual route requires
+ * (`ContestAccess.canEdit`: `judge.edit_all_contest`, or
+ * `judge.edit_own_contest` as author or curator).
+ */
 const mayEditContest = (
   actor: Principal,
   contest: PublishableContest,
@@ -41,7 +45,10 @@ const mayEditContest = (
   );
 };
 
-/** Publishes a contest's problems and editorials at its end for the editor who switched the switch on, after re-checking that editor's account and rights now. The api's `ProblemEvents` are unreachable from the worker, so the two jobs its listeners enqueue (rescore, contribution points) are enqueued here. */
+/**
+ * Re-checks the account and rights of the editor who turned the switch on. The
+ * api's `ProblemEvents` do not reach the worker, so the jobs are enqueued here.
+ */
 @Injectable()
 export class ContestPublishService {
   private readonly logger = new Logger(ContestPublishService.name);
@@ -55,21 +62,37 @@ export class ContestPublishService {
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  /** Serialised per contest across processes; the delayed job and the sweep may both arrive, the second finds the outcome set. */
+  /**
+   * Serialised per contest across processes; the delayed job and the sweep may
+   * both arrive, the second finds the outcome set.
+   */
   async run(contestId: string, now = new Date()): Promise<AutoPublishResult> {
     let result: AutoPublishResult | undefined;
     await runCoalesced(this.redis, `contest-publish:${contestId}`, async () => {
-      // `runCoalesced` re-runs the work when a second caller arrived meanwhile; that re-run finds the outcome set and answers 'skipped'. Keep the first run's answer so `sweep` counts what was really handled.
+      // `runCoalesced` re-runs the work when a second caller arrived meanwhile;
+      // that re-run finds the outcome set and answers 'skipped'. Keep the first
+      // run's answer so `sweep` counts what was really handled.
       result ??= await this.publishContest(contestId, now);
     });
     return result ?? 'skipped';
   }
 
-  /** Every minute: ended contests still due (a lost delayed job, a switch turned on after the end). Returns how many it handled. */
+  /**
+   * Every minute: ended contests still due (a lost delayed job, a switch turned
+   * on after the end). Returns how many it handled.
+   */
   async sweep(now = new Date()): Promise<number> {
     let handled = 0;
     for (const contestId of await this.repository.dueContestIds(now))
-      if ((await this.run(contestId, now)) !== 'skipped') handled += 1;
+      try {
+        if ((await this.run(contestId, now)) !== 'skipped') handled += 1;
+      } catch (error) {
+        // It stays due for the next sweep and must not hold back the contests after it.
+        this.logger.error(
+          `Automatic publish of contest ${contestId} failed`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
     return handled;
   }
 
@@ -133,7 +156,11 @@ export class ContestPublishService {
     return outcome;
   }
 
-  /** `published` also for a problem an earlier, crashed run of this contest made public: its follow-up jobs are queued again (both are idempotent) and it is counted. */
+  /**
+   * `published` also for a problem an earlier, crashed run of this contest made
+   * public: its follow-up jobs are queued again (both are idempotent) and it is
+   * counted.
+   */
   private async publishOutcome(
     contest: PublishableContest,
     problem: Problem,
@@ -184,7 +211,10 @@ export class ContestPublishService {
     });
   }
 
-  /** Nothing is published; the contest keeps the reason (shown by the actions status) and the log carries it for the operator, until notifications exist. */
+  /**
+   * Nothing is published; the contest keeps the reason (shown by the actions
+   * status) and the log carries it for the operator, until notifications exist.
+   */
   private async fail(
     contest: PublishableContest,
     reason: FailureReason,

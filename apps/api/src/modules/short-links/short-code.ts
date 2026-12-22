@@ -6,7 +6,11 @@ export interface ShortCodeTuning {
   shortCodes: { next(): string };
 }
 
-/** Words staff may not choose as a code: site sections and words that read as an address. Generated codes cannot collide with them (each contains a letter the alphabet leaves out). */
+/**
+ * Words staff may not choose as a code: site sections and words that read as an
+ * address. Generated codes cannot collide with them (each contains a letter the
+ * alphabet leaves out).
+ */
 export const RESERVED_SHORT_CODES: readonly string[] = [
   'admin',
   'api',
@@ -22,7 +26,10 @@ export const RESERVED_SHORT_CODES: readonly string[] = [
 export const isReservedShortCode = (code: string): boolean =>
   RESERVED_SHORT_CODES.includes(code);
 
-/** `length` symbols of the alphabet; `pick(limit)` returns an integer in `[0, limit)`, cryptographically random by default. */
+/**
+ * `length` symbols of the alphabet; `pick(limit)` returns an integer in
+ * `[0, limit)`, cryptographically random by default.
+ */
 export function randomShortCode({
   length = SHORT_CODE_LENGTH,
   pick = (limit: number) => randomInt(limit),

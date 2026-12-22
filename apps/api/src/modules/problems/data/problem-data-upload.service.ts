@@ -29,9 +29,8 @@ import { ProblemDataStore, testDataChanged } from './problem-data.store';
 import { SourceChecksService } from './source-checks.service';
 import { UPLOAD_LIMIT, UPLOAD_WINDOW_SECONDS } from '../core/rate-limits';
 
-/** What the compiler can use per kind (the legacy upload validators, minus `.py` checkers the compiler always rejected). */
+/** The source file extensions that the compiler accepts for each kind. */
 export const SOURCE_EXTENSIONS: Record<SourceFileKind, readonly string[]> = {
-  generator: ['cpp', 'cc', 'c', 'pas', 'java', 'py'],
   customChecker: ['cpp', 'pas', 'java'],
   customGrader: ['cpp'],
   customHeader: ['h'],
@@ -45,20 +44,37 @@ export function archiveNameOf(clientName: string): string {
   return name;
 }
 
-/** `assertZip`'s refusal: the archive itself is not an acceptable zip (a `zip_*` issue), so the same bytes can never pass. */
+/**
+ * `assertZip`'s refusal: the archive itself is not an acceptable zip (a `zip_*`
+ * issue), so the same bytes can never pass.
+ */
 export class ZipRefusedError extends ValidationFailedError {}
 
-/** Where a caller keeps the charge of a write while it runs, so it can be given back when the process died inside the write (`QuotaLedger.refundOnce`, like a Polygon import's job). */
+/**
+ * Where a caller keeps the charge of a write while it runs, so it can be given
+ * back when the process died inside the write (`QuotaLedger.refundOnce`, like a
+ * Polygon import's job).
+ */
 export interface ChargeJournal {
-  /** Every refund of this charge goes through this claim, `charged`'s own included, so it is given back at most once. */
+  /**
+   * Every refund of this charge goes through this claim, `charged`'s own
+   * included, so it is given back at most once.
+   */
   readonly claim: string;
   /** Right after the spend, before anything is written. */
   opened(spent: SpentCharge): Promise<void>;
-  /** The write finished: the charge stands (its claim is closed). Not called on a failure, which `charged` refunds through the claim. Must not throw. */
+  /**
+   * The write finished: the charge stands (its claim is closed). Not called on
+   * a failure, which `charged` refunds through the claim. Must not throw.
+   */
   settled(): Promise<void>;
 }
 
-/** A staged archive on its way to storage; `expectedVersion` pins the data version the caller checked (a write meanwhile is 409 `conflict`), `journal` records the charge while the write runs. */
+/**
+ * A staged archive on its way to storage; `expectedVersion` pins the data
+ * version the caller checked (a write meanwhile is 409 `conflict`), `journal`
+ * records the charge while the write runs.
+ */
 export interface StagedArchive {
   staged: string;
   name: string;
@@ -118,7 +134,10 @@ export class ProblemDataUploadService {
     return this.commitStagedArchive(auth, problem, { staged, name });
   }
 
-  /** The tail of every archive upload once its bytes are in a `stageUpload` file: zip check (bounds, names), compile against the staged path, and only after a matched update its final name and the previous archive dropped. Any failure removes the staged file. */
+  /**
+   * The new archive gets its final name, and the old one is dropped, only after
+   * a matched update. Any failure removes the staged file.
+   */
   async commitStagedArchive(
     auth: AuthContext,
     problem: ProblemDocument,
@@ -133,7 +152,11 @@ export class ProblemDataUploadService {
     }
   }
 
-  /** An archive of `bytes` must fit the organization's storage and credits before its bytes move (the chunked upload's create); spends nothing. `storeArchive` checks again as the authority. */
+  /**
+   * An archive of `bytes` must fit the organization's storage and credits
+   * before its bytes move (the chunked upload's create); spends nothing.
+   * `storeArchive` checks again as the authority.
+   */
   async assertArchiveFits(
     auth: AuthContext,
     problem: ProblemDocument,
@@ -164,7 +187,11 @@ export class ProblemDataUploadService {
     };
   }
 
-  /** Storage check, then the credits are spent around the whole locked write (compile, commit of the staged file, stamp) and given back if any of it throws. */
+  /**
+   * Storage check, then the credits are spent around the whole locked write
+   * (compile, commit of the staged file, stamp) and given back if any of it
+   * throws.
+   */
   private async storeArchive(
     auth: AuthContext,
     problem: ProblemDocument,
@@ -179,7 +206,8 @@ export class ProblemDataUploadService {
     this.store.assertJudgeAccepts(data);
     const bytes = (await stat(staged)).size;
     const organizationId = this.storage.organizationOf(auth.principal, problem);
-    // Deliberately outside the lock: the storage cap is a soft meter. Two parallel uploads to different problems of one organization can both pass and overshoot once; `dataBytes` is re-measured from disk on every write, so the next check sees the true total.
+    // Outside the lock on purpose, because the storage cap is soft. Parallel
+    // uploads can overshoot once, and the next check sees the true total.
     await this.assertStorageFits(organizationId, problem, {
       bytes,
       replaced: previous.archive,
@@ -237,7 +265,8 @@ export class ProblemDataUploadService {
       );
     const staged = await this.store.stageUpload(problem);
     try {
-      // `wx` and no mkdir: a rename that moved the directory meanwhile fails this write instead of recreating `<old code>/`.
+      // `wx` and no mkdir: a rename that moved the directory meanwhile fails
+      // this write instead of recreating `<old code>/`.
       await writeFile(staged, content, { flag: 'wx' });
       return await this.storeSource(auth, problem, {
         kind,
@@ -295,7 +324,10 @@ export class ProblemDataUploadService {
       after: stored,
       comment: `${kind} uploaded`,
     });
-    await this.sourceChecks.afterFileChange(problem._id, kind, stored);
+    await this.sourceChecks.afterFileChange(problem._id, kind, {
+      data: stored,
+      dataVersion: version + 1,
+    });
     await this.storage.afterWrite(organizationId);
     return this.store.response(auth.principal, problem, stored, archiveFiles);
   }
@@ -314,7 +346,11 @@ export class ProblemDataUploadService {
     });
   }
 
-  /** One upload attempt against the user's budget (30 per hour); a chunked upload spends it at create and at each complete that is not answered as already stored. */
+  /**
+   * One upload attempt against the user's budget (30 per hour); a chunked
+   * upload spends it at create and at each complete that is not answered as
+   * already stored.
+   */
   reserveUpload(auth: AuthContext): Promise<() => Promise<void>> {
     return this.rateLimit.reserve(
       [`upload:user:${auth.principal.userId}`],
@@ -323,7 +359,10 @@ export class ProblemDataUploadService {
     );
   }
 
-  /** A name already used by another kind or by a Polygon helper header is refused, so one upload never overwrites a sibling's file. */
+  /**
+   * A name already used by another kind or by a Polygon helper header is
+   * refused, so one upload never overwrites a sibling's file.
+   */
   private assertNameFree(
     previous: ProblemData,
     kind: DataFileKind,

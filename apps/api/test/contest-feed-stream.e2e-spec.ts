@@ -59,6 +59,8 @@ interface Stream {
   /** Everything received, blank keep-alive lines included. */
   raw: () => string;
   closed: Promise<void>;
+  /** Stops reading: the server's writes pile up. */
+  pause: () => void;
   close: () => void;
 }
 
@@ -111,6 +113,7 @@ describe('contest event feed stream', () => {
             events,
             raw: () => raw,
             closed,
+            pause: () => response.pause(),
             close: () => request.destroy(),
           };
           open.push(stream);
@@ -329,6 +332,43 @@ describe('contest event feed stream', () => {
     } finally {
       spy.mockRestore();
     }
+  });
+
+  it('writes nothing more to a stream it ended while the client was not reading', async () => {
+    const { contest } = await seed();
+    const key = await mint(contest);
+    streamLimits.maxBufferedBytes = Number.MAX_SAFE_INTEGER;
+    // More than the kernel buffers hold, so the ended response cannot finish.
+    const large = { type: 'state', id: null, data: { text: 'x'.repeat(3e7) } };
+    const spy = jest
+      .spyOn(api.app.get(FeedService), 'eventsFor')
+      .mockResolvedValueOnce([large as unknown as FeedEvent]);
+    const write = jest.spyOn(http.ServerResponse.prototype, 'write');
+    const end = jest.spyOn(http.ServerResponse.prototype, 'end');
+    try {
+      const stream = await connect(contest, key);
+      stream.pause();
+      spy.mockRejectedValue(new Error('still down'));
+      const response = write.mock.contexts[0] as http.ServerResponse;
+      await until(() => end.mock.contexts.includes(response));
+      const written = write.mock.calls.length;
+      await new Promise((resolve) => setTimeout(resolve, KEEP_ALIVE_MS * 3));
+      expect(response.writableFinished).toBe(false);
+      expect(write.mock.calls.length).toBe(written);
+    } finally {
+      for (const mock of [spy, write, end]) mock.mockRestore();
+    }
+  });
+
+  it('keeps a reading client through a tick larger than the backlog limit', async () => {
+    const { contest, ann } = await seed({ endTime: hoursFromNow(1) });
+    const stream = await connect(contest, await mint(contest));
+    await until(() => ofType(stream, 'state').length >= 1);
+    streamLimits.maxBufferedBytes = 10;
+    await submit(contest, ann._id, new Date(), 'WA');
+    await until(() => ofType(stream, 'judgements').length === 1);
+    await submit(contest, ann._id, new Date(), 'AC');
+    await until(() => ofType(stream, 'judgements').length === 2);
   });
 
   it('never emits frozen events while gated, and emits them once the key is released', async () => {

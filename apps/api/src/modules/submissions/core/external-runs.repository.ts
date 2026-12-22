@@ -11,7 +11,10 @@ export class ExternalRunsRepository {
     @InjectModel(ExternalRun.name) private readonly runs: Model<ExternalRun>,
   ) {}
 
-  /** The run of the submission's current judging generation; a document of an older generation (a rejudge is on its way) is stale and not shown. */
+  /**
+   * The run of the submission's current judging generation; a document of an
+   * older generation (a rejudge is on its way) is stale and not shown.
+   */
   async current(
     submissionId: string,
     generation: number,

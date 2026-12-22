@@ -72,7 +72,6 @@ export class BlogEditingService {
     private readonly rateLimit: RateLimitService,
   ) {}
 
-  /** Legacy `BlogPostCreate` and `BlogPostCreateOrganization`. */
   async create(
     principal: Principal,
     dto: CreatePostDto,
@@ -107,7 +106,11 @@ export class BlogEditingService {
     return this.reads.createdPost(principal, post);
   }
 
-  /** Throws unless the writer may post: an organization post needs an unmuted admin with `edit_organization_post`; a personal one needs `canWritePersonalPost`. */
+  /**
+   * Throws unless the writer may post: an organization post needs an unmuted
+   * admin with `edit_organization_post`; a personal one needs
+   * `canWritePersonalPost`.
+   */
   private assertCanWrite(
     principal: Principal,
     writer: UserDocument,
@@ -157,7 +160,6 @@ export class BlogEditingService {
     };
   }
 
-  /** Legacy `BlogPostEdit` (plus the summary, image and authors legacy left to the admin site). */
   async edit(
     principal: Principal,
     id: string,
@@ -216,7 +218,10 @@ export class BlogEditingService {
     return this.reads.detail(principal, id);
   }
 
-  /** An author making the post visible writes only while no moderator has hidden it since the read, else 403 like the check in `moderatorHideMark`. */
+  /**
+   * An author making the post visible writes only while no moderator has hidden
+   * it since the read, else 403 like the check in `moderatorHideMark`.
+   */
   private async writeChanges(
     principal: Principal,
     id: string,
@@ -232,7 +237,6 @@ export class BlogEditingService {
       );
   }
 
-  /** Legacy `BlogPostDelete`: edit rights plus `delete_blogpost`. */
   async delete(principal: Principal, id: string): Promise<void> {
     const { post, view } = await this.visibility.visiblePost(principal, id);
     if (!BlogAccess.canDelete(principal, view))
@@ -251,7 +255,7 @@ export class BlogEditingService {
     );
   }
 
-  /** `globalPost` and `sticky` need their permission to change (legacy hid the fields). */
+  /** Changing `globalPost` or `sticky` needs its own permission. */
   private assertFlags(
     principal: Principal,
     dto: Pick<UpdatePostDto, 'globalPost' | 'sticky'>,
@@ -271,7 +275,11 @@ export class BlogEditingService {
       );
   }
 
-  /** A moderator's hide sticks: `edit_all_post` hiding a post it does not author marks it, and only `edit_all_post` makes a marked post visible again (clearing the mark). */
+  /**
+   * A moderator's hide sticks: `edit_all_post` hiding a post it does not author
+   * marks it, and only `edit_all_post` makes a marked post visible again
+   * (clearing the mark).
+   */
   private moderatorHideMark(
     principal: Principal,
     dto: Pick<UpdatePostDto, 'visible'>,
@@ -317,7 +325,10 @@ export class BlogEditingService {
     if (!hasPermission(principal, permission)) throw forbidden(message);
   }
 
-  /** One moderation flag sent alone (`visible`, `sticky` or `globalPost`) by `edit_all_post`: exempt from the write limit and the contest lock, so staff can clear spam and pin from the moderation list. The flag's own permission still applies. */
+  /**
+   * A single moderation flag from `edit_all_post` skips the write limit and the
+   * contest lock, so staff can clear spam and pin posts.
+   */
   private isModeration(principal: Principal, dto: UpdatePostDto): boolean {
     const sent = Object.keys(dto).filter(
       (key) => dto[key as keyof UpdatePostDto] !== undefined,
@@ -356,7 +367,10 @@ export class BlogEditingService {
     };
   }
 
-  /** Legacy `on_new_blogpost`, only once a personal post is published (legacy also sent drafts, scheduled and organization posts). */
+  /**
+   * Call this only for a published personal post, so that drafts and
+   * organization posts never reach Discord.
+   */
   private announce(post: BlogPost, username: string): Promise<void> {
     return this.discord.notify('on_new_blogpost', {
       title: `New blog post ${this.discord.link(pagePath('blog', uuidStr(post._id)))}`,

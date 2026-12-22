@@ -1,11 +1,14 @@
-import { renderMarkdown, renderMath } from './markdown';
-import { createMathBudget, mathInlineRule } from './math';
+import { renderMarkdown } from './markdown';
+import { createMathBudget, mathInlineRule, renderMath } from './math';
 import { RenderLimitError } from './render-limit.error';
 
 const full = (text: string) => renderMarkdown(text, 'problem-full');
 const KATEX_INLINE = /^<p>a <span class="katex">.*<\/span> b<\/p>\n$/s;
 
-/** Normal runs here take ~0.1s; a quadratic or lost-limit scan takes many seconds. 5s (~50x) separates them and tolerates a slow shared runner. */
+/**
+ * Normal runs here take ~0.1s; a quadratic or lost-limit scan takes many
+ * seconds. 5s (~50x) separates them and tolerates a slow shared runner.
+ */
 const CATASTROPHIC_MS = 5_000;
 const timeOf = (action: () => void) => {
   const started = performance.now();
@@ -21,7 +24,11 @@ const SAMPLES = 3;
 /** Fastest of a few runs: noise (GC, CPU steal) only adds time, so the minimum is the closest to the real cost. */
 const bestTimeOf = (action: () => void) =>
   Math.min(...Array.from({ length: SAMPLES }, () => timeOf(action)));
-/** Linear work grows ~5x for 5x the input and quadratic ~25x; 12 sits between them. Each size is warmed up once and then timed by its best of 3 runs, so one slow run cannot fail the check. */
+/**
+ * Linear work grows ~5x for 5x the input and quadratic ~25x; 12 sits between
+ * them. Each size is warmed up once and then timed by its best of 3 runs, so
+ * one slow run cannot fail the check.
+ */
 const expectLinear = (render: (count: number) => string, count: number) => {
   timeOf(() => render(count));
   const small = bestTimeOf(() => render(count));
@@ -82,6 +89,117 @@ describe('renderMarkdown', () => {
     );
     expect(full('<table><tr><td>raw</td></tr></table>')).toBe(
       '<div class="h-scrollable-table"><table class="table"><tr><td>raw</td></tr></table></div>',
+    );
+  });
+  describe('display math over several lines', () => {
+    const DISPLAY =
+      /<span class="katex-display">.*?<\/annotation>.*?<\/math>/gs;
+    /** The TeX sources of the display formulas and the HTML around them. */
+    const shapeOf = (text: string) => {
+      const html = full(text);
+      const sources = [...html.matchAll(DISPLAY)].map(
+        ([formula]) =>
+          /<annotation encoding="application\/x-tex">(.*?)<\/annotation>/s.exec(
+            formula,
+          )![1],
+      );
+      const tags = [
+        ...html.matchAll(/<\/?(?:p|h\d|ul|li|table|blockquote|hr|pre)\b/g),
+      ].map(([tag]) => tag.slice(1));
+      return { sources, tags: tags.join(' ') };
+    };
+
+    it.each([
+      ['an equals sign alone', 'f(x)\n=\ny'],
+      ['a dash alone', 'a\n-\nb'],
+      ['a leading minus', 'a\n- b'],
+      ['a leading plus', 'a\n+ b'],
+      ['a table delimiter', 'a | b\n--|--'],
+      ['a rule', 'a\n---\nb'],
+
+      ['a numbered line', 'a =\n1. b'],
+    ])('keeps a formula with %s in one piece', (_case, tex) => {
+      expect(shapeOf(`$$\n${tex}\n$$`)).toEqual({
+        sources: [`\n${tex}\n`],
+        tags: 'p /p',
+      });
+    });
+    it('keeps the text around a formula in its paragraph', () => {
+      expect(shapeOf('Let\n$$\nf\n=\ny\n$$\nwhere y is\ngiven')).toEqual({
+        sources: ['\nf\n=\ny\n'],
+        tags: 'p /p',
+      });
+      expect(shapeOf('$$ a\n- b $$\n- item')).toEqual({
+        sources: [' a\n- b '],
+        tags: 'p /p ul li /li /ul',
+      });
+    });
+    it('keeps a formula in its list item and in its quote', () => {
+      expect(
+        shapeOf('- x\n  $$\n  a\n  - b\n  $$\n- $$\n  c\n  =\n  d\n  $$'),
+      ).toEqual({
+        sources: ['\na\n- b\n', '\nc\n=\nd\n'],
+        tags: 'ul li /li li /li /ul',
+      });
+      expect(shapeOf('> $$\n> a\n> - b\n> $$')).toEqual({
+        sources: ['\na\n- b\n'],
+        tags: 'blockquote p /p /blockquote',
+      });
+      expect(shapeOf('>! $$\n>! a\n>! - b\n>! $$')).toEqual({
+        sources: ['\na\n- b\n'],
+        tags: 'blockquote p /p /blockquote',
+      });
+    });
+    it('renders two formulas in a row', () => {
+      expect(shapeOf('$$\na\n- b\n$$\n$$\nc\n+ d\n$$').sources).toEqual([
+        '\na\n- b\n',
+        '\nc\n+ d\n',
+      ]);
+      expect(shapeOf('$$x$$\n\n$$\nc\n+ d\n$$')).toEqual({
+        sources: ['x', '\nc\n+ d\n'],
+        tags: 'p /p p /p',
+      });
+    });
+    it('leaves an opening marker that never closes as text', () => {
+      expect(full('$$\na\n- b\n\n# T')).toBe(
+        '<p>$$\na</p>\n<ul>\n<li>b</li>\n</ul>\n<h3>T</h3>\n',
+      );
+      expect(shapeOf('$$\na\n- b\n\n$$x$$')).toEqual({
+        sources: ['x'],
+        tags: 'p /p ul li /li /ul p /p',
+      });
+      expect(shapeOf('- $$ a\n- b $$x$$')).toEqual({
+        sources: ['x'],
+        tags: 'ul li /li li /li /ul',
+      });
+    });
+    it('leaves code blocks alone', () => {
+      expect(full('```\n$$\na\n- b\n$$\n```')).toBe(
+        '<pre><code>$$\na\n- b\n$$\n</code></pre>\n',
+      );
+      expect(full('    $$\n    a\n    $$')).toBe(
+        '<pre><code>$$\na\n$$\n</code></pre>\n',
+      );
+    });
+    it('scans many markers in linear time', () => {
+      expectLinear((count) => full('$$\n- a\n'.repeat(count)), 200);
+      expectLinear((count) => full('- $$ a\n'.repeat(count)), 2_000);
+    });
+  });
+  it('closes a table wrapper only for the tables it wrapped', () => {
+    expect(
+      full(
+        '<div class="note">\n<table border="1"><tr><td>1</td></tr></table>\nafter\n</div>',
+      ),
+    ).toBe(
+      '<div class="note">\n<table border="1"><tr><td>1</td></tr></table>\nafter\n</div>',
+    );
+    expect(
+      full(
+        '<table><tr><td><table border="1"><tr><td>1</td></tr></table></td></tr></table>',
+      ),
+    ).toBe(
+      '<div class="h-scrollable-table"><table class="table"><tr><td><table border="1"><tr><td>1</td></tr></table></td></tr></table></div>',
     );
   });
   it('renders spoilers as spoiler blockquotes', () => {

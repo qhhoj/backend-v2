@@ -87,15 +87,12 @@ export class ContestEditingController {
    * Delete a contest
    *
    * @remarks
-   * Contest editors only, with the key typed again in `confirm` (400
-   * `confirmation_mismatch` otherwise). Only a hidden contest without ratings
-   * or pending final submissions can be deleted, and one with live or virtual
-   * participations only with `judge.edit_all_contest` (409
-   * `contest_not_deletable`).
-   * Its participations, announcements, ranking link, ghosts, balloons, feed
-   * keys, replay and official ranking are deleted; its submissions are kept
-   * outside any contest. Returns 204.
-   * Needs a browser session (API tokens get 403).
+   * Contest editors only, from a browser session (API tokens get 403). Send the
+   * key again in `confirm` (400 `confirmation_mismatch`). The contest must be
+   * hidden, unrated and fully judged, and one with participations needs
+   * `judge.edit_all_contest` (409 `contest_not_deletable`). Its announcements,
+   * ghosts, balloons, replay and other contest data are deleted. Submissions
+   * are kept. Returns 204.
    */
   @SessionOnly()
   @NoImpersonation()

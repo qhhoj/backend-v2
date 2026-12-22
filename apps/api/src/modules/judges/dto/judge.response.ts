@@ -74,7 +74,7 @@ export class JudgeResponse {
       ping: judge.ping,
       load: judge.load,
       lastIp: judge.lastIp,
-      // rows from before the field are read through `aggregate`, so no schema default fills it
+      // A lean read fills no schema default, and older rows lack the field.
       ipHistory: (judge.ipHistory ?? [])
         .map(({ ip, firstSeen, lastSeen, connections }) => ({
           ip,

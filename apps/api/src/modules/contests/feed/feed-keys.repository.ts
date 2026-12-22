@@ -6,7 +6,6 @@ import type { FeedKeyMode } from '@libs/database';
 
 export interface FeedKeyRecord {
   id: string;
-  contest: string;
   keyHash: string;
   mode: FeedKeyMode;
   createdBy: string;
@@ -64,7 +63,10 @@ export class FeedKeysRepository {
     return modifiedCount;
   }
 
-  /** Every unrevoked key `userId` minted, in any contest, marked revoked after a ban or deactivation (the credential epoch already refuses them). */
+  /**
+   * Every unrevoked key `userId` minted, in any contest, marked revoked after a
+   * ban or deactivation (the credential epoch already refuses them).
+   */
   async revokeMintedBy(userId: string, now: Date): Promise<void> {
     await this.keys
       .updateMany(
@@ -92,7 +94,6 @@ export class FeedKeysRepository {
   private recordOf(row: ContestFeedKey): FeedKeyRecord {
     return {
       id: uuidStr(row._id),
-      contest: uuidStr(row.contest),
       keyHash: row.keyHash,
       mode: row.mode,
       createdBy: uuidStr(row.createdBy),

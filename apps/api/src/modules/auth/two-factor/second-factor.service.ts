@@ -25,8 +25,8 @@ export class SecondFactorService {
   }
 
   /**
-   * Counts a second-factor attempt against the shared per-user budget (all factors share it) before it is checked,
-   * so concurrent guesses cannot exceed the limit. Over the limit throws; the returned release gives the attempt back on success.
+   * Claims an attempt before the check, so parallel guesses cannot pass the
+   * limit. All factors share the budget. Call the returned release on success.
    */
   async reserveAttempt(userId: string): Promise<() => Promise<void>> {
     const releaseWindow = await this.rateLimit.reserve(

@@ -31,17 +31,25 @@ const editsAll = (principal: Principal | null) =>
   principal !== null && hasPermission(principal, 'judge.edit_all_organization');
 const isMember = (principal: Principal | null, organizationId: string) =>
   principal !== null && principal.organizationIds.includes(organizationId);
-/** Legacy `Organization.is_admin`. */
 const isAdmin = (
   principal: Principal | null,
   organization: OrganizationAccessView,
 ) => principal !== null && organization.adminIds.includes(principal.userId);
-/** Legacy `can_edit_organization`; `edit_all_organization` also decides join requests here (legacy ignored it there). */
+/**
+ * Organization admins and holders of `edit_all_organization`. Both also decide
+ * join requests.
+ */
 const canAdminister = (
   principal: Principal | null,
   organization: OrganizationAccessView,
 ) => isAdmin(principal, organization) || editsAll(principal);
-/** Legacy organization `problem-create` view: an administrator who also holds `create_organization_problem` (the `Org Admin` role carries it). */
+/** What the organization keeps to itself: its problem list, tags, archive notices and submissions. */
+const canReadInside = (
+  principal: Principal | null,
+  organization: OrganizationAccessView,
+) =>
+  isMember(principal, organization.id) ||
+  canAdminister(principal, organization);
 const canCreateProblem = (
   principal: Principal | null,
   organization: OrganizationAccessView,
@@ -49,7 +57,6 @@ const canCreateProblem = (
   principal !== null &&
   canAdminister(principal, organization) &&
   hasPermission(principal, CREATION_PERMISSION.problem);
-/** Legacy organization `contest-create` view: an administrator who also holds `create_private_contest`. */
 const canCreateContest = (
   principal: Principal | null,
   organization: OrganizationAccessView,
@@ -57,14 +64,14 @@ const canCreateContest = (
   principal !== null &&
   canAdminister(principal, organization) &&
   hasPermission(principal, CREATION_PERMISSION.contest);
-/** Who may see the organization enumerated (lists, user pages, leaderboards): unlisted ones only their members and `edit_all_organization` (legacy leaked them through select2 and the sitemap). Its own page stays reachable by slug for anyone: unlisted is not private. */
+/**
+ * Unlisted organizations appear in lists only for insiders. Unlisted is not
+ * private: anyone can still open the page by its slug.
+ */
 const canList = (
   principal: Principal | null,
   organization: OrganizationAccessView,
-) =>
-  !organization.isUnlisted ||
-  isMember(principal, organization.id) ||
-  canAdminister(principal, organization);
+) => !organization.isUnlisted || canReadInside(principal, organization);
 
 /** Mongo filter with `canList`'s semantics (an admin counts even when not a member). */
 const listFilter = (principal: Principal | null): FilterQuery<Organization> =>
@@ -95,6 +102,7 @@ export const OrganizationAccess = {
   isMember,
   isAdmin,
   canAdminister,
+  canReadInside,
   canCreateProblem,
   canCreateContest,
   canList,

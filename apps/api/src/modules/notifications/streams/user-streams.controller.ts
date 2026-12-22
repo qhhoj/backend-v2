@@ -18,8 +18,12 @@ export class UserStreamsController {
    * Stream my notification events
    *
    * @remarks
-   * Signed-in callers only. Server-sent events (`text/event-stream`). The server starts with `retry: 3000` (reconnect after 3 seconds), then sends a `: ping` comment every 15 seconds, a `notification` frame (`data` is `{"id": "<notification id>"}`) whenever a row of the caller's inbox is created or merged, and a `resync` frame after the server lost its subscription (reload the inbox then). There is no replay: fetch the inbox after connecting.
-   * At most 12 streams per user, 16 per IP and 2000 user streams in total (429 `rate_limited`). The session is re-checked every minute; the stream ends when the session, the account or the API token is no longer valid.
+   * Signed-in callers only. Server-sent events: `notification` (`data` is
+   * `{"id": "<notification id>"}`) when an inbox row is created or merged, and
+   * `resync` when you must reload. Nothing is replayed, so fetch the inbox
+   * after you connect. Limits: 12 streams per user, 16 per IP and 2000 in total
+   * (429 `rate_limited`). The stream ends when your session or token stops
+   * being valid.
    */
   @ApiEventStream(NotificationFrame, ResyncFrame)
   @Get()

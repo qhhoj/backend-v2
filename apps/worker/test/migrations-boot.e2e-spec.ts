@@ -4,7 +4,7 @@ import { newId, toUuid } from '@libs/database';
 import { setupWorkerTest } from './setup';
 import type { WorkerTest } from './setup';
 
-/** One row of each shape a retired boot routine used to rewrite; `worker migrate` owns them now. */
+/** One row of each old data shape that `worker migrate` rewrites. */
 const LEGACY_ROWS: Record<string, Document & { _id: UUID }> = {
   groups: {
     _id: toUuid(newId()),

@@ -9,7 +9,7 @@ import type { FlatpageResponse } from './dto/flatpage.response';
 export class FlatpagesService {
   constructor(private readonly pages: FlatpagesRepository) {}
 
-  /** Legacy `FlatpageFallbackMiddleware`: `registrationRequired` pages need a session (the SPA sends signed-out readers to login). */
+  /** A page with `registrationRequired` needs a session. */
   async page(
     principal: Principal | null,
     rawUrl: string,

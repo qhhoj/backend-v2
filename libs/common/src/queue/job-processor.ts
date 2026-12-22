@@ -39,7 +39,10 @@ export abstract class ContractProcessor<Payload, Result>
   /** After a failed attempt, once it is logged; the job's own retries go on. */
   protected onFailure?(payload: Payload, error: Error): Promise<void>;
 
-  /** A sweep's run calls `sweep`; any other name calls `run`. A thrown `JobFailure` is stored with the contract's prefix. */
+  /**
+   * A sweep's run calls `sweep`; any other name calls `run`. A thrown
+   * `JobFailure` is stored with the contract's prefix.
+   */
   async process(job: Job<Payload>, token?: string): Promise<unknown> {
     try {
       return await (this.sweepOf(job)
@@ -66,7 +69,9 @@ export abstract class ContractProcessor<Payload, Result>
           name,
           opts: options,
         });
-    // Not awaited: Nest runs bootstrap hooks module after module, so an index build here would hold every later queue back. A failed build is an unhandled rejection and ends the process, as a failed boot did.
+    // Not awaited, because Nest runs bootstrap hooks one module at a time and
+    // an index build would hold back later queues. A failed build ends the
+    // process.
     void this.runWhenIndexed(served);
   }
 
@@ -105,12 +110,14 @@ export abstract class ContractProcessor<Payload, Result>
   }
 
   /**
-   * BullMQ fails a job that stalled again after its one allowed redelivery (a worker killed twice mid-run) without spending an attempt, and a plain retry would fail at once on the stored stall count. A job with attempts left is added again as a fresh job under the same id, with the attempts it has left, so the limit still holds. Only for contracts with `requeueWhenStalledOut`, whose `run` is safe when two runs overlap: a run that lost its lock may still be live beside the new job. The remove then add is not atomic (the add must wait for the remove, or BullMQ ignores the id), so the payload is logged before the remove: if the process dies in between, the log line is the record.
+   * BullMQ fails a job after its second stall with attempts unspent, and a retry fails at once on
+   * the stored stall count: so it is added as a new job under the same id with the attempts left.
    */
   private async requeueStalled(job: Job<Payload>): Promise<void> {
     const attempts = (job.opts.attempts ?? 1) - job.attemptsMade;
     if (attempts < 1) return;
     try {
+      // Remove then add is not atomic: this line is the record if the process dies in between.
       this.logger.error(
         `${this.contractOf(job).describe(job.data)} stalled out; queueing it again (payload ${JSON.stringify(job.data)})`,
       );
@@ -179,15 +186,18 @@ export abstract class ContractProcessor<Payload, Result>
   }
 }
 
-/** A processor class made by `JobProcessor`: the contracts it consumes, for the contract spec. */
+/**
+ * A class made by `JobProcessor` lists the contracts it consumes, so that a
+ * test can check them.
+ */
 export interface ContractProcessorClass {
   readonly served: readonly JobContract<never>[];
 }
 
 /**
- * Base of the one worker class that consumes a queue: `class X extends JobProcessor(contract)` implements `run`, and may add `onFailure`.
- * A queue that also carries a scheduled sweep names it second and implements `sweep()` (boot fails without it); a second name of the same payload is run by `run` too. Concurrency and the one-at-a-time limit are the main contract's.
- * At boot it sets the global one-at-a-time limit, upserts the schedules, then starts consuming once the `needsIndexes` models' indexes exist.
+ * Base of the one worker class of a queue. A second contract on the queue is a
+ * sweep, which needs `sweep()`, or another name for the same payload, which
+ * `run` handles.
  */
 export function JobProcessor<Payload, Result = unknown>(
   contract: JobContract<Payload>,

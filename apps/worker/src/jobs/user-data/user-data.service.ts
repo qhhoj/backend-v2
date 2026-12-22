@@ -87,7 +87,10 @@ export class UserDataService {
     @Inject(TUNING) private readonly tuning: UserDataTuning,
   ) {}
 
-  /** Legacy `prepare_user_data` plus the profile, own comments (hidden included) and blog posts. The previous zip goes first; the new one is written beside it and renamed into place. Returns the entry count. */
+  /**
+   * Removes the previous zip first, then writes the new one beside it and
+   * renames it into place. Returns the entry count.
+   */
   async prepare(userId: string): Promise<number> {
     const root = this.root();
     const path = userDataPath(root, userId);
@@ -174,7 +177,11 @@ export class UserDataService {
     );
   }
 
-  /** Own zips past their seven days and own temp files of crashed runs older than a day; any other file in the root is left alone. Returns the files removed. */
+  /**
+   * Own zips past their seven days and own temp files of crashed runs older
+   * than a day; any other file in the root is left alone. Returns the files
+   * removed.
+   */
   async sweep(now = new Date()): Promise<number> {
     const root = this.env.userDataRoot;
     if (!root) return 0;

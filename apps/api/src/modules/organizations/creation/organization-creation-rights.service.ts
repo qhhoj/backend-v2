@@ -47,9 +47,8 @@ const allowedInRows = (
 const ACCESS_FIELDS = { _id: 1, isUnlisted: 1, adminIds: 1 };
 
 /**
- * The one place that decides who creates problems and contests for an organization (`OrganizationAccess.canCreate*`):
- * the organization routes, the organization page's viewer flags and the session's creation scopes all read it.
- * Only global modules underneath, so problems and contests import it without a cycle.
+ * The one place that decides who creates problems and contests for an
+ * organization. It needs only global modules, so importing it makes no cycle.
  */
 @Injectable()
 export class OrganizationCreationRights {
@@ -69,8 +68,8 @@ export class OrganizationCreationRights {
   }
 
   /**
-   * Whether the viewer may create problems for every one of these live organizations (publishing an organization-private
-   * problem to their members): rights in one organization never publish to another's members.
+   * Whether the viewer may create problems in all of these organizations. This
+   * stops rights in one organization from publishing to another's members.
    */
   async createsProblemsInAll(
     principal: Principal,
@@ -83,7 +82,11 @@ export class OrganizationCreationRights {
     );
   }
 
-  /** Whether every one of these ids is a live organization the viewer may create problems for: an unknown or deleted id refuses (moving a problem between organizations). */
+  /**
+   * Whether every one of these ids is a live organization the viewer may create
+   * problems for: an unknown or deleted id refuses (moving a problem between
+   * organizations).
+   */
   createsProblemsInEach(
     principal: Principal,
     organizationIds: readonly string[],
@@ -95,7 +98,11 @@ export class OrganizationCreationRights {
     );
   }
 
-  /** Whether every one of these ids is a live organization the viewer may create contests for: an unknown or deleted id refuses (moving a contest between organizations). */
+  /**
+   * Whether every one of these ids is a live organization the viewer may create
+   * contests for: an unknown or deleted id refuses (moving a contest between
+   * organizations).
+   */
   createsContestsInEach(
     principal: Principal,
     organizationIds: readonly string[],
@@ -107,7 +114,10 @@ export class OrganizationCreationRights {
     );
   }
 
-  /** Whether every one of these ids is a live organization the viewer administers (`OrganizationAccess.canAdminister`). */
+  /**
+   * Whether every one of these ids is a live organization the viewer
+   * administers (`OrganizationAccess.canAdminister`).
+   */
   administersEach(
     principal: Principal,
     organizationIds: readonly string[],
@@ -119,7 +129,10 @@ export class OrganizationCreationRights {
     );
   }
 
-  /** The slug of the first live organization in list order, whose prefix an organization problem's code carries; null for none. */
+  /**
+   * The slug of the first live organization in list order, whose prefix an
+   * organization problem's code carries; null for none.
+   */
   async firstSlug(organizationIds: readonly string[]): Promise<string | null> {
     if (!organizationIds.length) return null;
     const rows = await this.organizations
@@ -131,7 +144,10 @@ export class OrganizationCreationRights {
     return first === undefined ? null : (slugById.get(first) ?? null);
   }
 
-  /** Whether the viewer may administer at least one live organization (an admin of one, or `judge.edit_all_organization`). */
+  /**
+   * Whether the viewer may administer at least one live organization (an admin
+   * of one, or `judge.edit_all_organization`).
+   */
   async administersAny(principal: Principal): Promise<boolean> {
     const filter = OrganizationAccess.administeredFilter(principal);
     if (filter === null) return false;
@@ -142,13 +158,19 @@ export class OrganizationCreationRights {
     );
   }
 
-  /** Whether the viewer may create problems for at least one organization: the session's `problemCreation.organizations`. */
+  /**
+   * Whether the viewer may create problems for at least one organization: the
+   * session's `problemCreation.organizations`.
+   */
   async createsOrganizationProblems(principal: Principal): Promise<boolean> {
     if (!hasPermission(principal, CREATION_PERMISSION.problem)) return false;
     return this.administersAny(principal);
   }
 
-  /** What the session reports, given whether the viewer administers any organization (`administersAny`): site-wide creation is the global permission, organization creation an administered organization plus the organization permission. */
+  /**
+   * The creation rights that the session reports. `administers` says whether
+   * the viewer administers any organization.
+   */
   scopes(
     principal: Principal,
     administers: boolean,
@@ -168,9 +190,8 @@ export class OrganizationCreationRights {
   }
 
   /**
-   * Mongo filter of the organizations the viewer may create `kind` for: the list twin of `problemTarget`/`contestTarget`
-   * (an administrator, or every organization with `judge.edit_all_organization`, who holds the kind's permission).
-   * Null for nothing: anonymous, or without the permission.
+   * The list form of `problemTarget` and `contestTarget`. Null when the viewer
+   * is anonymous or lacks the permission.
    */
   creatableFilter(
     principal: Principal | null,

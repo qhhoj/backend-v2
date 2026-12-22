@@ -4,17 +4,26 @@ import { SESSION_TTL_SECONDS, type SessionData } from './session.service';
 
 /** `__Host-`: the browser takes it only Secure, Path=/ and without Domain, so a sibling subdomain cannot plant one. */
 export const SESSION_COOKIE = '__Host-qhhoj_session';
-/** The name before 2026-11-16: still read when no `__Host-` cookie came, then reissued; drop after 2026-12-16 (docs/decisions.md). */
+/**
+ * The cookie name without `__Host-`. It is used when Secure is off, and in
+ * secure mode some sessions are still accepted under it.
+ */
 export const LEGACY_SESSION_COOKIE = 'qhhoj_session';
 
 /** `__Host-` needs Secure: with COOKIE_SECURE=false (local http) the cookie keeps the plain name. */
 const sessionCookieName = (secure: boolean) =>
   secure ? SESSION_COOKIE : LEGACY_SESSION_COOKIE;
 
-/** The page's parallel requests on load all carry the old name: they still pass this long after the first one reissued it. */
+/**
+ * The parallel requests of a page load all carry the plain name, so it stays
+ * valid this long after the first one reissues the cookie.
+ */
 export const LEGACY_COOKIE_GRACE_MS = 60_000;
 
-/** The old name is valid for a session never issued as `__Host-`, or within the grace window after the old name marked it. */
+/**
+ * The plain name is valid for a session never issued as `__Host-`, or for a
+ * short grace window after a plain-name request reissued it.
+ */
 export const acceptsLegacyCookie = (
   session: Pick<SessionData, 'hostCookie' | 'hostCookieMarkedAt'>,
   now: number,
@@ -23,9 +32,15 @@ export const acceptsLegacyCookie = (
   now - session.hostCookieMarkedAt < LEGACY_COOKIE_GRACE_MS;
 
 export interface SessionCookie {
-  /** The session id the request carries; the `__Host-` cookie wins over the old name. */
+  /**
+   * The session id of the request. The `__Host-` cookie wins over the plain
+   * name.
+   */
   id: string | undefined;
-  /** The id came under the old name only: valid only as `acceptsLegacyCookie` allows, then reissued. */
+  /**
+   * The id came under the plain name only. `acceptsLegacyCookie` decides
+   * whether it is valid, and the cookie is then reissued.
+   */
   fromLegacy: boolean;
   /** An old-name cookie came along (secure mode): expire it. */
   legacySent: boolean;
@@ -63,8 +78,9 @@ export interface CookieSite {
 }
 
 /**
- * Expires the old name host-only and on the site's domain (where a sibling subdomain can plant it), at Path=/ and /api.
- * Another path or a parent domain cannot be reached from here; the guard refuses such a cookie for a `hostCookie` session anyway.
+ * Expires the plain name on the host and on the site's domain, where a sibling
+ * subdomain can plant it. The guard refuses other planted copies for a
+ * `hostCookie` session.
  */
 export const clearLegacySessionCookie = (
   reply: FastifyReply,

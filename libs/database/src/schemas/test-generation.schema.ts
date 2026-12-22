@@ -26,17 +26,19 @@ export interface TestGenerationFailure {
   detail: string;
 }
 
-/** Judge features a generation can need: test generation, or a compile check (a plan without tests). */
+/**
+ * Judge features that a generation can need: test generation or a compile
+ * check.
+ */
 export const TEST_GENERATION_FEATURES = [
   'generate.polygon',
   'generate.compile',
 ] as const;
 
 /**
- * One "generate tests" job for a Polygon standard package, or a compile check of an uploaded checker or interactor: the
- * worker inserts it with the plan and the GridFS bundle, the bridge runs it on a judge with its `feature` and stores the
- * result zip in GridFS.
- * Bundle and result live in the `testGenerations` GridFS bucket and are removed with the row.
+ * A test generation or a compile check. The worker inserts it and the bridge
+ * runs it on a judge. Its bundle and result live in GridFS and are removed with
+ * the row.
  */
 @Schema({ ...baseSchemaOptions, collection: 'testGenerations' })
 export class TestGeneration {

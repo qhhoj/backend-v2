@@ -25,7 +25,7 @@ type RatingRun = { contests: number; ratings: number };
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-/** Legacy `Contest.rate` + `rate_contest`. The only writer of `ratings` and `users.rating`. */
+/** The only writer of `ratings` and `users.rating`. */
 @Injectable()
 export class ContestRatingService {
   private readonly logger = new Logger(ContestRatingService.name);
@@ -36,10 +36,9 @@ export class ContestRatingService {
   ) {}
 
   /**
-   * Deletes the ratings from the target's end on, re-rates every rated contest from there in end order and refreshes `users.rating`, in one transaction: a failure leaves the previous ratings.
-   * The run starts at the earlier of the target's end and its stored ratings' end, then moves earlier until no contest with a rating stored at or after the start ends before it, so a contest whose end was moved (either way) keeps its ratings even when its own job has not run yet. Contests between its old and new positions stay stale only until that job runs.
-   * Cost: each affected user's history is read once and extended in memory, so a run is linear in the ratings written. Production (16 rated contests, 461 ratings) takes about 1 s, far inside Mongo's 60 s transaction limit.
-   * After the commit, the cached boards of every contest whose ratings changed are purged: board rows carry each row's rating change.
+   * Re-rates from the target's end on in one transaction. The start moves
+   * earlier for contests whose end was moved. It must fit Mongo's 60 s
+   * transaction limit.
    */
   async rateFrom(contestId: string, now = new Date()): Promise<RatingRun> {
     const { boards, ...run } = await this.rateInTransaction(contestId, now);
@@ -47,7 +46,11 @@ export class ContestRatingService {
     return run;
   }
 
-  /** The ratings are committed by now: a Redis failure must not fail the job, the stale boards only live until `scoreboardCacheTimeout`. The warning names each board that stayed stale and why. */
+  /**
+   * The ratings are committed by now: a Redis failure must not fail the job,
+   * the stale boards only live until `scoreboardCacheTimeout`. The warning
+   * names each board that stayed stale and why.
+   */
   private async purgeBoards(contestIds: string[]): Promise<void> {
     const purges = await Promise.allSettled(
       contestIds.map((contestId) => purgeRankingCache(this.redis, contestId)),
@@ -176,7 +179,10 @@ export class ContestRatingService {
     return rows;
   }
 
-  /** Reads each user's history once per run (after the deletes); users without a rating start from the initial values. */
+  /**
+   * Reads each user's history once per run (after the deletes); users without a
+   * rating start from the initial values.
+   */
   private async loadHistories(
     userIds: string[],
     histories: Map<string, RatingHistory>,

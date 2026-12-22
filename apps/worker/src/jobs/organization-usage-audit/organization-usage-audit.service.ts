@@ -9,7 +9,11 @@ const keyOf = ({ organization, month }: MonthTotal) =>
 const byKey = (rows: MonthTotal[]) =>
   new Map(rows.map((row) => [keyOf(row), row]));
 
-/** Compares the credit counters with the append-only ledger for the current and previous month. Reports, never repairs: a drift is a bug to find, not to hide. */
+/**
+ * Compares the credit counters with the append-only ledger for the current and
+ * previous month. Reports, never repairs: a drift is a bug to find, not to
+ * hide.
+ */
 @Injectable()
 export class OrganizationUsageAuditService {
   private readonly logger = new Logger(OrganizationUsageAuditService.name);
@@ -46,7 +50,11 @@ export class OrganizationUsageAuditService {
     return { checked: keys.size, drifted };
   }
 
-  /** The month containing `now` and the one before it, in the site time zone: stepping back by the day of the month plus one day always lands in the previous month. */
+  /**
+   * The month containing `now` and the one before it, in the site time zone:
+   * stepping back by the day of the month plus one day always lands in the
+   * previous month.
+   */
   private recentMonths(now: Date): string[] {
     const zone = this.settings.get('site.timeZone');
     const dayOfMonth = Number(

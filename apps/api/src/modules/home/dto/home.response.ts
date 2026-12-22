@@ -40,7 +40,10 @@ export class HomeCountsResponse {
   languages!: number;
 }
 
-/** Legacy `PostList` side widgets; running and upcoming contests come from `GET /contests?phase=`. */
+/**
+ * The side widgets of the home page. Get running and upcoming contests from
+ * `GET /contests?phase=`.
+ */
 export class HomeResponse {
   /** Newest comments the viewer may read; a `bodyHtml` over 32 KiB comes as a paragraph of its first words. */
   recentComments!: RecentCommentResponse[];

@@ -28,7 +28,10 @@ export class ProblemRescoreRepository {
     ).map(uuidStr);
   }
 
-  /** Graded rows of the problem, oldest first, through a cursor (`{ problem, status, _id }` index): a problem's history is never held in memory. Compile errors, internal errors and aborts keep their points; rejected submissions stay at 0 (legacy `reject`). */
+  /**
+   * Read through a cursor, so the history is never held in memory. Compile
+   * errors, internal errors, aborts and rejected rows keep their points.
+   */
   gradedRows(problemId: string) {
     return this.submissions
       .find(
@@ -40,7 +43,10 @@ export class ProblemRescoreRepository {
       .cursor();
   }
 
-  /** Each write still requires the case totals it was computed from, so a rejudge that finished meanwhile keeps its own points. */
+  /**
+   * Each write still requires the case totals it was computed from, so a
+   * rejudge that finished meanwhile keeps its own points.
+   */
   async setPoints(rows: RescoredRow[]): Promise<number> {
     if (!rows.length) return 0;
     const { modifiedCount } = await this.submissions.bulkWrite(

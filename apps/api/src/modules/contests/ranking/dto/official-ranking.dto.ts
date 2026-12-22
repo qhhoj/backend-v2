@@ -1,6 +1,6 @@
 import type { OfficialRankingRow } from '@libs/database';
 import { IsString, IsUrl, MaxLength, ValidateIf } from 'class-validator';
-import { OFFICIAL_RANKING_LIMITS } from '../official-ranking';
+import { OFFICIAL_RANKING_LIMITS } from '@libs/contests';
 
 /** Exactly one of the two: the service refuses both, validation refuses neither. */
 export class SetOfficialRankingDto {

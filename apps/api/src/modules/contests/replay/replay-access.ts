@@ -34,7 +34,10 @@ const boardRefusal = (
   );
 };
 
-/** The replay is the board over time: the board visible as for the ranking AND not frozen for this viewer (`boardReadable`; a freeze outlives the end), never `canSeeFullScoreboard`, which has no freeze check. It also waits for the end and has no final-submission form. Order: 403, 409, 409. */
+/**
+ * The replay shows the board over time, so it needs `boardReadable`, not
+ * `canSeeFullScoreboard`, which ignores the freeze. It also waits for the end.
+ */
 export function assertReplayReadable(
   principal: Principal | null,
   contest: ContestDocument,

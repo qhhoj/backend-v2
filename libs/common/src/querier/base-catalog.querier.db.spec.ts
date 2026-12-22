@@ -103,7 +103,10 @@ describe('BaseCatalogQuerier', () => {
     await waitFor(() => querier.has(downtime._id));
     expect(watch.mock.calls.length).toBeGreaterThan(1);
   });
-  /** Resyncs with `write` made after the snapshot is read, waiting until the stream has applied it to the live state. */
+  /**
+   * Resyncs with `write` made after the snapshot is read, waiting until the
+   * stream has applied it to the live state.
+   */
   const resyncAroundWrite = async (
     write: () => Promise<unknown>,
     applied: () => boolean,

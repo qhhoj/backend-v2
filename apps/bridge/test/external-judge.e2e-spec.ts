@@ -43,14 +43,17 @@ class FakePcd {
   script: [number, unknown][] = [[200, done({ statusCanonical: 'AC' })]];
   /** HTTP status of the next submits (200 by default). */
   submitStatus = 200;
+  /** Submits that got no 200, whatever the reason. */
+  failedSubmits = 0;
+  /** While set, a submit fails with it before any answer. */
+  submitError: Error | null = null;
 
-  readonly fetch = (
-    input: URL | string,
-    init?: RequestInit,
-  ): Promise<Response> => Promise.resolve(this.answer(input, init));
+  readonly fetch: typeof fetch = (input, init) =>
+    Promise.resolve(
+      this.answer(new URL(input instanceof Request ? input.url : input), init),
+    );
 
-  private answer(input: URL | string, init?: RequestInit): Response {
-    const url = new URL(String(input));
+  private answer(url: URL, init?: RequestInit): Response {
     if (!url.href.startsWith(BASE_URL))
       throw new Error(`unexpected ${url.href}`);
     if (init?.method === 'POST') return this.submit(init);
@@ -62,7 +65,11 @@ class FakePcd {
   }
 
   private submit(init: RequestInit): Response {
-    if (this.submitStatus !== 200) return json(this.submitStatus, {});
+    if (this.submitStatus !== 200 || this.submitError) {
+      this.failedSubmits += 1;
+      if (this.submitError) throw this.submitError;
+      return json(this.submitStatus, {});
+    }
     this.submits.push(
       JSON.parse(init.body as string) as Record<string, unknown>,
     );
@@ -135,6 +142,8 @@ describe('External judge adapter (bridge)', () => {
     pcd.submits = [];
     pcd.script = [[200, done({ statusCanonical: 'AC' })]];
     pcd.submitStatus = 200;
+    pcd.submitError = null;
+    pcd.failedSubmits = 0;
     await settings().set('externalJudge.maxInFlight', 5, null);
   });
   // a test that failed midway leaves its rows queued or held: they would take later tests' maxInFlight and submits
@@ -255,6 +264,46 @@ describe('External judge adapter (bridge)', () => {
     });
   });
 
+  const failedTwice = () =>
+    waitUntil(() => Promise.resolve(pcd.failedSubmits >= 2));
+
+  it.each([
+    ['answers 503', { submitStatus: 503 }],
+    [
+      'refuses the connection',
+      {
+        submitError: new TypeError('fetch failed', {
+          cause: Object.assign(new Error('refused'), { code: 'ECONNREFUSED' }),
+        }),
+      },
+    ],
+  ])(
+    'keeps submissions queued while the remote %s, and judges them once it is back',
+    async (_what, outage) => {
+      Object.assign(pcd, outage);
+      const problem = await externalProblem();
+      const ids = [await submitTo(problem), await submitTo(problem)];
+      await failedTwice();
+      Object.assign(pcd, { submitStatus: 200, submitError: null });
+      for (const id of ids) {
+        await finished(id);
+        expect(await stored(id)).toMatchObject({
+          status: 'D',
+          result: 'AC',
+          requeueCount: 0,
+        });
+      }
+    },
+  );
+
+  it('submits once more after a submit that timed out, then ends as IE', async () => {
+    pcd.submitError = new DOMException('timed out', 'TimeoutError');
+    const id = await submitTo(await externalProblem());
+    await finished(id);
+    expect((await stored(id)).status).toBe('IE');
+    expect(pcd.failedSubmits).toBe(2);
+  });
+
   it('retries a transient poll failure with backoff, and ends a non-transient one as IE', async () => {
     pcd.script = [
       [503, {}],
@@ -288,7 +337,10 @@ describe('External judge adapter (bridge)', () => {
     });
   });
 
-  /** Past maxWaitMinutes, and in the same write pointed at a remote run that answers `answer` (so no earlier poll sees it). */
+  /**
+   * Past maxWaitMinutes, and in the same write pointed at a remote run that
+   * answers `answer` (so no earlier poll sees it).
+   */
   const timeOutWith = async (id: string, answer: Response) => {
     const remoteId = `late-${id}`;
     pcd.answers.set(remoteId, [answer]);
@@ -333,7 +385,8 @@ describe('External judge adapter (bridge)', () => {
   });
 
   it('requeues once a run the bridge held with no remote id (restart between claim and submit), then submits it', async () => {
-    // seeded as a bridge that died right after its claim leaves it: a queued row would be claimed by the running adapter first
+    // seeded as a bridge that died right after its claim leaves it: a queued
+    // row would be claimed by the running adapter first
     const id = await submitTo(await externalProblem(), {
       status: 'P',
       judgedOn: EXTERNAL_JUDGE_NAME,

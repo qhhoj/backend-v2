@@ -8,7 +8,10 @@ import { CommandsService } from './dispatch/commands.service';
 import { ExternalRunnerService } from './external/external-runner.service';
 import { ExternalRunsRepository } from './external/external-runs.repository';
 
-/** The bridge process: the judge side (`BridgeCoreModule`), the external judge adapter, the api's command stream, and start/stop/resync. */
+/**
+ * The bridge process: the judge side (`BridgeCoreModule`), the external judge
+ * adapter, the api's command stream, and start/stop/resync.
+ */
 @Module({
   imports: [
     BridgeCoreModule,

@@ -1,4 +1,7 @@
-/** The OpenAPI specs that boot the app (`openapi.e2e-spec.ts`, `*.openapi-e2e-spec.ts`): openapi.config.js plus MongoDB and Redis. Local only. */
+/**
+ * The OpenAPI tests that boot the app, so they need MongoDB and Redis. They run
+ * only locally.
+ */
 const base = require('./openapi.config');
 const shared = require('./shared');
 

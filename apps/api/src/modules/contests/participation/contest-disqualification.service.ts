@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { PrincipalService, shieldingRights, UsersRepository } from '@libs/auth';
 import type { Principal, UserDocument } from '@libs/auth';
@@ -16,7 +16,7 @@ import { uuidStr } from '@libs/database';
 import { SettingsService } from '@libs/settings';
 import { ContestsRepository } from '../core/contests.repository';
 import type { ContestDocument } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import {
   AccountBans,
   CONTEST_CHEATING_BAN_REASON,
@@ -27,7 +27,7 @@ import type {
   BulkDisqualifyResponse,
   BulkDisqualifyResultResponse,
 } from './dto/participation.response';
-import type { BulkVisibilityOutcome } from '../../problems/bulk/dto/bulk-visibility.response';
+import type { BulkOutcome } from '../../shared/dto/bulk-outcome';
 import { ParticipationsRepository } from '../core/participations.repository';
 import type { ParticipationDocument } from '../core/participations.repository';
 
@@ -38,8 +38,10 @@ const BULK_DISQUALIFY_WINDOW_SECONDS = 60 * 60;
 /** Disqualifying participants (one or a bulk run) and the cheating ban that follows. */
 @Injectable()
 export class ContestDisqualificationService {
+  private readonly logger = new Logger(ContestDisqualificationService.name);
+
   constructor(
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly contests: ContestsRepository,
     private readonly participationRows: ParticipationsRepository,
     private readonly users: UsersRepository,
@@ -52,14 +54,17 @@ export class ContestDisqualificationService {
     private readonly principals: PrincipalService,
   ) {}
 
-  /** Legacy `set_disqualified`, with an explicit value instead of a toggle: rescored at -9999 (or back) by the worker, banned from (or allowed back into) the contest and moved out of it, then the cheating ban. */
+  /**
+   * The worker rescores a disqualified row to -9999. The user is banned from
+   * the contest and moved out of it, and the cheating ban is checked.
+   */
   async disqualify(
     principal: Principal,
     key: string,
     participationId: string,
     isDisqualified: boolean,
   ): Promise<ParticipationSummaryResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     const { updated, userId } = await this.applyDisqualified(
       contest,
       participationId,
@@ -70,13 +75,16 @@ export class ContestDisqualificationService {
     return ParticipationSummaryResponse.from(updated, contest);
   }
 
-  /** `disqualify` for many rows of one contest, one after another; an id not in the contest is reported and the rest still apply. The ranking is purged and rescored once, even when a later row fails unexpectedly, then each changed user's cheating ban is checked. */
+  /**
+   * Applies each row in turn and reports unknown ids. The ranking is purged and
+   * rescored once, even when a row fails.
+   */
   async disqualifyMany(
     principal: Principal,
     key: string,
     { ids, disqualified }: BulkDisqualifyDto,
   ): Promise<BulkDisqualifyResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     await this.rateLimit.reserve(
       [`participations-bulk-disqualify:user:${principal.userId}`],
       BULK_DISQUALIFY_LIMIT,
@@ -89,11 +97,13 @@ export class ContestDisqualificationService {
         results.push(
           await this.disqualifyOne(contest, id, disqualified, changedUsers),
         );
+      await this.checkCheatingBans(contest, unique(changedUsers));
     } finally {
-      if (changedUsers.length > 0) await this.afterDisqualifying(contest);
+      // Also for unchanged rows: repeating a run whose rescore was not queued repairs it.
+      if (results.some((result) => result.outcome !== 'failed'))
+        await this.afterDisqualifying(contest);
     }
-    await this.checkCheatingBans(contest, unique(changedUsers));
-    const count = (outcome: BulkVisibilityOutcome) =>
+    const count = (outcome: BulkOutcome) =>
       results.filter((result) => result.outcome === outcome).length;
     return { results, done: count('done'), failed: count('failed') };
   }
@@ -120,7 +130,10 @@ export class ContestDisqualificationService {
     }
   }
 
-  /** Writes the flag and the contest ban and clears the user's current contest when disqualified; `wasSet` tells the flag already had the value. */
+  /**
+   * Writes the flag and the contest ban and clears the user's current contest
+   * when disqualified; `wasSet` tells the flag already had the value.
+   */
   private async applyDisqualified(
     contest: ContestDocument,
     participationId: string,
@@ -165,11 +178,19 @@ export class ContestDisqualificationService {
   }
 
   private async afterDisqualifying(contest: ContestDocument): Promise<void> {
-    await purgeRankingCache(this.redis, contest._id);
-    void this.rescores.enqueue({ contestId: contest._id });
+    await purgeRankingCache(this.redis, contest._id).catch((error: Error) =>
+      this.logger.error(
+        `Boards of contest ${contest._id} not purged: ${error.message}`,
+      ),
+    );
+    await this.rescores.add({ contestId: contest._id });
   }
 
-  /** Legacy `check_ban`, off unless the `contest.banAfterDisqualifications` setting is above 0: at the threshold the account is banned, unlisted, signed out everywhere and its API token revoked, like a staff ban, so the lift brings neither back; below it, only this ban is lifted, and the account is active again only if it was before the ban (as a manual unban). Staff accounts are never banned this way: a staff ban needs a moderator holding their rights. */
+  /**
+   * Off unless `contest.banAfterDisqualifications` is above 0. At the threshold
+   * the account is banned like a staff ban, and below it only this ban is
+   * lifted. Staff are never banned this way.
+   */
   private async checkCheatingBan(userId: string): Promise<void> {
     const limit = this.settings.get('contest.banAfterDisqualifications');
     if (!limit) return;

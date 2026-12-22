@@ -13,7 +13,10 @@ export class TicketStaffRepository {
     @InjectModel(Group.name) private readonly groups: Model<Group>,
   ) {}
 
-  /** Active users holding `judge.change_ticket` directly or through a group, oldest accounts first, at most `limit`. Superusers are not included on their own: they hold every permission, so counting them would alert all of them. Through `{permissions}` and `{groups}`. */
+  /**
+   * Superusers are counted only through a direct or group permission, or every
+   * one of them would be alerted.
+   */
   async holders(limit: number): Promise<string[]> {
     const groupIds = (
       await this.groups

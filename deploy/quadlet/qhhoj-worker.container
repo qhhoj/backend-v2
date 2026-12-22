@@ -1,7 +1,7 @@
 # Install to /etc/containers/systemd/ (rootful podman); the quadlet generator turns it into qhhoj-worker.service.
 # The image tag :current is moved only by qhhoj-deploy.
 [Unit]
-Description=QHHOJ worker (BullMQ jobs, see README)
+Description=QHHOJ worker (BullMQ jobs)
 After=network-online.target mongod.service redis-qhhoj.service
 Wants=network-online.target
 PartOf=qhhoj.target
@@ -23,12 +23,14 @@ Environment=APP=worker NODE_ENV=production
 Volume=/srv/qhhoj:/srv/qhhoj
 # Chromium needs more shared memory than the podman default of 64m
 PodmanArgs=--shm-size=1g
+# On SIGTERM the worker finishes its running jobs; podman kills it after 10 s by default.
+PodmanArgs=--stop-timeout=120
 LogDriver=journald
 
 [Service]
 Restart=always
 RestartSec=3
-TimeoutStopSec=30
+TimeoutStopSec=150
 MemoryHigh=4G
 MemoryMax=5G
 

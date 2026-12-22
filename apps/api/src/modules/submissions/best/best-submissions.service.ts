@@ -14,7 +14,10 @@ export class BestSubmissionsService {
     private readonly best: BestSubmissionsRepository,
   ) {}
 
-  /** The problem's best submission of each user, under the submission list's visibility rules; 404 for a problem the list would show nothing of. */
+  /**
+   * The problem's best submission of each user, under the submission list's
+   * visibility rules; 404 for a problem the list would show nothing of.
+   */
   async list(
     principal: Principal | null,
     code: string,

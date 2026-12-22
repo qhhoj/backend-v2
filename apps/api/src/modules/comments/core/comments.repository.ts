@@ -28,7 +28,10 @@ const SEARCH_TIME_LIMIT_MS = 5000;
 
 export type CommentDocument = HydratedDocument<Comment>;
 
-/** Visible rows only, or (for moderators) hidden ones too; `$in` keeps `hidden` an index key so the same indexes serve both. */
+/**
+ * Visible rows only, or (for moderators) hidden ones too; `$in` keeps `hidden`
+ * an index key so the same indexes serve both.
+ */
 const hiddenFilter = (includeHidden: boolean) =>
   includeHidden ? { hidden: { $in: [false, true] } } : { hidden: false };
 
@@ -64,7 +67,11 @@ export class CommentsRepository {
     return this.comments.create(fields);
   }
 
-  /** Newest visible, undeleted comments (optionally one author's, optionally only on pages that have a screen), older than `before`, through `{hidden, _id}` or `{author, hidden, _id}`. */
+  /**
+   * Newest visible, undeleted comments (optionally one author's, optionally
+   * only on pages that have a screen), older than `before`, through
+   * `{hidden, _id}` or `{author, hidden, _id}`.
+   */
   newestVisible(
     {
       authorId,
@@ -87,7 +94,10 @@ export class CommentsRepository {
       .exec();
   }
 
-  /** One page of roots (deleted ones included, as placeholders), newest first, through `{page.type, page.id, hidden, parentId, _id}`. */
+  /**
+   * One page of roots (deleted ones included, as placeholders), newest first,
+   * through `{page.type, page.id, hidden, parentId, _id}`.
+   */
   async threads(
     page: CommentPage,
     pageNumber: number,
@@ -108,7 +118,10 @@ export class CommentsRepository {
     return { roots, total };
   }
 
-  /** Roots of the page listed before `rootId` (newer ones) under the same filter as `threads`: its page is this count / page size + 1. */
+  /**
+   * Roots of the page listed before `rootId` (newer ones) under the same filter
+   * as `threads`: its page is this count / page size + 1.
+   */
   rootsNewerThan(
     page: CommentPage,
     rootId: string,
@@ -124,7 +137,10 @@ export class CommentsRepository {
       .exec();
   }
 
-  /** The first `limit` replies of a thread in tree order (a prefix, so every listed reply's parent is listed) and whether more exist, through `{threadId, hidden, path}`. The index is hinted (the planner otherwise sorts in memory over `{hidden, _id}`), and the root is read along because a `parentId` filter would not use it. */
+  /**
+   * Returns a prefix of the thread in tree order, so each reply's parent is
+   * listed. The index is hinted, because the planner otherwise sorts in memory.
+   */
   async replies(
     threadId: string,
     includeHidden: boolean,
@@ -166,7 +182,10 @@ export class CommentsRepository {
     return new Map(rows.map((row) => [uuidStr(row._id), row.count]));
   }
 
-  /** One page of any comments (hidden and deleted ones too) matching `filter`, newest first; a body search scans, so it is bounded by `maxTimeMS`. */
+  /**
+   * One page of any comments (hidden and deleted ones too) matching `filter`,
+   * newest first; a body search scans, so it is bounded by `maxTimeMS`.
+   */
   async newestMatching(
     filter: FilterQuery<Comment>,
     pageNumber: number,
@@ -201,7 +220,10 @@ export class CommentsRepository {
     return modifiedCount === 1;
   }
 
-  /** Hides the comment at `path` and the visible descendants (through `{path}`), recording `hiddenBy` (and the moderator, `hiddenByUser`) on each; returns the subtree's distinct authors. Rows already hidden keep their own `hiddenBy`, so the hide of an ancestor never takes them over. */
+  /**
+   * Rows that are already hidden keep their own `hiddenBy`, so unhiding an
+   * ancestor does not restore them. Returns the subtree's authors.
+   */
   async hideSubtree(
     path: string,
     hiddenBy: string,
@@ -216,7 +238,10 @@ export class CommentsRepository {
     return this.subtreeAuthors(path);
   }
 
-  /** Unhides only the rows `hiddenBy` hid (through `{path}`): comments hidden on their own stay hidden. Returns the subtree's distinct authors. */
+  /**
+   * Unhides only the rows `hiddenBy` hid (through `{path}`): comments hidden on
+   * their own stay hidden. Returns the subtree's distinct authors.
+   */
   async unhideSubtree(path: string, hiddenBy: string): Promise<string[]> {
     await this.comments
       .updateMany(
@@ -234,10 +259,15 @@ export class CommentsRepository {
     return unique(authors.map(uuidStr));
   }
 
-  /** Soft delete, counted in `revisions` like the `delete` history row it comes with; false when the row was already deleted (a concurrent delete). */
-  async softDelete(id: string, deletedBy: string, now: Date): Promise<boolean> {
-    const { modifiedCount } = await this.comments
-      .updateOne(
+  /** Soft delete, counted in `revisions`. Returns the text it removed; null when already deleted. */
+  async softDelete(
+    id: string,
+    deletedBy: string,
+    now: Date,
+    session: ClientSession,
+  ): Promise<string | null> {
+    const before = await this.comments
+      .findOneAndUpdate(
         { _id: id, deletedAt: null },
         {
           $set: {
@@ -248,12 +278,18 @@ export class CommentsRepository {
           },
           $inc: { revisions: 1 },
         },
+        { session, projection: { body: 1 } },
       )
+      .lean()
       .exec();
-    return modifiedCount === 1;
+    return before && before.body;
   }
 
-  /** The page's next `number`. A page without a counter is seeded with its comment count first (rows posted before numbering); racing seeds collide on the unique page key and the loser just increments. */
+  /**
+   * The page's next `number`. A page without a counter is seeded with its
+   * comment count first (rows posted before numbering); racing seeds collide on
+   * the unique page key and the loser just increments.
+   */
   async nextNumber(page: CommentPage): Promise<number> {
     const bumped = await this.bumpCounter(page);
     if (bumped !== null) return bumped;

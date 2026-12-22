@@ -16,7 +16,10 @@ export const SIMILARITY_STATUSES = [
 export type SimilarityStatus = (typeof SIMILARITY_STATUSES)[number];
 export const SIMILARITY_TOKENIZERS = ['syntax', 'text'] as const;
 export type SimilarityTokenizerName = (typeof SIMILARITY_TOKENIZERS)[number];
-/** Why a run failed, safe to show to staff (never a raw message): the engine's two codes, any other error, and the api's stale-run release. */
+/**
+ * Why a run failed, safe to show to staff (never a raw message): the engine's
+ * two codes, any other error, and the api's stale-run release.
+ */
 export const SIMILARITY_ERRORS = [
   'deadline',
   'engine_failed',
@@ -31,13 +34,20 @@ const RESULTS_WITHOUT_SIGNAL: readonly SubmissionResult[] = [
   'AB',
   'RJ',
 ];
-/** Results whose source is compared: it compiled and ran, or was judged on its merits. An unjudged submission (`result: null`) is never in this list, so it is never compared. */
+/**
+ * Results whose source is compared: it compiled and ran, or was judged on its
+ * merits. An unjudged submission (`result: null`) is never in this list, so it
+ * is never compared.
+ */
 export const SIMILARITY_RESULTS: readonly SubmissionResult[] =
   SUBMISSION_RESULTS.filter(
     (result) => !RESULTS_WITHOUT_SIGNAL.includes(result),
   );
 
-/** What one (problem, language family) comparison saw; the viewer shows it so a skipped or truncated group is never silent. */
+/**
+ * What one (problem, language family) comparison saw; the viewer shows it so a
+ * skipped or truncated group is never silent.
+ */
 @Schema({ _id: false })
 export class SimilarityGroup {
   @Prop({ type: UUID, required: true }) problem!: string;
@@ -54,9 +64,15 @@ export class SimilarityGroup {
   /** More than `limits.maxSubmissions` submissions: only the newest were compared. */
   @Prop({ default: false }) truncated!: boolean;
   @Prop({ default: 0, min: 0 }) pairCount!: number;
-  /** Pairs of two users at or above `limits.minPercent` that the `maxPairs` cap left out (each two users count once per group). */
+  /**
+   * Pairs of two users at or above `limits.minPercent` that the `maxPairs` cap
+   * left out (each two users count once per group).
+   */
   @Prop({ default: 0, min: 0 }) droppedByCap!: number;
-  /** The engine failed on this group alone (an unusual parse): it is listed with no pairs and the rest of the run still completes. */
+  /**
+   * The engine failed on this group alone (an unusual parse): it is listed with
+   * no pairs and the rest of the run still completes.
+   */
   @Prop({ default: false }) failed!: boolean;
 }
 export const SimilarityGroupSchema =

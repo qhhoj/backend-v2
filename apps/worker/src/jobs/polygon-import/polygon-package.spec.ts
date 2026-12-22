@@ -33,7 +33,10 @@ const openDescriptors = () => readdirSync('/proc/self/fd').length;
 const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
 const POLL_MS = 20;
 const POLL_LIMIT_MS = 1000;
-/** Descriptors close asynchronously: poll until the count is back at the baseline (or the limit passes) and return it. */
+/**
+ * Descriptors close asynchronously: poll until the count is back at the
+ * baseline (or the limit passes) and return it.
+ */
 const descriptorsAfterRelease = async (baseline: number) => {
   for (
     let waited = 0;

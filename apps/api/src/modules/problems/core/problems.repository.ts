@@ -16,7 +16,12 @@ import type {
   SourceCheck,
   SourceChecks,
 } from '@libs/database';
-import type { FilterQuery, HydratedDocument, Model } from 'mongoose';
+import type {
+  ClientSession,
+  FilterQuery,
+  HydratedDocument,
+  Model,
+} from 'mongoose';
 
 export type ProblemDocument = HydratedDocument<Problem>;
 
@@ -43,14 +48,23 @@ const ACCESS_FIELDS = {
   suggester: 1,
 } as const;
 
-/** A live problem: `deletedAt` is absent (never set, or restored). Every finder that discovers problems spreads this in. */
+/**
+ * A live problem: `deletedAt` is absent (never set, or restored). Every finder
+ * that discovers problems spreads this in.
+ */
 const LIVE = { deletedAt: null } as const;
-/** A problem in its grace period, or a tombstone. A range (not `$ne: null`) so the sparse `{deletedAt: 1}` index serves it. */
+/**
+ * A problem in its grace period, or a tombstone. A range (not `$ne: null`) so
+ * the sparse `{deletedAt: 1}` index serves it.
+ */
 const DELETED = { deletedAt: { $gt: new Date(0) } } as const;
 
 const RANDOM_ATTEMPTS = 2;
 
-/** `findSummariesIncludingDeleted`: what a submission row shows and what decides its test summary and its contest points (`partial`). */
+/**
+ * `findSummariesIncludingDeleted`: what a submission row shows and what decides
+ * its test summary and its contest points (`partial`).
+ */
 const SUMMARY_PROJECTION = {
   code: 1,
   name: 1,
@@ -89,7 +103,19 @@ export class ProblemsRepository {
       .exec();
   }
 
-  /** Only the two grader fields of the embedded (`select: false`) data: the statement page shows the I/O mode, never the cases or checker. */
+  /** The stored row as the package builder reads it, without schema defaults, so both sides compute one key. */
+  findForPackage(code: string): Promise<Problem | null> {
+    return this.problems
+      .findOne({ code, ...LIVE })
+      .select('+data')
+      .lean<Problem>()
+      .exec();
+  }
+
+  /**
+   * Only the two grader fields of the embedded (`select: false`) data: the
+   * statement page shows the I/O mode, never the cases or checker.
+   */
   async gradingIo(
     problemId: string,
   ): Promise<Pick<ProblemData, 'grader' | 'graderArgs'> | null> {
@@ -100,7 +126,10 @@ export class ProblemsRepository {
     return row?.data ?? null;
   }
 
-  /** Test cases of a problem the caller already resolved (`C` rows: batch members included, `S`/`E` markers not), counted in the database so the 10000-row array never loads; it follows an id, so it does not filter. */
+  /**
+   * Counted in the database, so that thousands of rows never load. It follows
+   * an id and does not filter, so the caller must resolve the problem first.
+   */
   async caseCount(problemId: string): Promise<number> {
     return (await this.caseCounts([problemId])).get(problemId) ?? 0;
   }
@@ -184,7 +213,11 @@ export class ProblemsRepository {
       .exec();
   }
 
-  /** Code of one uniformly random live problem matching `filter`: count, then a random offset (a `$sample` aggregate would skip the UUID casting `find` does on the filter). The set may shrink between the two queries, so a miss on a non-empty set is retried once. */
+  /**
+   * Uses a count and a random offset, because a `$sample` aggregate skips the
+   * UUID casting of `find`. The set may shrink between the queries, so a miss
+   * is retried once.
+   */
   async randomCode(filter: FilterQuery<Problem>): Promise<string | null> {
     for (let attempt = 0; attempt < RANDOM_ATTEMPTS; attempt++) {
       const total = await this.count(filter);
@@ -237,14 +270,18 @@ export class ProblemsRepository {
     id: string,
     changes: Partial<Problem>,
     guard: FilterQuery<Problem> = {},
+    session?: ClientSession,
   ): Promise<boolean> {
     const { matchedCount } = await this.problems
-      .updateOne({ ...guard, _id: id }, { $set: changes })
+      .updateOne({ ...guard, _id: id }, { $set: changes }, { session })
       .exec();
     return matchedCount === 1;
   }
 
-  /** Makes the editorial public from `now` unless it is already released; false when it is missing or another writer released it first. */
+  /**
+   * Makes the editorial public from `now` unless it is already released; false
+   * when it is missing or another writer released it first.
+   */
   async releaseSolution(id: string, now: Date): Promise<boolean> {
     const { modifiedCount } = await this.problems
       .updateOne(
@@ -282,15 +319,12 @@ export class ProblemsRepository {
     return matchedCount === 1;
   }
 
-  /** Other problems still pointing at an uploaded file (clones copy the urls). Deleted problems count: a restorable problem still owns its upload, so this is S. */
-  countOtherReferences(
+  /** Whether a problem points at an uploaded file. Deleted ones count: a restorable problem still owns its upload. */
+  async isFileReferenced(
     field: 'pdfStatementUrl' | 'materialUrl',
     url: string,
-    excludedId: string,
-  ): Promise<number> {
-    return this.problems
-      .countDocuments({ [field]: url, _id: { $ne: excludedId } })
-      .exec();
+  ): Promise<boolean> {
+    return (await this.problems.exists({ [field]: url }).exec()) !== null;
   }
 
   /** Appends the translation unless its language exists (atomic guard), otherwise replaces it. */
@@ -367,12 +401,19 @@ export class ProblemsRepository {
       : Promise.resolve(null);
   }
 
-  /** Names and max points for submission rows, deleted problems included, with the access and test-visibility fields a row's test summary is checked against. */
+  /**
+   * Names and max points for submission rows, deleted problems included, with
+   * the access and test-visibility fields a row's test summary is checked
+   * against.
+   */
   findSummariesIncludingDeleted(ids: string[]): Promise<ProblemDocument[]> {
     return this.problems.find({ _id: { $in: ids } }, SUMMARY_PROJECTION).exec();
   }
 
-  /** The deleted list: problems in their grace period or tombstoned that match `filter` (a `ProblemAccess.visibleFilter`), newest deletion first. */
+  /**
+   * The deleted list: problems in their grace period or tombstoned that match
+   * `filter` (a `ProblemAccess.visibleFilter`), newest deletion first.
+   */
   async deletedPage(
     filter: FilterQuery<Problem>,
     page: number,
@@ -389,7 +430,10 @@ export class ProblemsRepository {
     );
   }
 
-  /** Every deleted problem's id (tombstones included), used to scope submission lists. One `distinct` over the sparse `deletedAt` index per list call, not cached: a cache would keep a just-deleted problem's submissions in other users' lists until it expired. The set grows by one id per purged problem; revisit with a short cache plus event invalidation if lists get slow. */
+  /**
+   * Not cached, because a cache would keep a just-deleted problem's submissions
+   * in other users' lists until it expired.
+   */
   async deletedIds(): Promise<string[]> {
     return (await this.problems.distinct('_id', DELETED).exec()).map(uuidStr);
   }
@@ -405,7 +449,11 @@ export class ProblemsRepository {
     return matchedCount === 1;
   }
 
-  /** False when the problem is live, unknown, or a purge has claimed it (`purgeStartedAt`) or finished it (`purgedAt`): a half-purged problem cannot come back either. */
+  /**
+   * False when the problem is live, unknown, or a purge has claimed it
+   * (`purgeStartedAt`) or finished it (`purgedAt`): a half-purged problem
+   * cannot come back either.
+   */
   async restore(id: string): Promise<boolean> {
     const { matchedCount } = await this.problems
       .updateOne(
@@ -416,7 +464,10 @@ export class ProblemsRepository {
     return matchedCount === 1;
   }
 
-  /** Recompute-and-set: the size of the problem's data directory, written after every data write and by the backfill job. */
+  /**
+   * Recompute-and-set: the size of the problem's data directory, written after
+   * every data write and by the backfill job.
+   */
   async setDataBytes(id: string, bytes: number): Promise<void> {
     await this.problems
       .updateOne({ _id: id }, { $set: { dataBytes: bytes } })

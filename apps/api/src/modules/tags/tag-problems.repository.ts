@@ -1,13 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import {
-  CI,
-  isUuid,
-  Revision,
-  TagProblem,
-  uuidStr,
-  findPage,
-} from '@libs/database';
+import { CI, isUuid, TagProblem, uuidStr, findPage } from '@libs/database';
 import type { TagAssignment } from '@libs/database';
 import type { FilterQuery, HydratedDocument, Model } from 'mongoose';
 
@@ -18,7 +11,6 @@ export class TagProblemsRepository {
   constructor(
     @InjectModel(TagProblem.name)
     private readonly tagProblems: Model<TagProblem>,
-    @InjectModel(Revision.name) private readonly revisions: Model<Revision>,
   ) {}
 
   findByCode(code: string): Promise<TagProblemDocument | null> {
@@ -61,7 +53,7 @@ export class TagProblemsRepository {
     return this.tagProblems.create(fields);
   }
 
-  /** Atomic "add unless present": false when the tag was already on the problem (legacy `unique_together` + `IntegrityError: pass`). */
+  /** Atomic add: false when the tag is already on the problem. */
   async assign(id: string, assignment: TagAssignment): Promise<boolean> {
     const { matchedCount } = await this.tagProblems
       .updateOne(
@@ -70,14 +62,5 @@ export class TagProblemsRepository {
       )
       .exec();
     return matchedCount === 1;
-  }
-
-  async appendRevision(
-    entry: Pick<
-      Revision,
-      'entityId' | 'action' | 'userId' | 'changes' | 'comment'
-    >,
-  ): Promise<void> {
-    await this.revisions.create({ entity: 'tagProblem', ...entry });
   }
 }

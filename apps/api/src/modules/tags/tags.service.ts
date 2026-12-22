@@ -3,7 +3,7 @@ import { hasPermission, UsersRepository } from '@libs/auth';
 import type { AuthContext } from '@libs/auth';
 import {
   AppError,
-  escapeRegExp,
+  containsText,
   isDuplicateKey,
   Paginated,
 } from '@libs/common';
@@ -21,13 +21,14 @@ import {
   TagResponse,
 } from './dto/tag.response';
 import { UserSummaryResponse } from '../shared/dto/user-summary.response';
+import { RevisionsRepository } from '../shared/revisions.repository';
 import { TagGroupsQuerier } from './tag-groups.querier';
 import { parseProblemLink } from './tag-links';
 import { TagProblemsRepository } from './tag-problems.repository';
 import type { TagProblemDocument } from './tag-problems.repository';
 import { TagsQuerier } from './tags.querier';
 
-/** Legacy VNOJ_TAG_PROBLEM_MIN_RATING. */
+/** A user with at least this rating may tag problems. */
 export const TAG_MIN_RATING = 1900;
 const byCode = (left: { code: string }, right: { code: string }) =>
   left.code.localeCompare(right.code);
@@ -39,6 +40,7 @@ export class TagsService {
     private readonly tags: TagsQuerier,
     private readonly repository: TagProblemsRepository,
     private readonly users: UsersRepository,
+    private readonly revisions: RevisionsRepository,
   ) {}
 
   async list(
@@ -50,7 +52,7 @@ export class TagsService {
       clauses.push(tag ? { 'tags.tagId': tag._id } : { _id: null });
     }
     if (query.search?.trim()) {
-      const pattern = new RegExp(escapeRegExp(query.search.trim()), 'i');
+      const pattern = containsText(query.search.trim());
       clauses.push({ $or: [{ code: pattern }, { name: pattern }] });
     }
     if (query.judges?.length) clauses.push({ judge: { $in: query.judges } });
@@ -85,7 +87,9 @@ export class TagsService {
     return this.response(await this.existing(code));
   }
 
-  /** Legacy `TagProblemCreate` without the judge API call: code and judge come from the url presets, the name from the client. */
+  /**
+   * The code and judge come from the URL presets, and the name from the client.
+   */
   async create(
     auth: AuthContext,
     dto: CreateTagProblemDto,
@@ -111,7 +115,8 @@ export class TagsService {
           ? this.alreadyExists(parsed.code)
           : error;
       });
-    await this.repository.appendRevision({
+    await this.revisions.append({
+      entity: 'tagProblem',
       entityId: problem._id,
       action: 'create',
       userId: auth.principal.userId,
@@ -129,7 +134,10 @@ export class TagsService {
     return new AppError('conflict', 409, `Tag problem ${code} already exists`);
   }
 
-  /** Adds the tags that are not on the problem yet (legacy ignores duplicates) and records who added what. */
+  /**
+   * Adds only the tags that the problem does not have yet and records who added
+   * them.
+   */
   async assign(
     auth: AuthContext,
     code: string,
@@ -161,7 +169,8 @@ export class TagsService {
       )
         added.push(tag);
     if (added.length)
-      await this.repository.appendRevision({
+      await this.revisions.append({
+        entity: 'tagProblem',
         entityId: problem._id,
         action: 'assign',
         userId: auth.principal.userId,
@@ -176,7 +185,6 @@ export class TagsService {
     return this.detail(problem.code);
   }
 
-  /** Legacy `Profile.can_tag_problems`: opted in, and either the permission or a rating of at least 1900. */
   assertCanTag(auth: AuthContext): void {
     const allowed =
       auth.user.allowTagging &&

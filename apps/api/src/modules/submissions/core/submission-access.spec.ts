@@ -328,6 +328,7 @@ const actionFacts = (
 ): SubmissionActionFacts => ({
   isOwner: false,
   status: 'D',
+  isRejected: false,
   rejudgedDate: null,
   lockedAfter: null,
   canEditProblem: false,
@@ -446,9 +447,39 @@ describe('submissionActions', () => {
       },
     },
     {
+      label: 'a rejected pending final-submission row can be taken back',
+      principal: withPermissions(...EDITOR_PERMISSIONS),
+      facts: actionFacts({
+        canEditProblem: true,
+        status: 'PD',
+        isRejected: true,
+      }),
+      expected: {
+        canAbort: false,
+        canRejudge: true,
+        canReject: true,
+        canLock: false,
+        canOverrideScore: false,
+        canShare: false,
+      },
+    },
+    {
       label: 'a submission a judge holds can neither be rejudged nor rejected',
       principal: withPermissions(...EDITOR_PERMISSIONS),
       facts: actionFacts({ canEditProblem: true, status: 'P' }),
+      expected: {
+        canAbort: false,
+        canRejudge: false,
+        canReject: false,
+        canLock: false,
+        canOverrideScore: false,
+        canShare: false,
+      },
+    },
+    {
+      label: 'a queued submission can neither be rejudged nor rejected',
+      principal: withPermissions(...EDITOR_PERMISSIONS),
+      facts: actionFacts({ canEditProblem: true, status: 'QU' }),
       expected: {
         canAbort: false,
         canRejudge: false,

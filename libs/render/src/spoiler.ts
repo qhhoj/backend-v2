@@ -9,7 +9,10 @@ interface SpoilerEnv {
   spoilerDepth?: number;
 }
 
-/** Parses `body` as Markdown inside a `<blockquote class="spoiler">`; the depth lives in `env` because the nested parse starts a fresh block level. */
+/**
+ * Parses `body` as Markdown inside a `<blockquote class="spoiler">`; the depth
+ * lives in `env` because the nested parse starts a fresh block level.
+ */
 function pushSpoiler(
   state: MarkdownIt.StateBlock,
   startLine: number,
@@ -48,7 +51,7 @@ function markedSpoiler(
   return true;
 }
 
-/** Legacy `spoiler` blocks: `>!` lines (markdown2 extra); past 20 levels they stay plain text. */
+/** `>!` lines form a spoiler block. Past 20 levels they stay plain text. */
 export function spoilerRule(
   state: MarkdownIt.StateBlock,
   startLine: number,
@@ -68,7 +71,10 @@ export function spoilerRule(
     : markedSpoiler(state, startLine, endLine, lineText);
 }
 
-/** Closing tag line → opening tag line of each legacy spoiler pair (column 0, outside code fences, at most 20 deep), paired with a stack in one pass. */
+/**
+ * Maps each closing spoiler tag line to its opening line: column 0, outside
+ * code fences and at most 20 deep.
+ */
 function matchHtmlSpoilers(lines: string[]): Map<number, number> {
   const openerOf = new Map<number, number>();
   const openLines: number[] = [];
@@ -93,7 +99,11 @@ const spoilerLine = (line: string, depth: number) => {
     : '>! '.repeat(depth).trimEnd();
 };
 
-/** Legacy Polygon importer output (`<blockquote class="spoiler">` … `</blockquote>` on their own column-0 lines) rewritten to `>!` lines so the content is parsed as Markdown. A pair is rewritten only where markdown-it starts a new block (document start, after a blank line or a rewritten tag line); otherwise, and when unmatched or indented, the tags stay raw HTML. */
+/**
+ * Rewrites spoiler blockquotes in imported statements to `>!` lines, so their
+ * content renders as Markdown. Unmatched, indented or mid-block tags stay raw
+ * HTML.
+ */
 export function rewriteHtmlSpoilers(text: string): string {
   const lines = text.split('\n');
   const openerOf = matchHtmlSpoilers(lines);

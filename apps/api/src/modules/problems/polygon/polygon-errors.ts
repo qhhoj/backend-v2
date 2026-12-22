@@ -30,7 +30,11 @@ export async function askPolygon<Result>(
   }
 }
 
-/** Names Polygon's newest package, also as `newestPackage` (id, revision, state RUNNING or FAILED, and Polygon's comment on it), so the setter sees why a build failed. Before the link's token was checked the comment is left out: it is the setter's text, and the caller has only shown they know the problem's name. */
+/**
+ * Also returns the newest package, so the setter sees why a build failed. Its
+ * comment is left out until the link token is checked, because the setter wrote
+ * it.
+ */
 export const packageNotReady = (
   polygonId: number,
   packages: PolygonPackageInfo[],
@@ -50,7 +54,10 @@ export const packageNotReady = (
   );
 };
 
-/** Another request is reading this problem's package for its first link check; the first check of a large package can take minutes. */
+/**
+ * Another request is reading this problem's package for its first link check;
+ * the first check of a large package can take minutes.
+ */
 export const linkBeingChecked = () =>
   new AppError(
     'polygon_link_checking',
@@ -100,7 +107,11 @@ export const alreadyLinked = (polygonId: number, code: string | null) =>
         { linkedProblemCode: code },
       );
 
-/** The holder is in its deletion grace period: only a restore (then an unlink) frees the Polygon problem before the purge does. `code` is shown only to a user who may edit that QHHOJ problem. */
+/**
+ * The holder is in its deletion grace period: only a restore (then an unlink)
+ * frees the Polygon problem before the purge does. `code` is shown only to a
+ * user who may edit that QHHOJ problem.
+ */
 export const linkedToDeleted = (polygonId: number, code: string | null) =>
   code === null
     ? new AppError(

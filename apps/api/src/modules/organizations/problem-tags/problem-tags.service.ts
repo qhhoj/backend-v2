@@ -45,7 +45,7 @@ export class ProblemTagsService {
     );
   }
 
-  /** The cap is check-then-insert: parallel creates at 99 tags can pass it together and leave a few more than the limit (accepted, see decisions.md). */
+  /** The cap is checked before the insert, so parallel creates may pass it by a few; that is harmless. */
   async create(
     principal: Principal,
     slug: string,
@@ -106,10 +106,7 @@ export class ProblemTagsService {
   ): Promise<OrganizationDocument> {
     const organization = await this.organizations.bySlug(slug);
     const view = OrganizationAccess.accessView(organization);
-    if (
-      !OrganizationAccess.isMember(principal, view.id) &&
-      !OrganizationAccess.canAdminister(principal, view)
-    )
+    if (!OrganizationAccess.canReadInside(principal, view))
       throw new AppError(
         'forbidden',
         403,

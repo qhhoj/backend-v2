@@ -18,6 +18,7 @@ import { OrganizationRequestsService } from './requests/organization-requests.se
 import { MembershipController } from './membership/membership.controller';
 import { MembershipService } from './membership/membership.service';
 import { MemberAdmission } from './core/member-admission.service';
+import { OrganizationAdminsService } from './core/organization-admins.service';
 import { OrganizationMembersRepository } from './core/organization-members.repository';
 import { OrganizationRequestsRepository } from './core/organization-requests.repository';
 import { OrganizationPointsService } from './core/organization-points.service';
@@ -25,22 +26,21 @@ import { OrganizationsController } from './core/organizations.controller';
 import { OrganizationsRepository } from './core/organizations.repository';
 import { OrganizationsService } from './core/organizations.service';
 import { OrganizationQuotaModule } from './quota/organization-quota.module';
-import {
-  ORGANIZATION_PROBLEM_CONTROLLERS,
-  ORGANIZATION_PROBLEM_PROVIDERS,
-} from './problems/wiring';
-import {
-  PROBLEM_TAG_CONTROLLERS,
-  PROBLEM_TAG_PROVIDERS,
-} from './problem-tags/wiring';
-import {
-  ORGANIZATION_SUBMISSION_CONTROLLERS,
-  ORGANIZATION_SUBMISSION_PROVIDERS,
-} from './submissions/wiring';
-import {
-  ORGANIZATION_USAGE_CONTROLLERS,
-  ORGANIZATION_USAGE_PROVIDERS,
-} from './usage/wiring';
+import { ArchiveNoticeController } from './problems/archive-notice.controller';
+import { ArchiveNoticeService } from './problems/archive-notice.service';
+import { OrganizationProblemBulkController } from './problems/organization-problem-bulk.controller';
+import { OrganizationProblemBulkService } from './problems/organization-problem-bulk.service';
+import { OrganizationProblemsController } from './problems/organization-problems.controller';
+import { OrganizationProblemsRepository } from './problems/organization-problems.repository';
+import { OrganizationProblemsService } from './problems/organization-problems.service';
+import { ProblemTagsController } from './problem-tags/problem-tags.controller';
+import { ProblemTagsRepository } from './problem-tags/problem-tags.repository';
+import { ProblemTagsService } from './problem-tags/problem-tags.service';
+import { OrganizationSubmissionsController } from './submissions/organization-submissions.controller';
+import { OrganizationSubmissionsService } from './submissions/organization-submissions.service';
+import { OrganizationUsageController } from './usage/organization-usage.controller';
+import { OrganizationUsageRepository } from './usage/organization-usage.repository';
+import { OrganizationUsageService } from './usage/organization-usage.service';
 
 @Module({
   imports: [
@@ -58,15 +58,18 @@ import {
     MembershipController,
     OrganizationRequestsController,
     OrganizationRequestQueueController,
-    ...PROBLEM_TAG_CONTROLLERS,
-    ...ORGANIZATION_PROBLEM_CONTROLLERS,
-    ...ORGANIZATION_USAGE_CONTROLLERS,
-    ...ORGANIZATION_SUBMISSION_CONTROLLERS,
+    ProblemTagsController,
+    OrganizationProblemsController,
+    OrganizationProblemBulkController,
+    ArchiveNoticeController,
+    OrganizationUsageController,
+    OrganizationSubmissionsController,
   ],
   providers: [
     OrganizationsRepository,
     OrganizationRequestsRepository,
     MemberAdmission,
+    OrganizationAdminsService,
     OrganizationMembersRepository,
     OrganizationPointsService,
     OrganizationsService,
@@ -79,15 +82,20 @@ import {
     OrganizationRequestsService,
     OrganizationRequestQueueService,
     RateLimitService,
-    ...PROBLEM_TAG_PROVIDERS,
-    ...ORGANIZATION_PROBLEM_PROVIDERS,
-    ...ORGANIZATION_USAGE_PROVIDERS,
-    ...ORGANIZATION_SUBMISSION_PROVIDERS,
+    ProblemTagsRepository,
+    ProblemTagsService,
+    OrganizationProblemsRepository,
+    OrganizationProblemsService,
+    OrganizationProblemBulkService,
+    ArchiveNoticeService,
+    OrganizationUsageRepository,
+    OrganizationUsageService,
+    OrganizationSubmissionsService,
   ],
   exports: [
     OrganizationsRepository,
-    OrganizationRequestsRepository,
     MemberAdmission,
+    OrganizationAdminsService,
     OrganizationMembersRepository,
     OrganizationPointsService,
     OrganizationsService,

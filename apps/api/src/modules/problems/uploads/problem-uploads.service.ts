@@ -1,5 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
 import type { FastifyRequest } from 'fastify';
+import type { Connection } from 'mongoose';
 import { hasPermission } from '@libs/auth';
 import type { AuthContext, Permission, Principal } from '@libs/auth';
 import { AppError, RateLimitService, StorageService } from '@libs/common';
@@ -29,7 +31,10 @@ import { UPLOAD_LIMIT, UPLOAD_WINDOW_SECONDS } from '../core/rate-limits';
 import { RevisionsRepository } from '../../shared/revisions.repository';
 import { ProblemStorageQuota } from '../quota/problem-storage-quota.service';
 
-/** The two problem files kept in media storage: their size field (the storage meter), the global permission a site problem needs, and the media folder. */
+/**
+ * The two problem files kept in media storage: their size field (the storage
+ * meter), the global permission a site problem needs, and the media folder.
+ */
 const PROBLEM_FILES = {
   pdfStatementUrl: {
     bytesField: 'pdfStatementBytes',
@@ -62,7 +67,10 @@ function sanitizedSvg(content: Buffer): Buffer {
 
 @Injectable()
 export class ProblemUploadsService {
+  private readonly logger = new Logger(ProblemUploadsService.name);
+
   constructor(
+    @InjectConnection() private readonly connection: Connection,
     private readonly storage: StorageService,
     private readonly rateLimit: RateLimitService,
     private readonly policy: ProblemEditPolicyService,
@@ -155,7 +163,10 @@ export class ProblemUploadsService {
     return { url };
   }
 
-  /** Removes the PDF statement or the material; nothing to do when there is none. The freed bytes leave the organization's storage at once. */
+  /**
+   * Removes the PDF statement or the material; nothing to do when there is
+   * none. The freed bytes leave the organization's storage at once.
+   */
   async removeFile(
     auth: AuthContext,
     code: string,
@@ -170,12 +181,16 @@ export class ProblemUploadsService {
       bytes: 0,
     });
     await this.packages.deleteAll(problem.code);
-    await this.deleteIfUnreferenced(problem, field, null);
+    await this.deleteIfUnreferenced(field, problem[field]);
     if (field === 'materialUrl')
       this.events.emit('statementChanged', problem._id);
   }
 
-  /** Edit rights, then the field's global permission, waived for an administrator of the problem's organizations (organization problems only). Checked before the upload budget is spent. */
+  /**
+   * Edit rights, then the field's global permission, waived for an
+   * administrator of the problem's organizations (organization problems only).
+   * Checked before the upload budget is spent.
+   */
   private async uploadableProblem(
     principal: Principal,
     code: string,
@@ -209,7 +224,10 @@ export class ProblemUploadsService {
     return readMultipartFile(request, maxBytes);
   }
 
-  /** Checks the organization's storage, saves the new file and records it; the previous file is removed afterwards, the new one if recording fails. */
+  /**
+   * Checks the organization's storage, saves the new file and records it; the
+   * previous file is removed afterwards, the new one if recording fails.
+   */
   private async replaceFile(
     auth: AuthContext,
     problem: ProblemDocument,
@@ -233,40 +251,36 @@ export class ProblemUploadsService {
         bytes: content.length,
       });
     } catch (error) {
-      await this.storage.delete(relativePath);
+      await this.deleteIfUnreferenced(field, url);
       throw error;
     }
-    // The content key cannot see a same-named material; drop the problem's cached packages (a build already running can still write one stale zip under the old key, accepted).
     await this.packages.deleteAll(problem.code);
-    await this.deleteIfUnreferenced(problem, field, relativePath);
+    await this.deleteIfUnreferenced(field, problem[field]);
     await this.quota.afterWrite(organizationId);
     return url;
   }
 
-  /** Deletes the problem's previous file unless it is the one just written (`keptPath`) or a clone still points at it. */
+  /**
+   * Deletes a file no problem points at (clones share a PDF, and a failed
+   * commit may have been applied). Never throws: a leftover file is harmless.
+   */
   private async deleteIfUnreferenced(
-    problem: ProblemDocument,
     field: ProblemFileField,
-    keptPath: string | null,
+    url: string | null,
   ): Promise<void> {
-    const previousUrl = problem[field];
-    const previous = this.storage.relativePathOf(
-      previousUrl,
-      PROBLEM_FILES[field].folder,
-    );
-    if (
-      previousUrl &&
-      previous &&
-      previous !== keptPath &&
-      !(await this.repository.countOtherReferences(
-        field,
-        previousUrl,
-        problem._id,
-      ))
-    )
-      await this.storage.delete(previous).catch(() => undefined);
+    const path = this.storage.relativePathOf(url, PROBLEM_FILES[field].folder);
+    if (!url || !path) return;
+    try {
+      if (!(await this.repository.isFileReferenced(field, url)))
+        await this.storage.delete(path);
+    } catch (error) {
+      this.logger.warn(
+        `Media file ${path} was not removed: ${(error as Error).message}`,
+      );
+    }
   }
 
+  /** Changes the file and its history together, only while the problem still has the file read before (else 409). */
   private async recordChange(
     auth: AuthContext,
     problemId: string,
@@ -278,17 +292,30 @@ export class ProblemUploadsService {
     },
   ): Promise<void> {
     const { field, before, after, bytes } = change;
-    await this.repository.update(problemId, {
-      [field]: after,
-      [PROBLEM_FILES[field].bytesField]: bytes,
-    });
-    await this.revisions.append({
-      entity: 'problem',
-      entityId: problemId,
-      action: 'upload',
-      userId: auth.principal.userId,
-      changes: { [field]: { before, after } },
-      comment: `${field} ${after === null ? 'removed' : 'uploaded'}`,
+    await this.connection.transaction(async (session) => {
+      const isSaved = await this.repository.update(
+        problemId,
+        { [field]: after, [PROBLEM_FILES[field].bytesField]: bytes },
+        { [field]: before },
+        session,
+      );
+      if (!isSaved)
+        throw new AppError(
+          'conflict',
+          409,
+          'The file changed meanwhile; reload and try again',
+        );
+      await this.revisions.append(
+        {
+          entity: 'problem',
+          entityId: problemId,
+          action: 'upload',
+          userId: auth.principal.userId,
+          changes: { [field]: { before, after } },
+          comment: `${field} ${after === null ? 'removed' : 'uploaded'}`,
+        },
+        session,
+      );
     });
   }
 }

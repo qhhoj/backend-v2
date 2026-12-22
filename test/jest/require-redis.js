@@ -1,4 +1,8 @@
-/** Global setup of openapi-db.config.js: the OpenAPI e2e specs connect to Redis and would hang on an unreachable default: fail at once when no test URL is given. Then the shared Mongo of the main config. */
+/**
+ * Global setup of openapi-db.config.js: the OpenAPI e2e specs connect to Redis
+ * and would hang on an unreachable default: fail at once when no test URL is
+ * given. Then the shared Mongo of the main config.
+ */
 const startSharedMongo = require('./global-setup');
 
 module.exports = async () => {

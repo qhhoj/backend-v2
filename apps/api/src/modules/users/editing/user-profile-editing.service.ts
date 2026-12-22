@@ -14,6 +14,7 @@ import {
   ValidationFailedError,
 } from '@libs/common';
 import { uuidStr } from '@libs/database';
+import type { User } from '@libs/database';
 import type Redis from 'ioredis';
 import { PasswordResetService } from '../../auth/password-reset/password-reset.service';
 import { linkedProviders } from '../../auth/social/oauth-provider';
@@ -29,9 +30,8 @@ import { UserCredentialsService } from './user-credentials.service';
 import { fieldChanges } from './user-field-changes';
 import type { Changes } from './user-field-changes';
 import { UserMembershipEditor } from './user-membership-editor';
+import type { MembershipPlan } from './user-membership-editor';
 import { FeedKeysRepository } from '../../contests/feed/feed-keys.repository';
-
-/** Same lock as registration, so a signup and a staff edit cannot claim one address together. */
 
 /** A 403 for a field only `auth.change_user` holders may change, with its issue code. */
 const needsChangeUser = (field: string, code: string) =>
@@ -46,6 +46,18 @@ const needsChangeUser = (field: string, code: string) =>
     },
   );
 
+const userChanged = () =>
+  new AppError('conflict', 409, 'The user changed; reload and retry');
+
+/** The checked writes of one staff edit; undefined or null leaves that part as it is. */
+interface StaffEdit {
+  email: string | undefined;
+  isActive: boolean | undefined;
+  membership: MembershipPlan | null;
+  fields: Partial<User>;
+  fieldChangeLog: Changes;
+}
+
 /** The audit entry of an e-mail change, with the social links it removed. */
 const emailChanges = (user: UserDocument, email: string): Changes => ({
   email: { before: user.email, after: email },
@@ -54,7 +66,9 @@ const emailChanges = (user: UserDocument, email: string): Changes => ({
     : {}),
 });
 
-/** Staff edits of another user's profile (legacy Django `ProfileAdmin` plus the `auth.User` e-mail and active flag). Every write leaves a `user` revision. */
+/**
+ * Staff edits of another user's profile. Every write leaves a `user` revision.
+ */
 @Injectable()
 export class UserProfileEditingService {
   private readonly logger = new Logger(UserProfileEditingService.name);
@@ -76,7 +90,11 @@ export class UserProfileEditingService {
     return this.respond(await editableTarget(this.users, principal, username));
   }
 
-  /** Not on yourself (your own settings have their own checks). Every check runs before the first write; a write that loses a race (409) keeps the earlier ones, and whatever was written is audited. */
+  /**
+   * Not on yourself (your own settings have their own checks). Every check runs
+   * before the first write; a write that loses a race (409) keeps the earlier
+   * ones, and whatever was written is audited.
+   */
   async update(
     auth: AuthContext,
     username: string,
@@ -98,44 +116,88 @@ export class UserProfileEditingService {
     }
     const membership = await this.membership.plan(user, dto.organizations);
     const { fields, changes: fieldChangeLog } = fieldChanges(user, dto);
-    const changes: Changes = {};
-    try {
-      if (Object.keys(fields).length) {
-        await this.users.update(user._id, fields);
-        Object.assign(changes, fieldChangeLog);
+    const edit = { email, isActive, membership, fields, fieldChangeLog };
+    await this.locked(principal, user, edit, async () => {
+      const changes: Changes = {};
+      try {
+        await this.write(user, edit, changes);
+      } finally {
+        await this.audit(principal, user, changes);
+        await this.followUp(user, changes);
       }
-      if (isActive !== undefined) {
-        // Deactivating a superuser removes superuser power: same lock and caller re-read as demoting one.
-        if (user.isSuperuser && !isActive)
-          await asCurrentSuperuser(this.redis, this.users, principal, () =>
-            this.writeActivation(user, isActive),
-          );
-        else await this.writeActivation(user, isActive);
-        changes.isActive = { before: user.isActive, after: isActive };
-      }
-      if (membership) {
-        await this.membership.write(user, membership);
-        changes.organizations = {
-          before: membership.current,
-          after: membership.next,
-        };
-      }
-      if (email !== undefined) {
-        await withEmailLock(
-          this.redis,
-          email,
-          'This e-mail is being registered; try again',
-          () => this.writeEmail(user, email),
-        );
-        Object.assign(changes, emailChanges(user, email));
-      }
-    } finally {
-      await this.audit(principal, user, changes);
-    }
+    });
     return this.respond((await this.users.findById(user._id))!);
   }
 
-  /** A new e-mail plus the public reset form is an account takeover, so it needs the admin's password and credential budget like a password set. */
+  /**
+   * Holds the e-mail lock for a new address (as registration does) and the
+   * superuser lock to deactivate a superuser.
+   */
+  private locked(
+    principal: Principal,
+    user: UserDocument,
+    { email, isActive }: StaffEdit,
+    work: () => Promise<void>,
+  ): Promise<void> {
+    const guarded = () =>
+      user.isSuperuser && isActive === false
+        ? asCurrentSuperuser(this.redis, this.users, principal, work)
+        : work();
+    return email === undefined
+      ? guarded()
+      : withEmailLock(
+          this.redis,
+          email,
+          'This e-mail is being registered; try again',
+          guarded,
+        );
+  }
+
+  /** Notes each part in `changes` once it is stored, so a later part that fails leaves an exact audit row. */
+  private async write(
+    user: UserDocument,
+    { email, isActive, membership, fields, fieldChangeLog }: StaffEdit,
+    changes: Changes,
+  ): Promise<void> {
+    if (email !== undefined) await this.assertEmailFree(user, email);
+    if (Object.keys(fields).length) {
+      if (
+        !(await this.users.updateIfBanReason(user._id, user.banReason, fields))
+      )
+        throw userChanged();
+      Object.assign(changes, fieldChangeLog);
+    }
+    if (isActive !== undefined) {
+      if (!(await this.writeActivation(user, isActive))) throw userChanged();
+      changes.isActive = { before: user.isActive, after: isActive };
+    }
+    if (membership) {
+      await this.membership.write(user, membership);
+      changes.organizations = {
+        before: membership.current,
+        after: membership.next,
+      };
+    }
+    if (email !== undefined) {
+      await this.writeEmail(user, email);
+      Object.assign(changes, emailChanges(user, email));
+    }
+  }
+
+  /** What the stored changes lead to: ended sessions, revoked feed keys, a reset link for an activated signup. */
+  private async followUp(user: UserDocument, changes: Changes): Promise<void> {
+    const deactivated = changes.isActive?.after === false;
+    if (changes.email || deactivated)
+      await this.sessions.destroyAllForUser(user._id);
+    if (deactivated) await this.feedKeys.revokeMintedBy(user._id, new Date());
+    if (changes.isActive?.after && !user.deactivatedAt)
+      await this.mailResetLink(user._id);
+  }
+
+  /**
+   * A new e-mail plus the public reset form is an account takeover, so it needs
+   * the admin's password and credential budget like a password set.
+   */
   private async confirmForEmail(
     auth: AuthContext,
     currentPassword: string | undefined,
@@ -205,45 +267,52 @@ export class UserProfileEditingService {
     return isActive;
   }
 
-  /** Deactivation stamps `deactivatedAt` (never reclaimed as an abandoned signup) and ends every session, the API token and the contest feed keys the user minted at once (the guard also refuses inactive users). Activating a signup that was never activated (`deactivatedAt` null) is the activation-key write: see `activateSignup`. */
+  /**
+   * False when the user changed meanwhile. A ban is lifted only by the unban
+   * action, so a banned account never matches.
+   */
   private async writeActivation(
     user: UserDocument,
     isActive: boolean,
-  ): Promise<void> {
-    if (isActive && !user.deactivatedAt) return this.activateSignup(user);
-    if (isActive) {
-      await this.users.update(user._id, { isActive, deactivatedAt: null });
-      return;
-    }
-    await this.users.revokeCredentials(user._id, {
-      isActive,
-      deactivatedAt: new Date(),
-      apiTokenHash: null,
-    });
-    await this.sessions.destroyAllForUser(user._id);
-    await this.feedKeys.revokeMintedBy(user._id, new Date());
-  }
-
-  /** As `RegistrationService.activate`: a password chosen before the mailbox was proven is replaced by an unusable one in the activating write, and the owner is mailed a reset link (a failed mail is logged; the reset form sends another). 409 when the row changed since it was read. */
-  private async activateSignup(user: UserDocument): Promise<void> {
-    const activated = await this.users.activate(
+  ): Promise<boolean> {
+    if (!isActive)
+      // `deactivatedAt` keeps the row from being reclaimed as an abandoned signup.
+      return !!(await this.users.revokeCredentials(
+        user._id,
+        { isActive, deactivatedAt: new Date(), apiTokenHash: null },
+        { banReason: null },
+      ));
+    if (user.deactivatedAt)
+      return this.users.updateIfBanReason(user._id, null, {
+        isActive,
+        deactivatedAt: null,
+      });
+    // A signup that was never activated: the same write as its activation key.
+    return !!(await this.users.activate(
       user._id,
       user.credentialEpoch,
       unusablePassword(),
-    );
-    if (!activated)
-      throw new AppError('conflict', 409, 'The user changed; reload and retry');
-    if (!activated.passwordSetBeforeVerification) return;
+    ));
+  }
+
+  /** Activation replaces a password chosen before the mailbox was proven, so the owner needs a link to set one.
+   *  A failed mail is only logged: the public reset form sends another. */
+  private async mailResetLink(userId: string): Promise<void> {
+    const user = await this.users.findById(userId);
+    if (!user?.passwordSetBeforeVerification) return;
     try {
-      await this.passwordReset.sendTo(activated);
+      await this.passwordReset.sendTo(user);
     } catch (error) {
       this.logger.error(
-        `Reset mail at staff activation of ${user._id} failed: ${(error as Error).message}`,
+        `Reset mail at staff activation of ${userId} failed: ${(error as Error).message}`,
       );
     }
   }
 
-  /** E-mails are not uniquely indexed (legacy duplicates): checked case-insensitively before any write, and again under the lock. */
+  /**
+   * E-mails are not uniquely indexed, so the check runs before the password
+   * confirmation and again under the lock.
+   */
   private async assertEmailFree(
     user: UserDocument,
     email: string,
@@ -253,15 +322,16 @@ export class UserProfileEditingService {
       throw new ValidationFailedError('E-mail rejected', [EMAIL_TAKEN]);
   }
 
-  /** Staff-set addresses count as verified: v2 has no unverified-e-mail state. The old address may be in other hands, so everything issued through it or before it goes: social links, reset links and activation keys (the credential epoch rises), sessions and the API token, as on a staff password set. */
+  /**
+   * The old mailbox may be in other hands, so everything issued through it is
+   * revoked. The new address counts as verified.
+   */
   private async writeEmail(user: UserDocument, email: string): Promise<void> {
-    await this.assertEmailFree(user, email);
     await this.users.revokeCredentials(user._id, {
       email,
       socialAuth: [],
       apiTokenHash: null,
     });
-    await this.sessions.destroyAllForUser(user._id);
   }
 
   private async respond(user: UserDocument): Promise<UserEditResponse> {

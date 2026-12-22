@@ -47,7 +47,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from contest-ghosts.e2e-spec.ts
 {
   const CSV = [
     'label,caption,ghost_a,ghost_b',
@@ -243,7 +242,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from contest-ghosts-store.e2e-spec.ts
 {
   describe('ghost store', () => {
     beforeAll(() => api.reset());

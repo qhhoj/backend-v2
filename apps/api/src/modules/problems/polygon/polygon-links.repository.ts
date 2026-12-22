@@ -9,7 +9,10 @@ export class PolygonLinksRepository {
     @InjectModel(Problem.name) private readonly problems: Model<Problem>,
   ) {}
 
-  /** The problem linked to a Polygon problem, or null. A problem in its deletion grace period still holds its link (a restore brings it back) and `deletedAt` tells the caller; a purged tombstone never does. At most one exists: the index on the link is unique. */
+  /**
+   * A deleted problem that is not yet purged still holds its link, because a
+   * restore brings it back.
+   */
   linkedTo(polygonId: number): Promise<Problem | null> {
     return this.problems
       .findOne({ 'polygonLink.problemId': polygonId, purgedAt: null })
@@ -17,7 +20,10 @@ export class PolygonLinksRepository {
       .exec();
   }
 
-  /** Sets `polygonLink.*` paths only while the problem is still linked to the same Polygon problem; false when it is not. */
+  /**
+   * Sets `polygonLink.*` paths only while the problem is still linked to the
+   * same Polygon problem; false when it is not.
+   */
   async update(
     problemId: string,
     polygonId: number,

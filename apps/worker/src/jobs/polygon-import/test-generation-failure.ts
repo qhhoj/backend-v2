@@ -19,7 +19,6 @@ const ROLE_LABELS: Record<GenerationProgram['role'], string> = {
   INTERACTOR: 'interactor',
 };
 
-/** "generator gen-random", "main solution sol-main"; just the name when the plan does not know the program. */
 const labelOf = (plan: GenerationPlan, name: string): string => {
   const program = plan.programs.find((candidate) => candidate.name === name);
   return program ? `${ROLE_LABELS[program.role]} ${program.name}` : shown(name);
@@ -140,8 +139,8 @@ function internalText(failure: TestGenerationFailure): string {
 }
 
 /**
- * The text the requester sees for a failed generation (the judge's or the bridge's structured failure), naming the
- * program, test and limit from the plan. Every judge detail is shortened: it is program output.
+ * The failure text the requester sees. Judge details are shortened, because
+ * they are program output.
  */
 export function describeGenerationFailure(
   failure: TestGenerationFailure | null,

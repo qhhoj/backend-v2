@@ -30,9 +30,9 @@ export class ProblemsController {
    * List the catalogs used to classify and filter problems
    *
    * @remarks
-   * Public. Returns the problem types, problem groups, licenses and judge
-   * languages, each sorted by name. Use the ids to fill the filters of
-   * `GET /problems` and the fields of the problem editor.
+   * Public. Returns the problem types, groups, licenses and judge languages,
+   * each sorted by name. Their ids fill the filters of `GET /problems` and the
+   * problem editor.
    */
   @Public()
   @Get('meta')
@@ -62,18 +62,12 @@ export class ProblemsController {
    * List problems visible to the viewer
    *
    * @remarks
-   * Public. Returns one page of the problems the viewer may see, a signed-in
-   * viewer's own solved or attempted mark included. `visibility` narrows to
-   * public, private or all visible problems (default public); `editable=true`
-   * keeps only the problems the viewer may edit (pair it with `visibility=all`
-   * for private ones too). `search` splits on
-   * spaces and needs every word inside the code or a title, ignoring case and
-   * Vietnamese accents; `q` is a substring match on the code or any title; `sort`
-   * takes `date`, `code`, `name`, `points`, `acRate` or `userCount`, with a
-   * leading `-` for descending (default `-date`). Paging: `page` from 1,
-   * `pageSize` 1-100 (default 50). While the viewer is in a contest, its
-   * problems are listed even if private, and nothing is listed before the
-   * contest starts.
+   * Public. Returns the problems that you may see, with your solved or
+   * attempted mark. `visibility` is public (default), private or all, and
+   * `editable=true` keeps those you may edit. `search` needs every word in the
+   * code or a title, without case or accents. `sort` takes `date`, `code`,
+   * `name`, `points`, `acRate` or `userCount`, `-` for descending. `pageSize`
+   * is 1-100, default 50.
    */
   @Public()
   @ApiPaginatedResponse(ProblemListItemResponse)
@@ -89,13 +83,11 @@ export class ProblemsController {
    * Get a problem statement and its metadata
    *
    * @remarks
-   * Public for problems the viewer may see; an unknown, malformed or invisible
-   * code is 404 `not_found` either way, so existence never leaks. `lang` selects
-   * the statement language and falls back to the base statement when no
-   * translation exists (`translated` tells which). When the viewer can edit the
-   * problem the response also carries the `editor` block with raw markdown,
-   * translations and people. Inside a running contest that lists the problem,
-   * `contest` reports the remaining attempts.
+   * Public for problems that you may see; an unknown or invisible code is 404
+   * `not_found`. `lang` picks the statement language, with the base statement
+   * as fallback (`translated` tells which). Editors of the problem also get the
+   * `editor` block with raw markdown, translations and people. In a running
+   * contest, `contest` gives the remaining attempts.
    */
   @Public()
   @Get(':code')

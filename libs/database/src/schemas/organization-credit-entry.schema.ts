@@ -14,7 +14,10 @@ export const CREDIT_REASONS = [
 ] as const;
 export type CreditReason = (typeof CREDIT_REASONS)[number];
 
-/** Append-only record of every spend; a refund is a negative `amount`. The nightly audit compares its sums with `organizationUsage`. */
+/**
+ * Append-only record of every spend; a refund is a negative `amount`. The
+ * nightly audit compares its sums with `organizationUsage`.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'organizationCreditEntries' })
 export class OrganizationCreditEntry {
   @IdProp() _id!: string;

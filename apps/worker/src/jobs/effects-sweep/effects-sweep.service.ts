@@ -7,13 +7,19 @@ import type { SubmissionGradedJob } from '@libs/judging';
 import { SubmissionEffectsRepository } from '../submission-effects/submission-effects.repository';
 import { SubmissionEffectsService } from '../submission-effects/submission-effects.service';
 
-/** `judgedDate` is grading-begin: a grading that began up to this long before the last sweep and finished after it is still covered. */
+/**
+ * `judgedDate` is grading-begin: a grading that began up to this long before
+ * the last sweep and finished after it is still covered.
+ */
 const SWEEP_OVERLAP_MS = 10 * MINUTE_MS;
 /** After a long outage the sweep looks back at most this far; graded jobs wait in Redis meanwhile. */
 const SWEEP_MAX_WINDOW_MS = DAY_MS;
 /** End of the last successful sweep (epoch ms). */
 export const SWEEP_WATERMARK_KEY = 'effects:sweep:until';
-/** A row due for less than this still has its graded job on the way (BullMQ retries 10 s, then 20 s, apart); the sweep leaves it to the job. */
+/**
+ * A row due for less than this still has its graded job on the way (BullMQ
+ * retries 10 s, then 20 s, apart); the sweep leaves it to the job.
+ */
 export const EFFECTS_DUE_GRACE_MS = 2 * MINUTE_MS;
 /** Rows repaired per sweep, oldest first; the rest wait for the next one. */
 const EFFECTS_DUE_BATCH = 1000;
@@ -29,9 +35,9 @@ export interface SweepResult {
 }
 
 /**
- * Repairs what lost or failed graded jobs left stale.
- * - Every finished submission whose effects are still due (`effectsDueAt`, set by the write that finished it and cleared by its graded job) gets the graded job's effects: user, problem and contest results. This covers a bridge or api that died between the write and the enqueue, whatever the row's dates.
- * - Every user and problem touched since the last sweep is recomputed (idempotent, through the same coalesced paths as the graded job). The watermark moves only after success, so a failed sweep is covered by the next.
+ * Re-applies effects still due (`effectsDueAt`) and recomputes users and
+ * problems touched since the last sweep. The watermark moves only after
+ * success.
  */
 @Injectable()
 export class EffectsSweepService {
@@ -101,7 +107,10 @@ export class EffectsSweepService {
     );
   }
 
-  /** Rows due since before this have lost their job: due for longer than the grace, and stamped before every graded job still running or waiting (BullMQ serves them oldest first, so a row stamped later may only be queued behind them, e.g. during a bulk rejudge). A job in retry backoff is not waited for; repairing its row too is harmless. */
+  /**
+   * Older rows have lost their job: they are past the grace and older than
+   * every running or waiting graded job. BullMQ serves jobs oldest first.
+   */
   private async dueCutoff(now: number): Promise<Date> {
     const [active, oldestWaiting] = await Promise.all([
       this.graded.jobs(['active']),

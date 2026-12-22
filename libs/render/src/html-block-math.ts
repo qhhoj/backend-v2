@@ -1,6 +1,9 @@
 import { findDollarMath, findTildeMath, isEscaped } from './math';
 
-/** KaTeX HTML for one formula found in raw HTML (the caller applies the render budget and the blog style's deferral). */
+/**
+ * KaTeX HTML for one formula found in raw HTML (the caller applies the render
+ * budget and defers it in the sanitized styles).
+ */
 export type RenderFormula = (tex: string, displayMode: boolean) => string;
 
 /** A comment or a start/end tag; the text between two tags is element text. */
@@ -16,10 +19,9 @@ function commentEnd(html: string, start: number): number {
 }
 
 /**
- * End (exclusive) of the start or end tag opening at `start`, or -1 when it never closes. A quoted attribute value may hold `>`;
- * an unclosed quote fails the tag. `walked` marks every position a scan passed outside quotes: scans start after the last tag
- * found, so a scan reaching a marked position follows a scan that failed from there, and fails too. Each position is walked
- * once, which keeps a whole block linear (a regex retrying every `<` was quadratic: a 200 KB post blocked the process for seconds).
+ * End of the tag at `start`, or -1 if it never closes. `walked` marks failed
+ * scans, so each position is read once. A backtracking regex was quadratic
+ * here.
  */
 function tagEnd(html: string, start: number, walked: Uint8Array): number {
   let pos = start + (html[start + 1] === '/' ? 2 : 1);
@@ -55,7 +57,7 @@ function* tagsOf(html: string): Generator<Tag> {
     start = html.indexOf('<', end >= 0 ? end : start + 1);
   }
 }
-/** Elements whose text is never math (the old site's MathJax skipped them too). */
+/** Text in these elements is never math. */
 const LITERAL_ELEMENT = /^<(\/?)(?:pre|code|script|style|textarea)\b/i;
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
@@ -110,9 +112,8 @@ function renderTextMath(text: string, renderFormula: RenderFormula): string {
 }
 
 /**
- * Raw HTML blocks with their formulas rendered. The old site typeset math in the browser over the whole statement, so `$n$` in a raw
- * `<table>` cell or on the lines after an `<img>` was math there; markdown-it leaves an HTML block's text alone. Text inside
- * pre, code, script, style and textarea stays literal; a formula never spans a tag.
+ * Renders math inside raw HTML blocks, which markdown-it leaves alone, because
+ * imported statements have `$n$` in tables. A formula never spans a tag.
  */
 export function renderHtmlBlockMath(
   html: string,

@@ -4,7 +4,11 @@ import { baseSchemaOptions, IdProp } from '../schema';
 
 const UUID = MongooseSchema.Types.UUID;
 
-/** One organization's own view of one of its problems: tags and the archived flag. A link exists only for organizations listed in `problem.organizations`; org admins write links, never problem documents. */
+/**
+ * One organization's own view of one of its problems: tags and the archived
+ * flag. A link exists only for organizations listed in `problem.organizations`;
+ * org admins write links, never problem documents.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'organizationProblems' })
 export class OrganizationProblem {
   @IdProp() _id!: string;
@@ -24,3 +28,5 @@ OrganizationProblemSchema.index(
 // The list's archived filter and the tag filter.
 OrganizationProblemSchema.index({ organization: 1, archived: 1 });
 OrganizationProblemSchema.index({ organization: 1, tagIds: 1 });
+// Every organization that archived a problem, read on its page.
+OrganizationProblemSchema.index({ problem: 1, archived: 1 });

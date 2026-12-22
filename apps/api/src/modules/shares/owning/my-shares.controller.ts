@@ -30,7 +30,10 @@ export class MySharesController {
    * List shares
    *
    * @remarks
-   * Signed-in callers only. The caller's unexpired shares, newest first, taken-down ones with their takedown. `submissionId` narrows to copies of one submission (the share dialog's "already shared"). `scope=all` lists everyone's and needs `judge.manage_share` (403 `forbidden`).
+   * Signed-in callers only. The caller's unexpired shares, newest first,
+   * taken-down ones with their takedown. `submissionId` narrows to copies of
+   * one submission (the share dialog's "already shared"). `scope=all` lists
+   * everyone's and needs `judge.manage_share` (403 `forbidden`).
    */
   @ApiPaginatedResponse(ShareListItemResponse)
   @Get()
@@ -45,7 +48,11 @@ export class MySharesController {
    * Change a share's title or expiry
    *
    * @remarks
-   * The owner only, not while impersonating. A new `expiry` counts from now. 404 `not_found` for an unknown or expired code and for someone else's, alike. A link staff took down stays for their review: 409 `conflict`. Counts against a per-user budget shared with deletes (429 `rate_limited`).
+   * The owner only, not while impersonating. A new `expiry` counts from now.
+   * 404 `not_found` for an unknown or expired code and for someone else's,
+   * alike. A muted user cannot change the title: 403 `forbidden` (issue
+   * `muted`). A link staff took down stays for their review: 409 `conflict`.
+   * Counts against a per-user budget shared with deletes (429 `rate_limited`).
    */
   @NoImpersonation()
   @Patch(':code')
@@ -61,7 +68,12 @@ export class MySharesController {
    * Delete a share
    *
    * @remarks
-   * The owner, or staff with `judge.manage_share` (a staff delete is audit-logged); not while impersonating. Removes the link and its stored code at once. 404 `not_found` for an unknown or expired code and, to anyone but staff, for someone else's. A link staff took down stays for their review: its owner gets 409 `conflict`. Counts against a per-user budget shared with edits (429 `rate_limited`). Returns 204.
+   * The owner, or staff with `judge.manage_share` (a staff delete is
+   * audit-logged); not while impersonating. Removes the link and its stored
+   * code at once. 404 `not_found` for an unknown or expired code and, to anyone
+   * but staff, for someone else's. A link staff took down stays for their
+   * review: its owner gets 409 `conflict`. Counts against a per-user budget
+   * shared with edits (429 `rate_limited`). Returns 204.
    */
   @NoImpersonation()
   @Delete(':code')

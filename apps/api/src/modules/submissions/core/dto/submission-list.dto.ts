@@ -41,7 +41,11 @@ export class SubmissionListQueryDto {
   @ArrayMaxSize(SUBMISSION_RESULTS.length)
   @IsIn(SUBMISSION_RESULTS, { each: true })
   result?: SubmissionResult[];
-  /** Only submissions in these judging states (`QU`, `P`, `G`, `D`, `IE`, `CE`, `AB`, `PD`); repeat the parameter. `IE`, `QU`, `P`, `G`, `D` are staff only. */
+  /**
+   * Only submissions in these judging states (`QU`, `P`, `G`, `D`, `IE`, `CE`,
+   * `AB`, `PD`); repeat the parameter. `IE`, `QU`, `P`, `G`, `D` are staff
+   * only.
+   */
   @ApiPropertyOptional({
     enum: SUBMISSION_STATUSES,
     enumName: 'SubmissionStatus',

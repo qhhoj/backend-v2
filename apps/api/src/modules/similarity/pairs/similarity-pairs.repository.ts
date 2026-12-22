@@ -37,11 +37,8 @@ export class SimilarityPairsRepository {
   ) {}
 
   /**
-   * Best first. With no filter, or a problem and a language, an index serves
-   * the sort and the count (`{run, similarity, _id}`, `{run, problem, language,
-   * similarity, _id}`). A problem-only or language-only filter reads through
-   * `{run, similarity, _id}` and filters after: bounded by the run's
-   * `maxPairs`, not by the page size.
+   * A filter by problem only or language only is applied after the index scan,
+   * so its cost is bounded by the run's `maxPairs`.
    */
   async pairsPage(
     runId: string,

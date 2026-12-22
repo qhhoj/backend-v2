@@ -26,6 +26,6 @@ import { FeedKeysService } from './feed-keys.service';
     FeedDataRepository,
     FeedStreamService,
   ],
-  exports: [FeedAuthService, FeedKeysRepository, FeedService],
+  exports: [FeedKeysRepository],
 })
 export class FeedModule {}

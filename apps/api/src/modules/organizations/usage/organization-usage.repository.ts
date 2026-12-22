@@ -51,7 +51,10 @@ const judgingLookup = (month: string): PipelineStage.Lookup => ({
   },
 });
 
-/** Every live organization with its credits (0 without a usage row) and judging time used in `month`, one sorted page. */
+/**
+ * Every live organization with its credits (0 without a usage row) and judging
+ * time used in `month`, one sorted page.
+ */
 function overviewPipeline(
   month: string,
   query: OverviewQuery,
@@ -117,7 +120,10 @@ export class OrganizationUsageRepository {
       .exec();
   }
 
-  /** One page of organizations with this month's credits and judging time, sorted by name or by either one used (heaviest first). */
+  /**
+   * One page of organizations with this month's credits and judging time,
+   * sorted by name or by either one used (heaviest first).
+   */
   async overview(
     month: string,
     query: OverviewQuery,

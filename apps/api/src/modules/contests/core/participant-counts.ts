@@ -8,7 +8,11 @@ export interface ParticipantCountStores {
   participations: Pick<ParticipationsRepository, 'countsOf'>;
 }
 
-/** Recounts a contest's live and virtual participants and stores the counts, coalesced per contest (`runCoalesced`), so parallel joins and leaves cannot store their counts out of order. */
+/**
+ * Recounts a contest's live and virtual participants and stores the counts,
+ * coalesced per contest (`runCoalesced`), so parallel joins and leaves cannot
+ * store their counts out of order.
+ */
 export async function recountParticipants(
   redis: Redis,
   stores: ParticipantCountStores,

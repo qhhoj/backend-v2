@@ -57,7 +57,11 @@ export class ProblemPackageService {
     private readonly builds: JobProducer<ProblemPackageJob>,
   ) {}
 
-  /** The editor asks for the package of the problem as it is now: ready if cached, else one build per problem and key. Counted against the hourly budget either way, except an unfinished data save (409 `conflict`, issue `data_save_unfinished`), refused before spending; a build later refused for the data's state gives the request back. */
+  /**
+   * Every request spends the hourly budget, except one refused for an
+   * unfinished data save. A build later refused for the data's state gets it
+   * back.
+   */
   async request(
     auth: AuthContext,
     code: string,
@@ -98,14 +102,17 @@ export class ProblemPackageService {
     );
   }
 
-  /** The editor's problem and the content key of what it is now. The key covers the test cases, which `select: false` keeps out of the usual read, so the data is loaded for it. */
+  /**
+   * The editor's problem and the content key of what it is now. The key covers
+   * the test cases, which `select: false` keeps out of the usual read, so the
+   * data is loaded for it.
+   */
   private async targetOf(
     principal: Principal,
     code: string,
   ): Promise<PackageTarget> {
     const visible = await this.policy.editableProblem(principal, code);
-    const full =
-      (await this.problems.findByCodeWithData(visible.code)) ?? visible;
+    const full = (await this.problems.findForPackage(visible.code)) ?? visible;
     return {
       code: full.code,
       key: packageKey(full, await this.pdfCache.listing(full.code)),
@@ -113,7 +120,10 @@ export class ProblemPackageService {
     };
   }
 
-  /** A pending or active build is shared; a failed one is replaced so this request tries again (an over-cap one stays a 409). */
+  /**
+   * A pending or active build is shared; a failed one is replaced so this
+   * request tries again (an over-cap one stays a 409).
+   */
   private async enqueue(target: PackageTarget): Promise<void> {
     const build = buildOf(target);
     const state = await onDemandState(this.builds, build);
@@ -123,7 +133,10 @@ export class ProblemPackageService {
     await this.builds.addReplacingFailed(build);
   }
 
-  /** A build refused for the test data's state gives back the requests spent on it (once: the record goes with the refund). */
+  /**
+   * A build refused for the test data's state gives back the requests spent on
+   * it (once: the record goes with the refund).
+   */
   private async refundDataFailure(
     target: PackageTarget,
     state: OnDemandState,

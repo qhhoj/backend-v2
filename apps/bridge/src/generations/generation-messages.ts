@@ -54,14 +54,17 @@ export const jobFailure = (
   detail,
 });
 
-/** The plan's role string as the proto enum; throws on a role the worker should never have written. */
+/** Throws on a role the worker should never write. */
 function roleOf(role: GenerationRole): GenerationProgram_Role {
   const mapped = ROLE[role];
   if (mapped === undefined) throw new Error(`unknown program role ${role}`);
   return mapped;
 }
 
-/** The GenerateTests of a claimed row: the plan maps field for field, only the roles become enums. */
+/**
+ * The plan maps to `GenerateTests` field for field. Only the roles become
+ * enums.
+ */
 export function generateOf({
   id,
   bundleSize,

@@ -26,8 +26,8 @@ const solution = () => ({
 describe('automatic publish after the contest', () => {
   let worker: WorkerTest;
   let service: ContestPublishService;
-  let rescoreAdd: jest.SpyInstance<Promise<unknown>, unknown[]>;
-  let contributionAddBulk: jest.SpyInstance<Promise<unknown>, unknown[]>;
+  let rescoreAdd: jest.SpiedFunction<typeof Queue.prototype.add>;
+  let contributionAddBulk: jest.SpiedFunction<typeof Queue.prototype.addBulk>;
   const isPublic = async (problem: Problem) =>
     (await worker.problems.findById(problem._id).lean())!.isPublic;
   const outcomeOf = async (contestId: string) =>
@@ -59,7 +59,8 @@ describe('automatic publish after the contest', () => {
   beforeAll(async () => {
     worker = await setupWorkerTest();
     service = worker.module.get(ContestPublishService);
-    // Each queue is registered in several modules, so spy on the prototype; the calls are mocked so the worker's own processors do not run the jobs.
+    // Each queue is registered in several modules, so spy on the prototype; the
+    // calls are mocked so the worker's own processors do not run the jobs.
     rescoreAdd = jest
       .spyOn(Queue.prototype, 'add')
       .mockResolvedValue(undefined as never);
@@ -360,5 +361,27 @@ describe('automatic publish after the contest', () => {
     expect(await service.sweep()).toBe(1);
     expect(await isPublic(dueProblem)).toBe(true);
     expect(await isPublic(otherProblem)).toBe(false);
+  });
+
+  it('sweeps on past a contest that cannot be published, which stays due', async () => {
+    const editor = await seedUser(worker, { permissions: RIGHTS });
+    const problems = [
+      await seedProblem(worker, { isPublic: false, authors: [editor._id] }),
+      await seedProblem(worker, { isPublic: false, authors: [editor._id] }),
+    ];
+    for (const problem of problems) await contestOf(editor._id, [problem]);
+    const failing = jest
+      .spyOn(worker.module.get(ContestPublishRepository), 'findContest')
+      .mockRejectedValueOnce(new Error('unreadable contest'));
+    try {
+      expect(await service.sweep()).toBe(1);
+    } finally {
+      failing.mockRestore();
+    }
+    expect((await Promise.all(problems.map(isPublic))).sort()).toEqual([
+      false,
+      true,
+    ]);
+    expect(await service.sweep()).toBe(1);
   });
 });

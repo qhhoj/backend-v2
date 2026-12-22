@@ -50,7 +50,7 @@ export class CommentResponse {
   body!: string | null;
   /** Sum of the votes. */
   score!: number;
-  /** Score at or below -5: the SPA folds it (legacy collapsed client-side). */
+  /** True when the score is -5 or lower; clients show the comment folded. */
   collapsed!: boolean;
   /** Number of edits made to the comment. */
   revisions!: number;
@@ -63,9 +63,15 @@ export class CommentResponse {
   canDelete!: boolean;
   /** Hidden by a moderator; hidden comments reach moderators only. */
   hidden!: boolean;
-  /** The moderator who hid it; null while visible or when unknown (hidden on the old site). */
+  /**
+   * The moderator who hid it. Null while the comment is visible, or when the
+   * moderator is unknown.
+   */
   hiddenBy!: UserSummaryResponse | null;
-  /** Deleted by its author or a moderator: `bodyHtml` is empty and `body` null; the row stays as a placeholder for its replies. */
+  /**
+   * Deleted by its author or a moderator: `bodyHtml` is empty and `body` null;
+   * the row stays as a placeholder for its replies.
+   */
   deleted!: boolean;
   /** Stable 1-based position on its page in posting order; null until numbered. */
   number!: number | null;
@@ -120,7 +126,10 @@ export class CommentPaginationResponse {
 }
 
 export class CommentPostBlockResponse {
-  /** Why the viewer cannot comment: signed out, a problem of their running contest, a locked page, a muted account, or too few solved problems. */
+  /**
+   * Why the viewer cannot comment: signed out, a problem of their running
+   * contest, a locked page, a muted account, or too few solved problems.
+   */
   @ApiProperty({ enum: POST_BLOCK_REASONS, enumName: 'CommentPostBlockReason' })
   reason!: PostBlockReason;
   /** Problems the viewer solved; only for `needs_solved`. */
@@ -144,9 +153,15 @@ export class CommentPageResponse {
   canComment!: boolean;
   /** Why the viewer cannot comment, by the same rule posting enforces; null when they can. */
   postBlock!: CommentPostBlockResponse | null;
-  /** Roots newest first, each followed by its replies in tree order: hidden ones only for moderators, deleted ones as placeholders. */
+  /**
+   * Roots newest first, each followed by its replies in tree order: hidden ones
+   * only for moderators, deleted ones as placeholders.
+   */
   comments!: CommentResponse[];
-  /** Roots whose thread has more than `COMMENT_THREAD_REPLY_LIMIT` (100) replies: only the first 100 in tree order are listed. */
+  /**
+   * Roots whose thread has more than `COMMENT_THREAD_REPLY_LIMIT` (100)
+   * replies: only the first 100 in tree order are listed.
+   */
   truncatedThreads!: string[];
   /** Paging of the top-level threads. */
   pagination!: CommentPaginationResponse;

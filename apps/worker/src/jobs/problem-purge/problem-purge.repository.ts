@@ -46,7 +46,10 @@ export class ProblemPurgeRepository {
     private readonly commentCounters: Model<CommentPageCounter>,
   ) {}
 
-  /** Not purged yet and either deleted before `cutoff` with no claim, or claimed before `staleBefore` whatever its age: a claim that old belongs to a purge that died, and a superuser's purge-now must not wait out the grace period to be finished (sparse `{deletedAt}` index). */
+  /**
+   * A claim older than `staleBefore` belongs to a purge that died. It is
+   * retried at once, without waiting for the grace period.
+   */
   async expiredIds(cutoff: Date, staleBefore: Date): Promise<string[]> {
     return (
       await this.problems
@@ -75,7 +78,10 @@ export class ProblemPurgeRepository {
       .exec();
   }
 
-  /** Marks the purge started (again, on a retry); false when the problem was restored or is already purged. A restore refuses a problem with `purgeStartedAt`, so after this nobody can bring it back mid-purge. */
+  /**
+   * A restore refuses a problem with `purgeStartedAt`, so it cannot come back
+   * mid-purge. False when already restored or purged.
+   */
   async claim(problemId: string, now: Date): Promise<boolean> {
     const { matchedCount } = await this.problems
       .updateOne(
@@ -97,7 +103,10 @@ export class ProblemPurgeRepository {
       .exec();
   }
 
-  /** The problem's comments with their votes and reports, and the page locks and numbering counters. Returns the number of comments removed. */
+  /**
+   * The problem's comments with their votes and reports, and the page locks and
+   * numbering counters. Returns the number of comments removed.
+   */
   async removeComments(problemId: string): Promise<number> {
     const page = {
       'page.type': { $in: PROBLEM_PAGE_TYPES },
@@ -122,7 +131,11 @@ export class ProblemPurgeRepository {
     return deletedCount;
   }
 
-  /** Statement fields, test data and the Polygon link (freeing that Polygon problem for a new import) emptied and `purgedAt` set, last; `code`, `name`, `deletedAt`, `purgeStartedAt` and the counters stay. */
+  /**
+   * Statement fields, test data and the Polygon link (freeing that Polygon
+   * problem for a new import) emptied and `purgedAt` set, last; `code`, `name`,
+   * `deletedAt`, `purgeStartedAt` and the counters stay.
+   */
   async emptyToTombstone(problemId: string, now: Date): Promise<void> {
     await this.problems
       .updateOne(

@@ -5,7 +5,10 @@ import type { ApiTest } from './setup';
 
 let ticketCount = 0;
 
-/** A ticket written straight to Mongo with one message by its creator: on `problem` (an id), or general (`issueUrl`, default a fresh issue). */
+/**
+ * A ticket written straight to Mongo with one message by its creator: on
+ * `problem` (an id), or general (`issueUrl`, default a fresh issue).
+ */
 export async function createTicket(
   api: ApiTest,
   {

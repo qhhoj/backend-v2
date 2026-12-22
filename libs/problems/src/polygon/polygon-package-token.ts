@@ -4,7 +4,10 @@ import { parseXml, XML_LIMITS } from './polygon-xml';
 
 const PROBLEM_XML = 'problem.xml';
 
-/** The link token problem.xml records in `<problem url="…">`; null when the package has no problem.xml, no url or one that is not a problem link. */
+/**
+ * The link token problem.xml records in `<problem url="…">`; null when the
+ * package has no problem.xml, no url or one that is not a problem link.
+ */
 export function linkTokenOfProblemXml(xml: string): string | null {
   const root = parseXml(xml);
   if (root.name !== 'problem') return null;

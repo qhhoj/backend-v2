@@ -34,7 +34,10 @@ type OrganizationFields = Partial<
   Pick<Organization, (typeof REVISION_FIELDS)[number] | 'adminIds'>
 >;
 
-/** Legacy `VersionAdmin` history of organizations: who changed what, admins recorded by username so the history reads without ids. */
+/**
+ * Records who changed what. Admins are stored by username, so the history reads
+ * without ids.
+ */
 @Injectable()
 export class OrganizationRevisionsService {
   private readonly logger = new Logger(OrganizationRevisionsService.name);

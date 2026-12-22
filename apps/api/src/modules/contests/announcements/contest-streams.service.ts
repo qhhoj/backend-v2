@@ -44,7 +44,11 @@ export class ContestStreamsService implements EventChannel {
     hub.register(this);
   }
 
-  /** Caps first (the contest cap, then IP/user/total), then visibility (404), then the stream. Nothing is sent until an event: the page fetches the list itself on (re)connect. */
+  /**
+   * Caps first (the contest cap, then IP/user/total), then visibility (404),
+   * then the stream. Nothing is sent until an event: the page fetches the list
+   * itself on (re)connect.
+   */
   async openContest(
     auth: AuthContext | undefined,
     key: string,
@@ -75,10 +79,6 @@ export class ContestStreamsService implements EventChannel {
     }
   }
 
-  openCounts() {
-    return { contests: this.open };
-  }
-
   deliver(raw: string): void {
     const event = parseContestEvent(raw);
     if (!event) return;
@@ -97,7 +97,10 @@ export class ContestStreamsService implements EventChannel {
     this.open -= 1;
   }
 
-  /** Closes once the contest is no longer visible to the viewer (anonymous: to anyone); the session was confirmed by the hub. */
+  /**
+   * Closes the stream once the viewer can no longer see the contest. The hub
+   * has already confirmed the session.
+   */
   async recheck(
     entry: ContestStream,
     principal: Principal | null,

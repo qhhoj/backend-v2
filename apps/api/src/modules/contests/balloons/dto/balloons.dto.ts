@@ -42,7 +42,10 @@ export class BalloonResponse {
   /** The problem's label in the contest, such as A or B. */
   problemLabel!: string;
   team!: BalloonTeamResponse;
-  /** Seconds from the team's start; null when the format keeps no solve time, and for a reader who cannot edit while the contest is frozen. */
+  /**
+   * Seconds from the team's start; null when the format keeps no solve time,
+   * and for a reader who cannot edit while the contest is frozen.
+   */
   @ApiProperty({ type: Number, nullable: true })
   solvedAt!: number | null;
   /** True when this team was the first to solve the problem. */

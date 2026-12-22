@@ -4,7 +4,7 @@ import { baseSchemaOptions, IdProp } from '../schema';
 
 const UUID = MongooseSchema.Types.UUID;
 
-/** Rows and sessions older than this are dropped by Mongo (legacy kept them forever). */
+/** MongoDB drops rows and sessions older than this. */
 export const USER_ACTIVITY_RETENTION_SECONDS = 90 * 24 * 3600;
 
 /** One response sent to one visitor. No query strings, cookies or credentials are ever stored. */

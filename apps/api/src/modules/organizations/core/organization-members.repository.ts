@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { escapeRegExp } from '@libs/common';
+import { containsText } from '@libs/common';
 import { ORGANIZATION_ADMIN_GROUP, strictlyAbove } from '@libs/community';
 import { CI, Group, uuidStr, User, findPage } from '@libs/database';
 import type { Model } from 'mongoose';
@@ -41,16 +41,18 @@ const MEMBER_PROJECTION = {
   rating: 1,
 };
 
-const usernamePattern = (fragment: string) =>
-  new RegExp(escapeRegExp(fragment), 'i');
 /** Listed members, narrowed to usernames containing `search` when one is given. */
 const listedMembers = (organizationId: string, search?: string) => ({
   organizations: organizationId,
   isUnlisted: false,
-  ...(search ? { username: usernamePattern(search) } : {}),
+  ...(search ? { username: containsText(search) } : {}),
 });
 
-/** Every read and write of `users.organizations` (the membership). Lists go through `{organizations, performancePoints}`; other sorts sort the organization's members in memory. */
+/**
+ * Every read and write of `users.organizations` (the membership). Lists go
+ * through `{organizations, performancePoints}`; other sorts sort the
+ * organization's members in memory.
+ */
 @Injectable()
 export class OrganizationMembersRepository {
   constructor(
@@ -58,7 +60,6 @@ export class OrganizationMembersRepository {
     @InjectModel(Group.name) private readonly groups: Model<Group>,
   ) {}
 
-  /** Legacy `OrganizationUsers`: listed members, ties by id; `search` narrows by username. */
   async members(
     organizationId: string,
     { sort, page, pageSize, search }: MemberPageQuery,
@@ -93,7 +94,10 @@ export class OrganizationMembersRepository {
       .exec();
   }
 
-  /** Those of `userIds` whose username contains `search` (any case); read through `_id`, so the cost is bounded by the ids, not the site. */
+  /**
+   * Those of `userIds` whose username contains `search`; read through `_id`,
+   * so the cost is bounded by the ids, not the site.
+   */
   async idsWithUsername(
     userIds: readonly string[],
     search: string,
@@ -101,7 +105,7 @@ export class OrganizationMembersRepository {
     if (!userIds.length) return [];
     const rows = await this.users
       .find(
-        { _id: { $in: userIds }, username: usernamePattern(search) },
+        { _id: { $in: userIds }, username: containsText(search) },
         { _id: 1 },
       )
       .lean()
@@ -128,7 +132,10 @@ export class OrganizationMembersRepository {
     return slots !== null && (await this.countMembers(organizationId)) >= slots;
   }
 
-  /** True when `slots` is set and admitting `userIds` would pass it; those already members take no new slot, so promoting them always fits. */
+  /**
+   * True when `slots` is set and admitting `userIds` would pass it; those
+   * already members take no new slot, so promoting them always fits.
+   */
   async lacksSlotsFor(
     userIds: readonly string[],
     organizationId: string,
@@ -156,7 +163,11 @@ export class OrganizationMembersRepository {
     );
   }
 
-  /** Compare-and-set on the whole ordered array: false when the memberships changed since `current` was read, so two parallel joins cannot both pass the cap. */
+  /**
+   * Compare-and-set on the whole ordered array: false when the memberships
+   * changed since `current` was read, so two parallel joins cannot both pass
+   * the cap.
+   */
   async joinIfUnchanged(
     userId: string,
     current: readonly string[],
@@ -171,7 +182,7 @@ export class OrganizationMembersRepository {
     return matchedCount === 1;
   }
 
-  /** Admins become members whatever the open-organization cap (legacy `organization_admin_update` signal). */
+  /** Admins become members even above the open-organization cap. */
   async addMembers(
     userIds: readonly string[],
     organizationId: string,
@@ -221,7 +232,7 @@ export class OrganizationMembersRepository {
     return matchedCount === 1;
   }
 
-  /** The role organization admins get (`adminRoleFilter`); null when it does not exist. */
+  /** The organization admin role; null when it does not exist. */
   async findAdminRoleId(configuredId: string): Promise<string | null> {
     const group = await this.groups
       .findOne(adminRoleFilter(configuredId), { _id: 1 })
@@ -254,7 +265,10 @@ export class OrganizationMembersRepository {
   }
 }
 
-/** The `organization.adminRoleId` setting when set, else the role named `Org Admin` (legacy `CreateOrganization`'s group). Pure. */
+/**
+ * The role from the `organization.adminRoleId` setting, else the role named
+ * `Org Admin`.
+ */
 export const adminRoleFilter = (
   configuredId: string,
 ): { _id: string } | { name: string } =>

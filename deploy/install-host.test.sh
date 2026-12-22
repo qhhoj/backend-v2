@@ -46,12 +46,14 @@ grep -q edited "$root/etc/nginx/snippets/qhhoj-gate.conf" || fail "gate snippet 
 fresh; stub id '[ "$1" = qhhoj-pull ]'; stub setfacl; install_host >/dev/null || fail "install with the pull user"
 grep -qxF "setfacl -R -m u:qhhoj-pull:rX -m d:u:qhhoj-pull:rX $root/srv/qhhoj/problem-data $root/srv/qhhoj/contest-data $root/srv/qhhoj/user-data" "$calls" \
   || fail "the pull user's read ACL on problem-data, contest-data and user-data"
+grep -qxF "setfacl -m u:qhhoj-pull:--x $root/srv/qhhoj" "$calls" || fail "the pull user passes through the data root"
 grep -q "u:qhhoj-judge" "$calls" && fail "no judge ACL before the qhhoj-judge user exists"
 : > "$calls"; install_host >/dev/null; grep -q "^setfacl .*contest-data" "$calls" || fail "a re-run re-grants the ACL"
 # The local judge reads problem-data through its own ACL (nginx, in group qhhoj, must not).
 fresh; stub id '[ "$1" = qhhoj-judge ]'; stub setfacl; install_host >/dev/null || fail "install with the judge user"
 grep -qxF "setfacl -R -m u:qhhoj-judge:rX -m d:u:qhhoj-judge:rX $root/srv/qhhoj/problem-data" "$calls" \
   || fail "the judge user's read ACL on problem-data"
+grep -qxF "setfacl -m u:qhhoj-judge:--x $root/srv/qhhoj" "$calls" || fail "the judge user passes through the data root"
 
 fresh; STUB_TAKEN=987 install_host >/dev/null 2>&1 && fail "uid 987 taken by another user must refuse"
 echo "install-host ok"

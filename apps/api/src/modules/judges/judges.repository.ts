@@ -35,12 +35,14 @@ export class JudgesRepository {
   /** Every judge by name, or just `name`. */
   list(name?: string): Promise<JudgeListRow[]> {
     return this.judges
-      .aggregate<JudgeListRow>([
-        ...(name === undefined ? [] : [{ $match: { name } }]),
-        // `problems`: judge documents from before the field was dropped may still hold up to 100000 codes
-        { $project: { authKeyHash: 0, problems: 0 } },
-        { $sort: { name: 1 } },
-      ])
+      .find(
+        name === undefined ? {} : { name },
+        // `problems` is never written, but a stored judge can still hold up to
+        // 100000 codes.
+        { authKeyHash: 0, problems: 0 },
+      )
+      .sort({ name: 1 })
+      .lean<JudgeListRow[]>()
       .exec();
   }
 

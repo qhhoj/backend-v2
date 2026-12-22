@@ -33,12 +33,12 @@ export class ChunkedUploadsController {
    * Start a chunked upload of the test data archive
    *
    * @remarks
-   * For archives too large for one request (above `chunkBytes`, 48 MiB). Same
-   * rights as the archive upload; mirror problems are refused. `name` must end
-   * in `.zip` (400 `zip_required`), `size` is at most 2 GiB. Spends one upload of
-   * the 30 per hour per user and checks the organization's storage and credits
-   * now (403 `quota_exceeded`); credits are charged at complete. At most 2 open uploads per
-   * user (409 `upload_sessions_full`); a session expires 24 hours after create.
+   * Needs the same rights as the archive upload, for archives above
+   * `chunkBytes` (48 MiB). Mirror problems are refused. `name` must end in
+   * `.zip` (400 `zip_required`) and `size` is at most 2 GiB. Spends one of 30
+   * uploads per hour. Too little storage or credits is 403 `quota_exceeded`. At
+   * most 2 open uploads (409 `upload_sessions_full`), and a session lasts 24
+   * hours.
    */
   @Post(':code/data/uploads')
   create(
@@ -88,16 +88,12 @@ export class ChunkedUploadsController {
    * Complete a chunked upload
    *
    * @remarks
-   * Needs every chunk (409 `chunks_missing`). Joins them and checks the size and
-   * SHA-256 given at create: a mismatch is 400 `upload_hash_mismatch` and ends
-   * the upload. Then stores the archive exactly like the archive upload, with its
-   * answer and its errors (zip codes, `quota_exceeded`, 409 `busy`); after such
-   * an error the chunks are kept, so complete can be retried or the upload
-   * cancelled; a refused zip (zip codes) ends the upload like a hash mismatch.
-   * A data write that lands meanwhile is 409 `conflict` (retry). Spends one
-   * upload of the 30 per hour per user. Once stored, completing again answers
-   * the stored data and charges nothing (for an answer lost on the way); its
-   * chunks and cancel are refused (404).
+   * Needs the archive upload rights and every chunk (409 `chunks_missing`). A
+   * wrong size or SHA-256 is 400 `upload_hash_mismatch` and ends the upload, as
+   * a bad zip does. Other upload errors (`quota_exceeded`, 409 `busy`) keep the
+   * chunks, so you can retry. A data change meanwhile is 409 `conflict`.
+   * Repeating a successful call charges nothing, and its chunks and cancel then
+   * give 404.
    */
   @Post(':code/data/uploads/:id/complete')
   complete(

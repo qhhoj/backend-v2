@@ -5,6 +5,7 @@ import { DatabaseModule, newId, Problem } from '@libs/database';
 import { startMongo } from '@libs/database/testing';
 import type { TestMongo } from '@libs/database/testing';
 import { Model } from 'mongoose';
+import { searchFilter, substringFilter } from './problem-search';
 import { ProblemsRepository } from './problems.repository';
 
 describe('ProblemsRepository', () => {
@@ -46,6 +47,34 @@ describe('ProblemsRepository', () => {
   afterAll(async () => {
     await testingModule.close();
     await replSet.stop();
+  });
+
+  it('finds a title whichever way its accents are stored', async () => {
+    const title = 'Xếp hàng';
+    const stored = [];
+    for (const form of ['NFC', 'NFD']) {
+      const { _id } = await repository.create({
+        ...base,
+        code: `queue_${form.toLowerCase()}`,
+        name: title.normalize(form),
+      });
+      stored.push(_id);
+    }
+    for (const filter of [
+      searchFilter('xep hang'),
+      searchFilter('xếp'),
+      substringFilter('xep hang'),
+      substringFilter('xếp hàng'),
+      substringFilter('xếp hàng'.normalize('NFD')),
+    ]) {
+      const found = await problems.find(filter).sort({ code: 1 });
+      expect(found.map((problem) => problem.code)).toEqual([
+        'queue_nfc',
+        'queue_nfd',
+      ]);
+    }
+    expect(await problems.find(substringFilter('xep\0'))).toEqual([]);
+    await problems.deleteMany({ _id: { $in: stored } });
   });
 
   it('lists a page without statement bodies, sorted case-insensitively, with the total', async () => {

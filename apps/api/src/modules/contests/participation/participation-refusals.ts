@@ -1,6 +1,9 @@
 import { AppError } from '@libs/common';
 
-/** Every refusal of register, join and leave, in one table: legacy's distinct cases, each with its own code so the SPA shows its own text (CONTRIBUTING lists them). Statuses: 409 state conflicts, 403 bans and access codes, 404 leaving a contest one is not in. */
+/**
+ * Each refusal of register, join and leave has its own code, so that the SPA
+ * can show its own text. The rules acceptance refusals are built below.
+ */
 const REFUSALS = {
   editor_cannot_register: [409, 'Editors and testers cannot register.'],
   banned_from_contest: [403, 'You are banned from joining this contest.'],

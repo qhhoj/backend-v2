@@ -7,7 +7,10 @@ import { IMPORT_TUNING } from './jobs/polygon-import/polygon-import.service';
 import { DEFAULT_PACKAGE_LIMITS } from './jobs/problem-package/package-zip';
 import { DEFAULT_USER_DATA_LIMITS } from './jobs/user-data/user-data.service';
 
-/** The worker's tuning (`TUNING`), for jobs and migrations alike; specs replace parts of it through `setupWorkerTest({ tuning })`. */
+/**
+ * The worker's tuning (`TUNING`), for jobs and migrations alike; specs replace
+ * parts of it through `setupWorkerTest({ tuning })`.
+ */
 export const workerTuning = {
   ...STREAM_TUNING,
   ...POLYGON_TUNING,

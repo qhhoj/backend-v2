@@ -19,7 +19,10 @@ export class OrganizationRevisionResponse {
   id!: string;
   /** When the change was made. */
   at!: Date;
-  /** `create`, `edit`, `kick` (a member removed; `changes.member.before` is their username) or `delete` (`changes.deleted.after` is true). */
+  /**
+   * `create`, `edit`, `kick` (a member removed; `changes.member.before` is
+   * their username) or `delete` (`changes.deleted.after` is true).
+   */
   @ApiProperty({
     enum: ORGANIZATION_REVISION_ACTIONS,
     enumName: 'OrganizationRevisionAction',

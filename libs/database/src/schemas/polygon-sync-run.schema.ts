@@ -6,7 +6,10 @@ import type { PolygonSyncResult } from './polygon-link.schema';
 
 const UUID = MongooseSchema.Types.UUID;
 
-/** Where a Polygon import job can stop: the checks before any work, the shown progress steps, the transaction, and the file moves after it. */
+/**
+ * Where a Polygon import job can stop: the checks before any work, the shown
+ * progress steps, the transaction, and the file moves after it.
+ */
 export const POLYGON_SYNC_STEPS = [
   'checking',
   'downloading',
@@ -54,7 +57,10 @@ export class PolygonSyncRun {
   failedStep!: PolygonSyncStep | null;
   /** The error as shown to the requester ("Import failed" when it was not written for them). */
   @Prop({ type: String, default: null }) error!: string | null;
-  /** The failure as a code (`PolygonImportErrorCode`) and the parameters its text needs; null when it succeeded or was recorded before codes. */
+  /**
+   * The failure as a code (`PolygonImportErrorCode`) and the parameters its
+   * text needs; null when it succeeded or was recorded before codes.
+   */
   @Prop({ type: String, default: null }) errorCode!: string | null;
   @Prop({ type: MongooseSchema.Types.Mixed, default: null })
   errorParams!: Record<string, unknown> | null;

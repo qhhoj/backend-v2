@@ -34,7 +34,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from problem-package.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
 
@@ -122,6 +121,27 @@ afterAll(() => api.teardown());
       await requestPackage('reader', open.code).expect(403);
       await fetchPackage('reader', open.code).expect(403);
       await requestPackage('reader', hidden.code).expect(404);
+    });
+
+    it('asks for the key the builder computes when stored fields are missing', async () => {
+      const problem = await editable();
+      await api.problems.collection.updateOne(
+        { code: problem.code },
+        {
+          $unset: {
+            source: 1,
+            isFullMarkup: 1,
+            'data.unicode': 1,
+            'data.outputLimit': 1,
+            'data.cases.0.checker': 1,
+            'data.cases.0.generatorArgs': 1,
+          },
+        },
+      );
+      const { key } = dataOf<{ key: string }>(
+        await requestPackage('editor', problem.code).expect(202),
+      );
+      expect(key).toBe(await keyOf(problem._id));
     });
 
     it('queues one build per problem and key, however many editors ask', async () => {

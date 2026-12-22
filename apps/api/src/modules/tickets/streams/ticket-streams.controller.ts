@@ -19,13 +19,10 @@ export class TicketStreamsController {
    * Stream ticket events
    *
    * @remarks
-   * Server-sent events (`text/event-stream`) for every ticket the caller may
-   * read. Events are `new-ticket`, `ticket-message` and `ticket-status` with
-   * ids only (`ticketId`, `messageId`, `open`), so the client fetches the
-   * content itself; `resync` means events were lost and the client should
-   * reload. Heartbeat comments every 15 seconds, access is re-checked about
-   * once a minute, and the client reconnects after the advertised 3 second
-   * retry delay. Open streams are capped per user and per IP (429
+   * Signed-in callers get server-sent events for every ticket that they may
+   * read: `new-ticket`, `ticket-message` and `ticket-status`, with ids only.
+   * `resync` means to reload. A heartbeat comes every 15 seconds, access is
+   * checked about once a minute, and streams are capped per user and IP (429
    * `rate_limited`).
    */
   @Get()

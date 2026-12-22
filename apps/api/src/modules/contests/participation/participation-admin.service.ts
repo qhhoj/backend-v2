@@ -10,7 +10,7 @@ import { uuidStr } from '@libs/database';
 import { RevisionsRepository } from '../../shared/revisions.repository';
 import type { ContestDocument } from '../core/contests.repository';
 import { ContestsRepository } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import { ParticipationSummaryResponse } from '../core/dto/contest-detail.response';
 import type { QueuedResponse } from '../core/dto/queued.response';
 import { ParticipationsRepository } from '../core/participations.repository';
@@ -33,11 +33,14 @@ interface ParticipationWrite {
 
 const notFound = () => new AppError('not_found', 404, 'No such participation');
 
-/** Legacy `ContestParticipationAdmin` add, change, delete and `recalculate_results`, for contest editors. Each write is recorded as a `contestParticipation` revision. */
+/**
+ * Lets contest editors add, change, delete and recompute participations. Each
+ * write is recorded as a `contestParticipation` revision.
+ */
 @Injectable()
 export class ParticipationAdminService {
   constructor(
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly contests: ContestsRepository,
     private readonly participationRows: ParticipationsRepository,
     private readonly adminRows: ParticipationAdminRepository,
@@ -48,14 +51,17 @@ export class ParticipationAdminService {
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  /** A live row (409 `already_participating` when one exists) or the user's next virtual run; the user's current contest is left alone. */
+  /**
+   * A live row (409 `already_participating` when one exists) or the user's next
+   * virtual run; the user's current contest is left alone.
+   */
   async add(
     principal: Principal,
     key: string,
     dto: AddParticipationDto,
     now = new Date(),
   ): Promise<ParticipationSummaryResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     const user = await this.users.findByUsername(dto.user, { _id: 1 });
     if (!user) throw invalidField('user', 'Unknown user.', 'user_unknown');
     const userId = uuidStr(user._id);
@@ -135,7 +141,6 @@ export class ParticipationAdminService {
     });
   }
 
-  /** Legacy `recalculate_results` for one participation. */
   async recompute(
     principal: Principal,
     key: string,
@@ -174,7 +179,7 @@ export class ParticipationAdminService {
     contest: ContestDocument;
     participation: ParticipationDocument;
   }> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     const participation = await this.participationRows.findById(id);
     if (!participation || uuidStr(participation.contest) !== contest._id)
       throw notFound();

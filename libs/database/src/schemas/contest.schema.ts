@@ -9,7 +9,6 @@ const Mixed = MongooseSchema.Types.Mixed;
 
 export const CONTEST_KEY_PATTERN = /^[a-z0-9_]{1,32}$/;
 export const CONTEST_TAG_PATTERN = /^[a-z0-9-]{1,20}$/;
-/** Legacy format names, `Ultimate` lower-cased; `atcoder` and `ecoo` dropped (unused). */
 export const CONTEST_FORMAT_NAMES = [
   'default',
   'ioi',
@@ -114,7 +113,7 @@ export class Contest {
   @Prop({ type: String, default: 'V', enum: SCOREBOARD_VISIBILITIES })
   scoreboardVisibility!: ScoreboardVisibility;
   @Prop({ type: [UUID], default: [] }) viewContestScoreboard!: string[];
-  /** Seconds; 0 disables the ranking cache. */
+  /** Seconds a shared board is cached; at least 5. */
   @Prop({ default: 0, min: 0 }) scoreboardCacheTimeout!: number;
   @Prop({ default: false }) showSubmissionList!: boolean;
   @Prop({ default: 3, min: 0, max: MAX_POINTS_PRECISION })
@@ -157,9 +156,12 @@ export class Contest {
   /** Live participations (registrations included); recomputed, never incremented. */
   @Prop({ default: 0 }) userCount!: number;
   @Prop({ default: 0 }) virtualCount!: number;
-  /** Legacy `data_last_downloaded`: when an editor last asked for the data zip. */
+  /** When an editor last asked for the data zip. */
   @Prop({ type: Date, default: null }) dataPreparedAt!: Date | null;
-  /** The integration client that created the contest through the sync API; only that client may change it. Null: made by a person. */
+  /**
+   * The integration client that created the contest through the sync API; only
+   * that client may change it. Null: made by a person.
+   */
   @Prop({ type: UUID, default: null }) managedBy!: string | null;
   @Prop({
     type: [ContestProblemSchema],
@@ -201,7 +203,8 @@ ContestSchema.index({ curators: 1 });
 ContestSchema.index({ testers: 1 });
 ContestSchema.index({ balloonStaff: 1 });
 ContestSchema.index({ organizations: 1 });
-// Only client-managed rows: Mongoose writes `managedBy: null` on every contest, which a sparse index would still include. A query uses it only when it also states `$type: 'binData'` (equality alone does not imply the type to the planner).
+// A sparse index would include `managedBy: null`, so this one filters by type.
+// A query uses it only when it also states `$type: 'binData'`.
 ContestSchema.index(
   { managedBy: 1 },
   { partialFilterExpression: { managedBy: { $type: 'binData' } } },

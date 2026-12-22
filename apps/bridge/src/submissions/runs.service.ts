@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectJob, JobProducer } from '@libs/common';
+import { IN_FLIGHT_STATUSES } from '@libs/database';
 import type {
   DeferralReason,
   SubmissionCase,
@@ -26,7 +27,7 @@ import type { RunKey, WriteOutcome } from './write-outcome';
 
 export const LOST_JUDGE_MESSAGE =
   'The judge disconnected twice while grading this submission';
-/** Test-case events per submission: at most one per interval (4/s; legacy allowed 5 per 0.5 s). */
+/** At most one test-case event per submission in this interval. */
 export const PROGRESS_EVENT_INTERVAL_MS = 250;
 
 /** A claimed run and whom its events name; `sent` starts tracking once the judge really got it. */
@@ -53,11 +54,17 @@ const FINAL_STATUS = {
   aborted: 'AB',
 } as const;
 
-/** What each judge message does to its run, and the claim, release and grace transitions around it. A finished submission (D, CE, IE, AB) enqueues one `submission-graded` job, named by its run; every status change written is published as a submission event. */
+/**
+ * Applies judge messages, claims, releases and grace to runs. Each finished
+ * submission enqueues one `submission-graded` job.
+ */
 @Injectable()
 export class RunsService {
   private readonly logger = new Logger(RunsService.name);
-  /** Claimed submissions: whom their events name and when progress was last published; dropped when they finish or go back to the queue. */
+  /**
+   * Claimed submissions: whom their events name and when progress was last
+   * published; dropped when they finish or go back to the queue.
+   */
   private readonly tracked = new Map<string, Tracked>();
 
   constructor(
@@ -69,7 +76,10 @@ export class RunsService {
     private readonly dataWrites: ProblemDataWrites,
   ) {}
 
-  /** The claim for `judgeName`, or null when the row is no longer queued or lost its data (finished as IE, graded job enqueued), or waits for its problem's data while that is being written (it stays QU; the next resync tick offers it again). A claim that throws (Mongo down) is logged; if the row was already P, no session holds it and the resync returns it to the queue within two ticks. */
+  /**
+   * Null when there is nothing to send, or the problem's data is still being
+   * written. If a failed claim left the row P, the resync requeues it.
+   */
   async claim(
     queued: QueuedSubmission,
     judgeName: string,
@@ -93,7 +103,10 @@ export class RunsService {
     return outcome && 'request' in outcome ? outcome : null;
   }
 
-  /** The Assign is about to reach the judge: events start here, so a judge that vanished mid-claim leaves no `processing` behind. */
+  /**
+   * The Assign is about to reach the judge: events start here, so a judge that
+   * vanished mid-claim leaves no `processing` behind.
+   */
   sent({ subject, request }: Claimed): void {
     const { generation } = request.ref;
     this.tracked.set(subject.submissionId, {
@@ -111,7 +124,10 @@ export class RunsService {
       this.tracked.delete(ref.submissionId);
   }
 
-  /** The judge never accepted the run (or vanished before it was sent): back to the queue without spending the requeue. */
+  /**
+   * The judge never accepted the run (or vanished before it was sent): back to
+   * the queue without spending the requeue.
+   */
   async release(ref: AssignmentRef, judgeName: string): Promise<boolean> {
     const released = await this.submissions.releaseRun(ref, judgeName);
     if (released) this.requeued(ref.submissionId);
@@ -126,7 +142,10 @@ export class RunsService {
     }
   }
 
-  /** The run's Final could not be stored: back to QU with partial results dropped, nothing spent the first times (the judge did not fail), then a RETRY each; IE once those are spent. True when it was requeued. */
+  /**
+   * The judge did not fail, so the first requeues are free. True when the run
+   * was requeued.
+   */
   async requeueUnstored(
     ref: AssignmentRef,
     judgeName: string,
@@ -164,7 +183,10 @@ export class RunsService {
     return outcome;
   }
 
-  /** Progress is published for appended cases only, at most once per `PROGRESS_EVENT_INTERVAL_MS`; `done` is never throttled. */
+  /**
+   * Progress is published for appended cases only, at most once per
+   * `PROGRESS_EVENT_INTERVAL_MS`; `done` is never throttled.
+   */
   async cases(key: RunKey, cases: SubmissionCase[]): Promise<WriteOutcome> {
     const outcome = await this.writes.cases(key, cases);
     const tracked = this.tracked.get(key.ref.submissionId);
@@ -182,7 +204,10 @@ export class RunsService {
     return outcome;
   }
 
-  /** The run's last message. Acked only after the write and the graded job: a Final resent before its ack is a duplicate that re-enqueues the same job id, which BullMQ drops while the first still waits. After a bridge crash the resend is dropped (the row is no longer P/G); the write's `effectsDueAt` lets the worker's effects sweep repair a job lost that way. */
+  /**
+   * Acked only after the write and the graded job. A resent Final enqueues the
+   * same job id. The effects sweep repairs a job lost in a crash.
+   */
   async final(key: RunKey, report: RunFinalReport): Promise<WriteOutcome> {
     const { kind } = report;
     if (kind === 'retry') return this.retried(key, report.log);
@@ -196,11 +221,14 @@ export class RunsService {
         kind === 'graded' ? 'D' : FINAL_STATUS[kind],
         key.ref.generation,
       );
-    if (written.outcome === 'duplicate') await this.renotify(key);
+    if (written.outcome === 'duplicate') await this.alreadyStored(key);
     return written.outcome;
   }
 
-  /** The judge stayed away past the grace: an abort recorded meanwhile ends it as AB; otherwise requeued once, IE the second time. */
+  /**
+   * The judge stayed away past the grace: an abort recorded meanwhile ends it
+   * as AB; otherwise requeued once, IE the second time.
+   */
   async graceExpired(
     ref: AssignmentRef,
     judgeName: string,
@@ -225,14 +253,10 @@ export class RunsService {
     return failed ? 'failed' : 'stale';
   }
 
-  /** Claimed submissions still tracked for events. */
-  trackedCount(): number {
-    return this.tracked.size;
-  }
-
   /** Logged with the judge's reason: a host that answers RETRY to everything (a broken data mount) shows up by name. */
   private async retried(key: RunKey, log: string): Promise<WriteOutcome> {
     const written: RetryOutcome = await this.writes.retry(key, log);
+    if (written.outcome === 'duplicate') await this.alreadyStored(key);
     if (written.outcome !== 'applied') return written.outcome;
     const { ref, judgeName } = key;
     this.logger.warn(
@@ -243,12 +267,16 @@ export class RunsService {
     return written.outcome;
   }
 
-  /** The judge refused the run as unsupported: requeued without spending a RETRY, not offered to that judge build again until the problem's data changes (the dispatcher reads `refusedBy`). A row every connected judge refused stays QU, visibly waiting for a judge that can grade it. */
+  /**
+   * A refusal spends no RETRY. A row that every connected judge refused stays
+   * QU, visibly waiting for a judge that can grade it.
+   */
   async refused(key: RunKey, refusal: Refusal): Promise<WriteOutcome> {
     const written = await this.writes.refuse(key, {
       ...refusal,
       dataVersion: this.refusedDataVersion(key.ref, refusal.dataVersion),
     });
+    if (written.outcome === 'duplicate') await this.alreadyStored(key);
     if (written.outcome !== 'applied') return written.outcome;
     const { ref } = key;
     this.logger.warn(
@@ -258,13 +286,17 @@ export class RunsService {
     return written.outcome;
   }
 
-  /** The judge could not run it for a transient reason (data not there yet, runtime missing, sandbox failure): requeued, held back by a growing backoff, no RETRY spent; IE once it has waited the whole deferral window. Logged with the reason, so a broken host shows up by name. */
+  /**
+   * A transient failure spends no RETRY. The row waits with a growing backoff,
+   * and the log names the judge, so a broken host shows up.
+   */
   async deferred(
     key: RunKey,
     reason: DeferralReason,
     log: string,
   ): Promise<WriteOutcome> {
     const written = await this.writes.defer(key, { reason, log });
+    if (written.outcome === 'duplicate') await this.alreadyStored(key);
     if (written.outcome !== 'applied') return written.outcome;
     const { ref, judgeName } = key;
     this.logger.warn(
@@ -275,7 +307,11 @@ export class RunsService {
     return written.outcome;
   }
 
-  /** The larger of the version the judge reports and the one its Assign carried: a judge with no stamp in the data dir reports 0, which would make every refusal stale and the row bounce once per resync tick. A run resumed after a bridge restart is not tracked, so the reported version stands. */
+  /**
+   * A judge with no stamp in the data dir reports 0, which would make its
+   * refusal stale at once. So the larger of this and the Assign's version is
+   * used.
+   */
   private refusedDataVersion(ref: AssignmentRef, reported: number): number {
     const tracked = this.tracked.get(ref.submissionId);
     return tracked?.generation === ref.generation
@@ -283,13 +319,19 @@ export class RunsService {
       : reported;
   }
 
-  private async renotify(key: RunKey): Promise<void> {
-    const subject = await this.submissions.gradedSubjectOf(
-      key.ref.submissionId,
-    );
-    if (subject)
-      await this.graded.enqueue(subject, {
-        jobId: gradedJobId(key.ref.submissionId, key.ref.generation),
+  /** A run still tracked was never announced: its write landed but the answer was lost. */
+  private async alreadyStored({ ref }: RunKey): Promise<void> {
+    const { submissionId, generation } = ref;
+    const stored = await this.submissions.storedResult(submissionId);
+    if (!stored || IN_FLIGHT_STATUSES.includes(stored.status)) return;
+    const isTracked = this.tracked.get(submissionId)?.generation === generation;
+    if (stored.status === 'QU') {
+      if (isTracked) this.requeued(submissionId);
+    } else if (isTracked)
+      await this.finished(stored.job, stored.status, generation);
+    else
+      await this.graded.enqueue(stored.job, {
+        jobId: gradedJobId(submissionId, generation),
       });
   }
 
@@ -299,7 +341,10 @@ export class RunsService {
     if (tracked) this.publish(tracked.subject, 'queued', 'QU');
   }
 
-  /** The graded job first (effects), then the `done` event; `generation` names the job (null: no run, the claim itself failed). */
+  /**
+   * The graded job first (effects), then the `done` event; `generation` names
+   * the job (null: no run, the claim itself failed).
+   */
   private async finished(
     job: SubmissionGradedJob | null,
     status: SubmissionStatus,
@@ -324,7 +369,10 @@ export class RunsService {
     if (tracked) this.publish(tracked.subject, type, status);
   }
 
-  /** Never awaited: a Redis stall must not hold up judge messages. One session handles one message at a time, so events of a submission cannot reorder. */
+  /**
+   * Never awaited: a Redis stall must not hold up judge messages. One session
+   * handles one message at a time, so events of a submission cannot reorder.
+   */
   private publish(
     subject: SubmissionGradedJob,
     type: SubmissionEventType,

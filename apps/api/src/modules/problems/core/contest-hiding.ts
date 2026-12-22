@@ -17,7 +17,10 @@ const NOTHING: ContestHiding = {
   problemIds: new Set(),
 };
 
-/** Contest editors (staff with `edit_all_contest`, authors and curators with `edit_own_contest`) keep seeing everything. */
+/**
+ * Contest editors (staff with `edit_all_contest`, authors and curators with
+ * `edit_own_contest`) keep seeing everything.
+ */
 export function contestHiding(
   principal: Principal | null,
   current: CurrentParticipation | null,

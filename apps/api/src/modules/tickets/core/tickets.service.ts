@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { UsersRepository } from '@libs/auth';
 import type { Principal } from '@libs/auth';
-import { AppError, Paginated } from '@libs/common';
+import { AppError, containsText, Paginated } from '@libs/common';
 import { TICKETS_PAGE_SIZE } from '@libs/community';
 import { uuidStr } from '@libs/database';
 import type { Ticket } from '@libs/database';
@@ -11,7 +11,6 @@ import { ContestsRepository } from '../../contests/core/contests.repository';
 import { CurrentContestService } from '../../contests/core/current-contest.service';
 import { ProblemAccess } from '../../problems/core/problem-access';
 import { ProblemsRepository } from '../../problems/core/problems.repository';
-import { diacriticInsensitivePattern } from '../../problems/core/vietnamese-fold';
 import type {
   TicketDetailResponse,
   TicketListItemResponse,
@@ -37,7 +36,10 @@ export class TicketsService {
     private readonly contests: ContestsRepository,
   ) {}
 
-  /** Legacy `TicketList`: `own` replaces the visibility rule (it is narrower), the rest narrows it; `open` filters both ways (`true` open only, `false` closed only, absent both). */
+  /**
+   * `own` replaces the visibility rule because it is narrower. `open` false
+   * lists closed tickets only.
+   */
   async list(
     principal: Principal,
     query: TicketListQueryDto,
@@ -59,18 +61,22 @@ export class TicketsService {
     return this.page(principal, query.page, allOf(clauses));
   }
 
-  /** The title holds the text (as the problem search reads it: no case, no accents), or the creator's username is the text. A scan of the title, fine at ticket volumes. */
+  /**
+   * The title contains the text, or the creator's username is the text. A scan
+   * of the title, fine at ticket volumes.
+   */
   private async matching(text: string): Promise<FilterQuery<Ticket>> {
-    const title = {
-      title: { $regex: diacriticInsensitivePattern(text), $options: 'i' },
-    };
+    const title = { title: containsText(text) };
     const creators = await this.idsOf([text]);
     return creators.length
       ? { $or: [title, { user: { $in: creators } }] }
       : title;
   }
 
-  /** Legacy `ProblemTicketListView`: editors see every ticket of the problem, other viewers of the problem their own; staff see all. */
+  /**
+   * Staff and problem editors see every ticket of the problem, and other
+   * viewers see their own.
+   */
   async problemList(
     principal: Principal,
     code: string,
@@ -78,7 +84,8 @@ export class TicketsService {
   ): Promise<Paginated<TicketListItemResponse>> {
     const problem = await this.problems.findForAccessByCode(code);
     const view = problem && ProblemAccess.accessView(problem);
-    // Legacy `is_editable_by` comes first: an editor in a contest that has not started still sees the list.
+    // Edit rights are checked first, so an editor who is in an unstarted
+    // contest still sees the list.
     const edits = view !== null && ProblemAccess.canEdit(principal, view);
     if (
       !view ||
@@ -106,7 +113,11 @@ export class TicketsService {
     );
   }
 
-  /** The tickets filed from a contest: all of them for its editors and staff, otherwise only the caller's own. 404 when the caller cannot see the contest. */
+  /**
+   * The tickets filed from a contest: all of them for its editors and staff,
+   * otherwise only the caller's own. 404 when the caller cannot see the
+   * contest.
+   */
   async contestList(
     principal: Principal,
     key: string,

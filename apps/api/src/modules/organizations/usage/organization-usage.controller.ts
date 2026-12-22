@@ -65,11 +65,10 @@ export class OrganizationUsageController {
    *
    * @remarks
    * Requires `judge.edit_all_organization` and a browser session (API tokens
-   * get 403). Sets the monthly credits cap, the
-   * monthly judging cap in milliseconds, the storage cap in bytes, or the
-   * unlimited flag; `null` clears a cap so the site default applies again,
-   * and omitted fields stay as they are. The change is logged. Returns the
-   * updated usage.
+   * get 403). Sets the monthly credits cap, the monthly judging cap in
+   * milliseconds, the storage cap in bytes, or the unlimited flag; `null`
+   * clears a cap so the site default applies again, and omitted fields stay as
+   * they are. The change is logged. Returns the updated usage.
    */
   @SessionOnly()
   @NoImpersonation()

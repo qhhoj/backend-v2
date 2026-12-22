@@ -29,10 +29,8 @@ const uniqueUserIds = (pairs: SimilarityPair[]): string[] => [
 ];
 
 /**
- * Reads the pairs of runs the caller may view. Seeing the run is not enough: a
- * contest editor may not see every problem of the contest. The list leaves out
- * pairs on problems the viewer cannot see, and the detail shows its sources
- * only when the source route (`SubmissionsService.viewable`) would show both.
+ * Seeing a run is not enough. Pairs on hidden problems are left out, and
+ * sources show only when the source route would show both.
  */
 @Injectable()
 export class SimilarityPairsService {

@@ -20,7 +20,10 @@ import { TicketsRepository } from '../core/tickets.repository';
 import type { TicketDocument } from '../core/tickets.repository';
 import { TicketEventsService } from '../streams/ticket-events.service';
 
-/** Legacy `TicketView.form_valid`: anyone who may read the ticket answers, closed or not, unless muted. */
+/**
+ * Anyone who may read the ticket can answer, even when it is closed, unless
+ * muted.
+ */
 @Injectable()
 export class TicketMessagesService {
   constructor(

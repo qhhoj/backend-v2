@@ -18,7 +18,10 @@ import {
 } from './dto/feed-key.dto';
 import { FeedKeysService } from './feed-keys.service';
 
-/** Credential routes: a leaked API token or an impersonating admin must not mint, revoke or release (decisions.md). */
+/**
+ * These routes need a session, so that a leaked API token or an impersonating
+ * admin cannot create, revoke or release a feed key.
+ */
 @ApiTags('Contest editing')
 @Controller('api/internal/contests/:key/feed-key')
 export class FeedKeysController {

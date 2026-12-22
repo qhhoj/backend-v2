@@ -7,7 +7,9 @@ const UUID = MongooseSchema.Types.UUID;
 export const TICKET_LINK_TYPES = ['problem', 'general', 'contest'] as const;
 export type TicketLinkType = (typeof TICKET_LINK_TYPES)[number];
 
-/** Legacy generic foreign key: a problem by id, or a `generalIssues` row; new: a contest by id (a question to its organisers). */
+/**
+ * What a ticket is about: a problem, a `generalIssues` row or a contest, by id.
+ */
 @Schema({ _id: false })
 export class TicketLinkRef {
   @Prop({ type: String, required: true, enum: [...TICKET_LINK_TYPES] })
@@ -16,7 +18,6 @@ export class TicketLinkRef {
 }
 export const TicketLinkRefSchema = SchemaFactory.createForClass(TicketLinkRef);
 
-/** Legacy `TicketMessage`, embedded. */
 @Schema({ id: false })
 export class TicketMessage {
   @IdProp() _id!: string;
@@ -59,11 +60,14 @@ export class Ticket {
   @Prop({ required: true, maxlength: 100 }) title!: string;
   @Prop({ type: UUID, required: true }) user!: string;
   @Prop({ type: [UUID], default: [] }) assignees!: string[];
-  /** Notes of assignees and staff; read by every reader of the ticket, edited by assignees and `change_ticket` holders. */
+  /** Private to assignees and `change_ticket` holders: only they read or edit it. */
   @Prop({ default: '' }) notes!: string;
   @Prop({ type: TicketLinkRefSchema, required: true })
   linkedItem!: TicketLinkRef;
-  /** The contest the ticket was filed from (a question to its organisers, or a problem ticket by one of its contestants); its editors read it. */
+  /**
+   * The contest the ticket was filed from (a question to its organisers, or a
+   * problem ticket by one of its contestants); its editors read it.
+   */
   @Prop({ type: UUID, default: null }) contest!: string | null;
   /** A "good" ticket: worth 10 contribution points to its creator. */
   @Prop({ default: false }) isContributive!: boolean;
@@ -74,7 +78,10 @@ export class Ticket {
   /** Denormalized so lists never load `messages`. */
   @Prop({ default: 0 }) messageCount!: number;
   @Prop({ type: Date, default: () => new Date() }) lastMessageAt!: Date;
-  /** The newest 200 state changes, oldest first (every `$push` slices to 200, so a full timeline never refuses a change). */
+  /**
+   * The newest 200 state changes, oldest first (every `$push` slices to 200, so
+   * a full timeline never refuses a change).
+   */
   @Prop({ type: [TicketTimelineEventSchema], default: [] })
   events!: TicketTimelineEvent[];
   /** Whether the newest message came from a `change_ticket` holder; stored because staff status changes over time. */

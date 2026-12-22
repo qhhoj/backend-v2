@@ -30,7 +30,11 @@ const judgesAtEnd = (contest: FinalJudgeTarget): boolean =>
 const delayUntil = (endTime: Date, now: number): number =>
   Math.max(0, endTime.getTime() - now);
 
-/** After a create or an edit: the previous end's job goes, the new end's comes (delay 0 once past). Best effort: a failed removal is logged and the new job is still added (the old job finds a moved end and does nothing), and the minute sweep judges any ended contest whose job was lost. */
+/**
+ * Removing the old job is best effort, because a stale job sees the moved end
+ * and does nothing. The minute sweep judges any ended contest whose job was
+ * lost.
+ */
 export async function rescheduleFinalJudge(
   finalJudges: JobProducer<ContestFinalJudgeJob>,
   change: { previous: FinalJudgeTarget | null; next: FinalJudgeTarget },
@@ -56,7 +60,10 @@ export async function rescheduleFinalJudge(
     );
 }
 
-/** Like `rescheduleFinalJudge`, for the automatic publish: the old job finds a moved end or a cleared switch and does nothing, and the minute sweep publishes any ended contest whose job was lost. */
+/**
+ * Like `rescheduleFinalJudge`, for the automatic publish. A stale job does
+ * nothing, and the minute sweep covers a lost one.
+ */
 export async function reschedulePublish(
   publishes: JobProducer<ContestPublishJob>,
   change: { previous: PublishTarget | null; next: PublishTarget },

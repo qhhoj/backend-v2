@@ -31,10 +31,17 @@ const lockKey = (id: string) => `chunked-upload:${id}:lock`;
 const userKey = (userId: string) => `chunked-upload:user:${userId}`;
 const heldChargeKey = (id: string) => `chunked-upload:${id}:charge`;
 const HELD_CHARGES_KEY = 'chunked-upload:held-charges';
-/** A held charge outlives its session this long: the hourly sweep settles it well before, and it is gone before its refund claim (7 days from the write, which starts at most 24 h before the session's expiry). */
+/**
+ * A held charge outlives its session, so that the hourly sweep can settle it.
+ * It must expire before its refund claim does.
+ */
 const HELD_CHARGE_GRACE_MS = 6 * 24 * 60 * 60 * 1000;
 
-/** A charge a complete spent for its write: `claim` makes giving it back happen once; `upload` lets the sweep check the write finished after the session is gone. */
+/**
+ * A charge a complete spent for its write: `claim` makes giving it back happen
+ * once; `upload` lets the sweep check the write finished after the session is
+ * gone.
+ */
 export interface HeldCharge {
   claim: string;
   spent: SpentCharge;
@@ -53,7 +60,11 @@ const toSession = (fields: Record<string, string>): UploadSession => ({
   completed: fields.completed === 'true',
 });
 
-/** Upload sessions in Redis, each key expiring with the session: the fields, the set of received chunk indexes, and per user the open session ids (scored by expiry). */
+/**
+ * Upload sessions in Redis, each key expiring with the session: the fields, the
+ * set of received chunk indexes, and per user the open session ids (scored by
+ * expiry).
+ */
 @Injectable()
 export class UploadSessionsStore {
   constructor(@Inject(REDIS) private readonly redis: Redis) {}
@@ -153,7 +164,10 @@ export class UploadSessionsStore {
     );
   }
 
-  /** Kept until it expires so a complete retried after a lost answer finds it; it no longer counts among the user's open sessions. The expiry is set again, so a key that was gone meanwhile is not recreated forever (a past expiry deletes it at once). */
+  /**
+   * Kept until expiry, so that a retried complete finds it. The expiry is set
+   * again, so that a vanished key is not recreated without one.
+   */
   async markCompleted(session: UploadSession): Promise<void> {
     await execOrThrow(
       this.redis
@@ -164,7 +178,11 @@ export class UploadSessionsStore {
     );
   }
 
-  /** Held while complete's write runs, in its own key that outlives the session by `HELD_CHARGE_GRACE_MS`, so the sweep can still give it back once the session expired; listed in one set for the sweep. */
+  /**
+   * Held while complete's write runs, in its own key that outlives the session
+   * by `HELD_CHARGE_GRACE_MS`, so the sweep can still give it back once the
+   * session expired; listed in one set for the sweep.
+   */
   async holdCharge(
     session: Pick<UploadSession, 'id' | 'expiresAt'>,
     charge: HeldCharge,

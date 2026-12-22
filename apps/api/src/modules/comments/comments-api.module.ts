@@ -57,11 +57,6 @@ import { CommentVotesService } from './votes/comment-votes.service';
     CommentReportsService,
     RateLimitService,
   ],
-  exports: [
-    CommentsRepository,
-    CommentPagesService,
-    CommentsService,
-    RecentCommentsService,
-  ],
+  exports: [CommentsRepository, CommentsService, RecentCommentsService],
 })
 export class CommentsApiModule {}

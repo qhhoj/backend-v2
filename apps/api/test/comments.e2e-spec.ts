@@ -323,6 +323,53 @@ describe('comment preview, post blocks, hidden listings, delete, reports, locate
         .lean();
       expect(deleteRow?.changes.body.before).toBe('edited text');
     });
+
+    it('keeps the comment as it was when its history cannot be written', async () => {
+      const { user: author, session } = await person();
+      const page = await createPost(api);
+      const comment = await blogComment(page._id, author._id, {
+        body: 'only copy',
+      });
+      const append = jest
+        .spyOn(RevisionsRepository.prototype, 'append')
+        .mockRejectedValueOnce(new Error('history is down'));
+      await remove(comment._id, session).expect(500);
+      append.mockRestore();
+      expect(await api.comments.findById(comment._id).lean()).toMatchObject({
+        body: 'only copy',
+        deletedAt: null,
+      });
+      await remove(comment._id, session).expect(200);
+    });
+
+    it('keeps the text of an edit that lands just before the delete', async () => {
+      const { user: author, session } = await person();
+      const { session: moderator } = await person(MODERATOR);
+      const page = await createPost(api);
+      const comment = await blogComment(page._id, author._id, {
+        body: 'first text',
+      });
+      const comments = api.app.get(CommentsRepository);
+      const softDelete = comments.softDelete.bind(comments);
+      const deleting = jest
+        .spyOn(comments, 'softDelete')
+        .mockImplementationOnce(async (...args) => {
+          await api.comments.updateOne(
+            { _id: comment._id },
+            { $set: { body: 'late edit' } },
+          );
+          return softDelete(...args);
+        });
+      await remove(comment._id, session).expect(200);
+      deleting.mockRestore();
+      const history = dataOf<CommentRevisionResponse[]>(
+        await authed(
+          api.http().get(commentUrl(comment._id, '/revisions')),
+          moderator,
+        ).expect(200),
+      );
+      expect(history.map((row) => row.before)).toEqual(['late edit']);
+    });
   });
 
   describe('moderation history', () => {
@@ -395,7 +442,10 @@ describe('comment preview, post blocks, hidden listings, delete, reports, locate
       await report(comment._id, session, { reason: 'abuse' })
         .expect(409)
         .expect(errorCode('conflict'));
-      await report(comment._id, second, { reason: 'offTopic' }).expect(204);
+      await report(comment._id, second, {
+        reason: 'offTopic',
+        note: null,
+      }).expect(204);
 
       await authed(
         api.http().get('/api/internal/comments/reports'),
@@ -408,6 +458,7 @@ describe('comment preview, post blocks, hidden listings, delete, reports, locate
         page: { type: 'blog', key: page._id },
         reporterCount: 2,
       });
+      expect(item?.reports.map((entry) => entry.note)).toEqual(['ads', '']);
       expect(item?.reports[0]).toMatchObject({
         reporter: { id: reporter._id },
         reason: 'spam',
@@ -830,7 +881,7 @@ describe('comment votes and moderation', () => {
     const plain = await createComment(api, {
       page: at,
       author: other._id,
-      body: 'cheap trick',
+      body: 'cheap trick, mẹo rẻ tiền',
     });
     await createComment(api, {
       page: { type: 'blog', id: draft._id },
@@ -845,6 +896,7 @@ describe('comment votes and moderation', () => {
         ).expect(200),
       ).map((item) => item.comment.id);
     expect(await search('search=cheap')).toEqual([plain._id, spam._id]);
+    expect(await search('search=re%20tien')).toEqual([plain._id]);
     expect(await search('search=cheap&state=hidden')).toEqual([spam._id]);
     expect(await search(`author=${author.username}`)).toEqual([spam._id]);
     expect(await search('author=nobody-here')).toEqual([]);

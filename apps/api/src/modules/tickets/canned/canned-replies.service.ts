@@ -28,7 +28,10 @@ export class CannedRepliesService {
     );
   }
 
-  /** Refuses past `TICKET_CANNED_REPLIES_MAX`; two creates that race past the check can both insert, so the cap is soft by that margin. */
+  /**
+   * Refuses past `TICKET_CANNED_REPLIES_MAX`; two creates that race past the
+   * check can both insert, so the cap is soft by that margin.
+   */
   async create(
     userId: string,
     dto: CreateCannedReplyDto,

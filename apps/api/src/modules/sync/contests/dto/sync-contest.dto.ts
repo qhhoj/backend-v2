@@ -36,7 +36,12 @@ export class SyncProblemDto {
   @IsOptional() @IsBoolean() partial?: boolean;
 }
 
-/** Everything a sync client may set. There is deliberately no visibility, privacy, organization, author, access-code or rating field: the global pipe refuses unknown fields, so "never public" holds by construction. A `PUT` replaces: an omitted optional field returns to its default. */
+/**
+ * Everything a sync client may set. There is deliberately no visibility,
+ * privacy, organization, author, access-code or rating field: the global pipe
+ * refuses unknown fields, so "never public" holds by construction. A `PUT`
+ * replaces: an omitted optional field returns to its default.
+ */
 export class SyncContestDto {
   /** Contest name, 1-100 characters. */
   @IsString() @Length(1, 100) name!: string;
@@ -53,7 +58,6 @@ export class SyncContestDto {
   @IsOptional() @IsInt() @Min(1) timeLimit?: number;
   /** Minutes before the end during which the scoreboard is frozen. */
   @IsOptional() @IsInt() @Min(0) frozenLastMinutes?: number;
-  // An alias of a union, so spelled out with the SDK's shared enum name (SDK R3).
   /** The scoring format; `default` when omitted. */
   @ApiPropertyOptional({
     enum: CONTEST_FORMAT_NAMES,

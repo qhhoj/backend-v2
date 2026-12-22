@@ -46,7 +46,10 @@ export class SimilarityGroupResponse {
   truncated!: boolean;
   /** Pairs found in this group. */
   pairCount!: number;
-  /** Pairs of two users at or above `limits.minPercent` left out by the `maxPairs` cap; above 0, the list is incomplete. */
+  /**
+   * Pairs of two users at or above `limits.minPercent` left out by the
+   * `maxPairs` cap; above 0, the list is incomplete.
+   */
   droppedByCap!: number;
   /** The engine failed on this group alone: it has no pairs, the rest of the run completed. */
   failed!: boolean;

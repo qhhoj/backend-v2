@@ -50,12 +50,13 @@ grant_read() { # <user> <tree>...: a read ACL for user on each owner-only tree u
   id "$user" >/dev/null 2>&1 || return 0
   command -v setfacl >/dev/null || die "the $user user exists but setfacl is missing: apt install acl"
   for tree in "$@"; do paths+=("$ROOT/srv/qhhoj/$tree"); done
+  setfacl -m "u:$user:--x" "$ROOT/srv/qhhoj" # the trees sit below a 2750 directory whose group the user is not in
   setfacl -R -m "u:$user:rX" -m "d:u:$user:rX" "${paths[@]}"
 }
 
 grant_reads() {
   grant_read qhhoj-judge problem-data # the local judge (judge-v2 DEPLOY.md); remote judges read the NFS export
-  grant_read qhhoj-pull problem-data contest-data user-data # the laptop pull (RUNBOOK "Pull copy" step 6)
+  grant_read qhhoj-pull problem-data contest-data user-data # the laptop pull (RUNBOOK "Pull copy")
 }
 
 install_files() {

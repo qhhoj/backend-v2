@@ -8,14 +8,20 @@ export interface CsvLimits {
   fieldLength: number;
 }
 
-/** A spreadsheet runs a cell that starts with one of these as a formula, even after leading whitespace (some importers trim first). */
+/**
+ * A spreadsheet runs a cell that starts with one of these as a formula, even
+ * after leading whitespace (some importers trim first).
+ */
 const FORMULA_START = /^\s*[=+\-@]|^[\t\r]/;
 
 /** RFC 4180 quoting. */
 const csvQuote = (text: string): string =>
   /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 
-/** One CSV cell: a text cell starting with a formula character gets a `'` before the quoting; numbers and booleans are written as they are, null as empty. */
+/**
+ * One CSV cell: a text cell starting with a formula character gets a `'` before
+ * the quoting; numbers and booleans are written as they are, null as empty.
+ */
 export function csvCell(value: string | number | boolean | null): string {
   if (typeof value !== 'string') return value === null ? '' : String(value);
   return csvQuote(FORMULA_START.test(value) ? `'${value}` : value);
@@ -56,7 +62,10 @@ class CsvRecordReader {
     return this.finishedRecords;
   }
 
-  /** Returns how many characters it consumed (the length). Inside quotes: `""` is one quote, a lone `"` closes the quotes. */
+  /**
+   * Returns how many characters it consumed (the length). Inside quotes: `""`
+   * is one quote, a lone `"` closes the quotes.
+   */
   private consumeQuoted(text: string, index: number): number {
     const char = text[index];
     if (char !== '"') {
@@ -71,7 +80,10 @@ class CsvRecordReader {
     return 1;
   }
 
-  /** Returns how many characters it consumed (the length). Outside quotes: `"` opens an empty field's quotes, `,` ends a field, LF or CRLF ends a record. */
+  /**
+   * Returns how many characters it consumed (the length). Outside quotes: `"`
+   * opens an empty field's quotes, `,` ends a field, LF or CRLF ends a record.
+   */
   private consumePlain(text: string, index: number): number {
     const char = text[index];
     if (char === '"' && this.field === '') {
@@ -119,7 +131,10 @@ class CsvRecordReader {
   }
 }
 
-/** The records of a CSV text: quotes honoured, the row, column and field caps of `limits`, a leading byte order mark dropped. The byte cap is the caller's. */
+/**
+ * The records of a CSV text: quotes honoured, the row, column and field caps of
+ * `limits`, a leading byte order mark dropped. The byte cap is the caller's.
+ */
 export const readCsv = (text: string, limits: CsvLimits): string[][] =>
   CsvRecordReader.readAll(
     text.startsWith(BYTE_ORDER_MARK) ? text.slice(1) : text,

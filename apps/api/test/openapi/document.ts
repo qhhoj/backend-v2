@@ -53,8 +53,8 @@ export function collectControllers(
 let cached: Promise<OpenAPIObject> | undefined;
 
 /**
- * The document `GET /api/internal/openapi.json` serves, built from the controllers alone: their providers are
- * stubs, so no server listens and no database or Redis connects. Shared between specs: do not mutate it.
+ * The OpenAPI document, built from the controllers with stub providers, so
+ * nothing listens or connects. Tests share it, so do not change it.
  */
 export function loadDocument(): Promise<OpenAPIObject> {
   cached ??= buildDocument();

@@ -32,7 +32,7 @@ export class ContestParticipation {
   @Prop({ type: Mixed, default: () => ({}), validate: PLAIN_OBJECT })
   frozenFormatData!: Record<string, unknown>;
   @Prop({ default: false }) isDisqualified!: boolean;
-  /** Registered and not joined yet (legacy: `real_start` 1970-01-01). */
+  /** Registered but not joined yet. */
   @Prop({ default: false }) isRegistered!: boolean;
   /** When the user accepted the contest rules for this participation; null: none were asked. */
   @Prop({ type: Date, default: null }) rulesAcceptedAt!: Date | null;

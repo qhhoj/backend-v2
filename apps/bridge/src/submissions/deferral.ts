@@ -16,7 +16,11 @@ const DEFERRAL_OF: ReadonlyMap<RetryReason, DeferralReason> = new Map([
 export const deferralReasonOf = (reason: RetryReason): DeferralReason | null =>
   DEFERRAL_OF.get(reason) ?? null;
 
-/** How far a backoff may stray either way: a data save during a contest defers every queued row of the problem at once, and they must not all come due together. */
+/**
+ * How far a backoff may stray either way: a data save during a contest defers
+ * every queued row of the problem at once, and they must not all come due
+ * together.
+ */
 const BACKOFF_JITTER = 0.2;
 
 const jittered = (ms: number): number =>
@@ -35,7 +39,11 @@ export type DeferralTimings = Pick<
   'deferralBackoffMs' | 'deferralMaxBackoffMs' | 'deferralWindowMs'
 >;
 
-/** The row's wait after one more transient RETRY at `now`: counted from the first one, backed off ×2 each time up to the cap (±20%); null once the window or `MAX_DEFERRALS` is reached (the row ends IE). */
+/**
+ * The row's wait after one more transient RETRY at `now`: counted from the
+ * first one, backed off ×2 each time up to the cap (±20%); null once the window
+ * or `MAX_DEFERRALS` is reached (the row ends IE).
+ */
 export function nextDeferral(
   previous: JudgeDeferral | null,
   reason: DeferralReason,

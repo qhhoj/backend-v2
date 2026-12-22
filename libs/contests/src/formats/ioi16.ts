@@ -20,11 +20,14 @@ import {
 
 export interface Ioi16Config {
   [key: string]: boolean;
-  /** Only shows solve times; scoring ignores it (legacy). */
+  /** Has no effect, because this format has no times. Stored contests carry it. */
   cumtime: boolean;
 }
 
-/** Legacy `get_best_subtask_point` for one submission: per batch the smallest case points. Each case outside batches (batch null or 0) is its own key (`case-<index>`), not pooled under one minimum as legacy did: the divisors count every plain case the run awards. */
+/**
+ * Each case outside a batch gets its own key, because the divisors count every
+ * plain case.
+ */
 export function batchMinima(
   cases: readonly { points: number; batch: number | null }[],
 ): Record<string, number> {
@@ -44,7 +47,10 @@ interface DataCase {
   isPretest?: boolean;
 }
 
-/** Legacy `points_scaling_factor` walk (`judge/models/contest.py`): every batch start (`S`) and every plain case outside batches adds its points; a full run's divisor leaves out the plain pretest cases. */
+/**
+ * Adds the points of each batch start and each plain case. A full run's divisor
+ * leaves out the plain pretests.
+ */
 function batchAndPlainPoints(
   cases: readonly DataCase[],
   withPlainPretests: boolean,
@@ -62,19 +68,29 @@ function batchAndPlainPoints(
   return total;
 }
 
-/** The divisor of a full run: it grades the pretests first with a plain pretest case worth 0 (judge-v2 `Pass::FullRunPretest`, decision 185), so only batches and plain test cases count. */
+/**
+ * The divisor of a full run. The judge grades a plain pretest case at 0 there
+ * (`Pass::FullRunPretest` in judge-v2), so only batches and plain test cases
+ * count.
+ */
 export const dataPoints = (cases: readonly DataCase[]): number =>
   batchAndPlainPoints(cases, false);
 
-/** Legacy `points_scaling_factor` divisor, plain pretests included: the divisor of a pretest-only run (`runPretestsOnly` and the problem's `isPretested`), as legacy ioi16 scaled every run. */
+/** The divisor of a pretest-only run, which includes the plain pretests. */
 export const allDataPoints = (cases: readonly DataCase[]): number =>
   batchAndPlainPoints(cases, true);
 
-/** A row's batch points count only once its run graded every case (D); an AB, IE or in-flight run may have stopped inside a batch. */
+/**
+ * A row's batch points count only once its run graded every case (D); an AB, IE
+ * or in-flight run may have stopped inside a batch.
+ */
 const gradedBatchPoints = (scored: ScoringRow): Record<string, number> =>
   scored.status === 'D' ? (scored.batchPoints ?? {}) : {};
 
-/** Per batch the best across the rows of one kind of run (pretest-only or full): their batch keys overlap but their divisors differ. */
+/**
+ * Per batch the best across the rows of one kind of run (pretest-only or full):
+ * their batch keys overlap but their divisors differ.
+ */
 function bestBatches(
   problemRows: readonly ScoringRow[],
   isPretestRun: boolean,
@@ -87,7 +103,10 @@ function bestBatches(
   return Object.values(best);
 }
 
-/** Best batches scaled to the contest points and rounded as a submission's points are: only every point the run awards gives exactly the contest points ("solved"), never more; short of them the cell stays below (`partialPoints`). A run kind that awards nothing scores 0. */
+/**
+ * Only all of the run's points give exactly the contest points, which counts as
+ * solved. A partial result stays below them even after rounding.
+ */
 function scaledPoints(
   batches: readonly number[],
   divisor: number,
@@ -104,7 +123,11 @@ function scaledPoints(
   return partialPoints(points, problemPoints);
 }
 
-/** One problem's cell: the better of its full runs (over `dataPoints`) and its pretest-only runs (over `allDataPoints`, so a pretest-only pass shows the pretests' share, as legacy), each the per-batch best. A problem with no case points at all (externally judged) takes its best submission's points, as the other formats do. */
+/**
+ * Takes the better of full and pretest-only runs, so that a pretest-only pass
+ * shows the pretests' share. A problem with no case points takes its best
+ * submission's points.
+ */
 function problemPoints(
   problemRows: readonly ScoringRow[],
   problem: ScoringProblem | undefined,
@@ -119,7 +142,10 @@ function problemPoints(
   );
 }
 
-/** Legacy `IOIContestFormat` (key `ioi16`): per batch the best across the participation's submissions, scaled by the contest points over the run's divisor (full and pretest-only runs apart); no times. A problem without data points scores its best submission (legacy divided by zero). */
+/**
+ * Per batch, the best across all submissions, scaled to the contest points.
+ * There are no times.
+ */
 export const ioi16Format: ContestFormat<Ioi16Config> = {
   parseConfig: (raw) => parseKnownConfig<Ioi16Config>(raw, { cumtime: false }),
   score(rows, _config, context) {
@@ -140,6 +166,5 @@ export const ioi16Format: ContestFormat<Ioi16Config> = {
       formatData,
     });
   },
-  firstSolveTime: (cell, config) =>
-    config.cumtime ? (cell.time as number) : null,
+  firstSolveTime: () => null,
 };

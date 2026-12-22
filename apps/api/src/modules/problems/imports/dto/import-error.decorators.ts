@@ -2,7 +2,11 @@ import { applyDecorators } from '@nestjs/common';
 import { ApiProperty } from '@nestjs/swagger';
 import { POLYGON_IMPORT_ERROR_CODES } from '@libs/problems';
 
-/** Why an import or sync failed, as the code the UI translates (`PolygonImportErrorCode`); null when it did not fail, and on failures recorded before codes. */
+/**
+ * Why an import or sync failed, as the code the UI translates
+ * (`PolygonImportErrorCode`); null when it did not fail, and on failures
+ * recorded before codes.
+ */
 export const ApiImportErrorCode = () =>
   applyDecorators(
     ApiProperty({
@@ -12,7 +16,11 @@ export const ApiImportErrorCode = () =>
     }),
   );
 
-/** What the error text interpolates: `{count, limit}`, `{languages}`, `{language}`, `{usedBytes, limitBytes, neededBytes}`; null with no error code. */
+/**
+ * What the error text interpolates: `{count, limit}`, `{languages}`,
+ * `{language}`, `{usedBytes, limitBytes, neededBytes}`; null with no error
+ * code.
+ */
 export const ApiImportErrorParams = () =>
   applyDecorators(
     ApiProperty({

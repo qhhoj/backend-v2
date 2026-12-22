@@ -5,7 +5,10 @@ import { USER_ACTIVITY_RETENTION_SECONDS } from './user-activity.schema';
 
 const UUID = MongooseSchema.Types.UUID;
 
-/** Legacy `UserSession` as an activity summary per visitor (`sessionKey` is a hash, see `activitySessionKey`); upserted by the activity flush. */
+/**
+ * An activity summary per visitor, upserted by the activity flush. `sessionKey`
+ * is a hash, see `activitySessionKey`.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'userSessions' })
 export class UserSession {
   @IdProp() _id!: string;

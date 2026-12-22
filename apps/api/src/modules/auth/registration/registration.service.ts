@@ -1,9 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
-  passwordProblems,
+  passwordIssues,
   Passwords,
-  PWNED_PASSWORD_PROBLEM,
   PwnedPasswordService,
   sha256,
   unusablePassword,
@@ -30,7 +29,9 @@ import type { ActivationResponse } from './dto/activation.response';
 import { MemberAdmission } from '../../organizations/core/member-admission.service';
 import { OrganizationPointsService } from '../../organizations/core/organization-points.service';
 import { OrganizationsRepository } from '../../organizations/core/organizations.repository';
+import { EMAIL_TAKEN } from '../../accounts/email';
 import { withEmailLock } from '../../accounts/email-lock';
+import { USERNAME_TAKEN } from '../../accounts/username';
 import { ACTIVATION_DAYS, ActivationService } from './activation.service';
 import type { RegisterDto } from './dto/register.dto';
 import {
@@ -74,7 +75,10 @@ export class RegistrationService {
     );
   }
 
-  /** Runs a signup under the per-IP budget and the per-email lock; every signup path (password, social) goes through here. */
+  /**
+   * Runs a signup under the per-IP budget and the per-email lock; every signup
+   * path (password, social) goes through here.
+   */
   async withRegistrationSlot<Result>(
     email: string,
     ip: string,
@@ -94,7 +98,10 @@ export class RegistrationService {
     );
   }
 
-  /** Username/email uniqueness and password policy; throws `validation_failed` with per-field messages. Call under `withRegistrationSlot`. */
+  /**
+   * Username/email uniqueness and password policy; throws `validation_failed`
+   * with per-field messages. Call under `withRegistrationSlot`.
+   */
   async assertRegistrable({
     username,
     email,
@@ -104,17 +111,9 @@ export class RegistrationService {
   }: RegisterDto): Promise<void> {
     const issues: FieldIssue[] = [];
     if (await this.isTaken(() => this.users.findByUsername(username)))
-      issues.push({
-        field: 'username',
-        code: 'username_taken',
-        message: 'Username is taken.',
-      });
+      issues.push(USERNAME_TAKEN);
     if (await this.isTaken(() => this.users.findByEmail(email)))
-      issues.push({
-        field: 'email',
-        code: 'email_taken',
-        message: 'Email is already registered.',
-      });
+      issues.push(EMAIL_TAKEN);
     if (languageId && !(await this.languages.exists({ _id: languageId })))
       issues.push({
         field: 'languageId',
@@ -124,17 +123,23 @@ export class RegistrationService {
     const organizationIssue =
       organizationId && (await this.organizationIssue(organizationId));
     if (organizationIssue) issues.push(organizationIssue);
-    const problems = passwordProblems(password, { username, email });
-    if (await this.pwned.isPwned(password))
-      problems.push(PWNED_PASSWORD_PROBLEM);
     issues.push(
-      ...problems.map((problem) => ({ field: 'password', ...problem })),
+      ...(await passwordIssues(
+        this.pwned,
+        password,
+        { username, email },
+        'password',
+      )),
     );
     if (issues.length)
       throw new ValidationFailedError('Registration rejected', issues);
   }
 
-  /** Unknown, private, unlisted or deleted, or already at `slots`. The `slots` check here only answers early (a social signup has not spent its token yet); the insert re-checks it under the member lock. */
+  /**
+   * Unknown, private, unlisted or deleted, or already at `slots`. The `slots`
+   * check here only answers early; the insert re-checks it under the member
+   * lock.
+   */
   private async organizationIssue(
     organizationId: string,
   ): Promise<FieldIssue | null> {
@@ -183,7 +188,7 @@ export class RegistrationService {
     await this.announceMembership(user);
   }
 
-  /** The optional signup choices as user fields; no language chosen means C++17 (owner decision 2026-10-18). */
+  /** With no language chosen, the default is C++17. */
   async profileFields({
     languageId,
     organizationId,
@@ -225,7 +230,10 @@ export class RegistrationService {
     );
   }
 
-  /** Whether any match blocks registration; abandoned signups are reclaimed one by one and the lookup repeated, since legacy data can hold several matches. */
+  /**
+   * Abandoned signups are deleted and the lookup repeats, because imported data
+   * can hold several matches.
+   */
   private async isTaken(
     find: () => Promise<UserDocument | null>,
   ): Promise<boolean> {
@@ -258,7 +266,8 @@ export class RegistrationService {
     }
   }
 
-  /** Single-use: the key is consumed atomically, and only unexpired keys issued at the user's current credential epoch match. Activation proves the mailbox, not a password chosen before it: such a password is voided in the activating write (`UsersRepository.activate`), and the owner is mailed a reset link to set one (`passwordResetSent`; `passwordVoided` is true whenever the password was voided, mail or not; a mail that fails is logged, and the owner can ask for a link with the reset form). */
+  /** Activation proves the mailbox, not a password chosen before it: that one is voided and the owner is mailed a reset
+   *  link. A failed mail is only logged: the reset form sends another. */
   async activate(key: string): Promise<ActivationResponse> {
     const record = await this.activationKeys
       .findOneAndDelete({
@@ -292,7 +301,10 @@ export class RegistrationService {
     }
   }
 
-  /** Hashes the password (queued under the client `ip`) and inserts the user; a username that lost a race maps to the same error as the up-front check. */
+  /**
+   * Hashes the password (queued under the client `ip`) and inserts the user; a
+   * username that lost a race maps to the same error as the up-front check.
+   */
   async createUser(
     {
       password,
@@ -313,21 +325,9 @@ export class RegistrationService {
           409,
           'This social account is already linked',
         );
-      if (isDuplicateKey(error, 'email'))
-        throw new ValidationFailedError('Registration rejected', [
-          {
-            field: 'email',
-            code: 'email_taken',
-            message: 'Email is already registered.',
-          },
-        ]);
       if (isDuplicateKey(error))
         throw new ValidationFailedError('Registration rejected', [
-          {
-            field: 'username',
-            code: 'username_taken',
-            message: 'Username is taken.',
-          },
+          USERNAME_TAKEN,
         ]);
       throw error;
     }

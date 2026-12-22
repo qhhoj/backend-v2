@@ -23,6 +23,7 @@ import {
   gradedJobOf,
   requiredJudgeFeatures,
 } from '@libs/judging';
+import type { SubmissionStatus } from '@libs/database';
 import type { SubmissionGradedJob } from '@libs/judging';
 import type { AssignmentRef } from '@libs/judge-proto';
 import type { QueuedSubmission } from '../dispatch/slots';
@@ -52,7 +53,10 @@ interface JudgedProblem {
 }
 /** The IE message of a claimed row whose problem, source or uploaded file is gone. */
 const MISSING_DATA_MESSAGE = 'Submission data is missing';
-/** What a reconnecting judge's held run resumes from: the stored seq and its deadline budget, null when the row cannot give one (the problem is gone, or its Started was stored before the case count was kept). */
+/**
+ * Null `budget` when the problem is gone or the case count of a Started was not
+ * stored.
+ */
 export interface ResumableRun {
   seq: number;
   budget: RunBudget | null;
@@ -68,7 +72,10 @@ export type RunClaimOutcome =
   | { request: AssignRequest; subject: SubmissionGradedJob }
   | { failed: SubmissionGradedJob };
 
-/** Back to the queue with partial results dropped; the `$set` of every requeue and reset-in-flight write. A transient wait (`deferral`) starts over: the next attempt is a new one, and only a transient RETRY (which sets it again) keeps it. */
+/**
+ * The `$set` of every requeue and reset. A deferral is cleared, and only a
+ * transient RETRY sets it again.
+ */
 export const REQUEUE_RESET = {
   status: 'QU',
   judgedOn: null,
@@ -101,7 +108,7 @@ interface JudgingInputs {
     | 'mirrorRoot'
   >;
   source: string;
-  language: Pick<Language, 'fileOnly' | 'fileSizeLimit'> | null;
+  language: Pick<Language, 'fileOnly'> | null;
   contestMeta: ContestMeta | undefined;
 }
 
@@ -111,7 +118,10 @@ interface JudgedData {
   dataVersion: number;
 }
 
-/** What a claimed run adds to `JudgingInputs`: the judged data read at the claim, so a rename while the row was queued reaches the Assign. */
+/**
+ * What a claimed run adds to `JudgingInputs`: the judged data read at the
+ * claim, so a rename while the row was queued reaches the Assign.
+ */
 interface RunInputs extends JudgingInputs, JudgedData {
   fileOnly: boolean;
   sourceSize: number;
@@ -129,7 +139,11 @@ const languageLimitOf = (
 /** `PROBLEM_LIMITS.memoryLimit.min` is 0; isolate needs a positive `--cg-mem`. */
 const MIN_MEMORY_LIMIT_KIB = 1024;
 
-/** The Assign for a claimed run: limits (a per-language override wins; memory at least 1 MiB), the data version, the source or its file, short-circuiting for non-partial problems (not in a contest whose format scores every case). Pure. */
+/**
+ * Short-circuits only non-partial problems, and not in a contest whose format
+ * scores every case. Memory is at least 1 MiB, because isolate needs a positive
+ * limit.
+ */
 function assignRequest(
   queued: QueuedSubmission,
   submission: ClaimedSubmission,
@@ -166,15 +180,25 @@ const IN_FLIGHT = { $in: [...IN_FLIGHT_STATUSES] };
 
 /** What a contest submission adds to dispatch and to the judge's request. */
 export interface ContestMeta {
-  /** Live and spectating rows only (legacy `judge_submission`). */
+  /** Filled for live and spectating rows only. */
   bannedJudges: string[];
-  /** The contest's current `runPretestsOnly` and the problem's `isPretested` (legacy recomputed it on every judge, so a rejudge after the contest runs every test). */
+  /**
+   * Read from the contest on each judging, so a rejudge after the contest can
+   * run every test.
+   */
   pretestsOnly: boolean;
-  /** The contest's format scores the submission from its cases even on a non-partial problem (`scoresEveryCase`): no short-circuit. */
+  /**
+   * The contest's format scores the submission from its cases even on a
+   * non-partial problem (`scoresEveryCase`): no short-circuit.
+   */
   scoresEveryCase: boolean;
 }
 
-/** Queue reads, claims and the run transitions that need no judge message (release, requeue, finish, resume, resync); the writes judge messages cause are `RunWritesRepository`'s. */
+/**
+ * Queue reads, claims and the run transitions that need no judge message
+ * (release, requeue, finish, resume, resync); the writes judge messages cause
+ * are `RunWritesRepository`'s.
+ */
 @Injectable()
 export class SubmissionsRepository {
   private readonly logger = new Logger(SubmissionsRepository.name);
@@ -194,7 +218,10 @@ export class SubmissionsRepository {
     @Inject(ENV) private readonly env: BridgeConfig,
   ) {}
 
-  /** Queued submissions (all, or those of `ids`) in dispatch order; those of a problem the external judge takes only with `external` (then only those), with the codes judges know (a mirror is judged under its root's code), the judge features its root's data needs, and the judge pinned at submit, kept by an accept timeout and a resync (a judge loss or RETRY drops it). A row whose problem or language is gone is skipped. */
+  /**
+   * In dispatch order. Problems of the external judge come only with
+   * `external`. A mirror is judged with its root's code and data features.
+   */
   async loadQueued(
     ids?: string[],
     { external = false }: { external?: boolean } = {},
@@ -254,7 +281,11 @@ export class SubmissionsRepository {
       .lean();
   }
 
-  /** Per problem id: the code judges know it by, the features its data needs and its data version, all from its mirror root when it has one, and whether the external judge takes it. */
+  /**
+   * Per problem id: the code judges know it by, the features its data needs and
+   * its data version, all from its mirror root when it has one, and whether the
+   * external judge takes it.
+   */
   private async judgedProblemsOf(
     problemIds: string[],
   ): Promise<Map<string, JudgedProblem>> {
@@ -304,7 +335,11 @@ export class SubmissionsRepository {
     );
   }
 
-  /** Resync: queued rows pinned to a judge that is not connected and were submitted before `olderThan` fall back to any judge (the judge may be blocked, deleted or offline for good). Returns their ids. */
+  /**
+   * Resync: queued rows pinned to a judge that is not connected and were
+   * submitted before `olderThan` fall back to any judge (the judge may be
+   * blocked, deleted or offline for good). Returns their ids.
+   */
   async unpinAbsent(connected: string[], olderThan: Date): Promise<string[]> {
     const filter = {
       status: 'QU',
@@ -389,7 +424,10 @@ export class SubmissionsRepository {
     );
   }
 
-  /** Compare-and-set QU → P for `judgeName` with the next generation, then the Assign. Null when it is no longer queued (aborted, rejudged, claimed by another judge). */
+  /**
+   * Null when the row is no longer queued, for example aborted or claimed by
+   * another judge.
+   */
   async claimRun(
     queued: QueuedSubmission,
     judgeName: string,
@@ -416,7 +454,10 @@ export class SubmissionsRepository {
     return failed && { failed };
   }
 
-  /** Judging inputs plus what only the new protocol sends: the judged problem's data version and the source size (a file-only upload must be on disk). */
+  /**
+   * Judging inputs plus what only the new protocol sends: the judged problem's
+   * data version and the source size (a file-only upload must be on disk).
+   */
   private async runInputsOf(
     submissionId: string,
     submission: ClaimedSubmission,
@@ -433,7 +474,10 @@ export class SubmissionsRepository {
       : { ...inputs, ...judged, fileOnly, sourceSize };
   }
 
-  /** A mirror is judged with its root's data, so it carries the root's code and version; null when that root is gone. */
+  /**
+   * A mirror is judged with its root's data, so it carries the root's code and
+   * version; null when that root is gone.
+   */
   private async judgedDataOf(
     problem: Pick<Problem, '_id' | 'code' | 'dataVersion' | 'mirrorRoot'>,
   ): Promise<JudgedData | null> {
@@ -449,7 +493,10 @@ export class SubmissionsRepository {
       : null;
   }
 
-  /** Bytes of an inline source, or of the uploaded file (a regular file under MEDIA_ROOT/submission_file); null when the file is not there. */
+  /**
+   * Bytes of an inline source, or of the uploaded file (a regular file under
+   * MEDIA_ROOT/submission_file); null when the file is not there.
+   */
   private async sourceSizeOf(
     source: string,
     fileOnly: boolean,
@@ -505,9 +552,7 @@ export class SubmissionsRepository {
         })
         .lean(),
       this.sources.findById(submissionId).lean(),
-      this.languages
-        .findById(submission.language, { fileOnly: 1, fileSizeLimit: 1 })
-        .lean(),
+      this.languages.findById(submission.language, { fileOnly: 1 }).lean(),
       submission.contest
         ? this.contestMetaOf([submissionId])
         : Promise.resolve(new Map<string, ContestMeta>()),
@@ -530,7 +575,10 @@ export class SubmissionsRepository {
     return modifiedCount === 1;
   }
 
-  /** The grace of a lost judge expired: back to QU with partial results dropped and the requeue spent; null once it is spent or the row moved on. */
+  /**
+   * The grace of a lost judge expired: back to QU with partial results dropped
+   * and the requeue spent; null once it is spent or the row moved on.
+   */
   async requeueRun(
     ref: AssignmentRef,
     judgeName: string,
@@ -553,7 +601,10 @@ export class SubmissionsRepository {
     return row && gradedJobOf(row);
   }
 
-  /** Ends a run without a judge message: IE on the second judge loss or missing data, AB for an abort recorded during the grace. */
+  /**
+   * Ends a run without a judge message: IE on the second judge loss or missing
+   * data, AB for an abort recorded during the grace.
+   */
   async finishRun(
     ref: AssignmentRef,
     judgeName: string,
@@ -577,7 +628,10 @@ export class SubmissionsRepository {
     return row && gradedJobOf(row);
   }
 
-  /** A run a reconnecting judge still holds; null when the row moved on (another judge or generation, or no longer P/G). */
+  /**
+   * Null when the row moved on to another judge or generation, or is not P or
+   * G.
+   */
   async resumableRun(
     ref: AssignmentRef,
     judgeName: string,
@@ -616,7 +670,11 @@ export class SubmissionsRepository {
     }));
   }
 
-  /** Resync: P/G runs no session or grace holds go back to QU without spending `requeueCount`; each write still requires the run read, so a row that moved on is left alone. */
+  /**
+   * Resync: P/G runs no session or grace holds go back to QU without spending
+   * `requeueCount`; each write still requires the run read, so a row that moved
+   * on is left alone.
+   */
   async resetStrandedRuns(runs: InFlightRun[]): Promise<SubmissionGradedJob[]> {
     const rows = await Promise.all(
       runs.map(({ id, judgedOn, generation }) =>
@@ -637,14 +695,14 @@ export class SubmissionsRepository {
     return rows.flatMap((row) => (row ? [gradedJobOf(row)] : []));
   }
 
-  /** Whom a submission's graded job and events name. */
-  async gradedSubjectOf(
+  /** A submission's status, and whom its graded job and events name. */
+  async storedResult(
     submissionId: string,
-  ): Promise<SubmissionGradedJob | null> {
+  ): Promise<{ job: SubmissionGradedJob; status: SubmissionStatus } | null> {
     const row = await this.submissions
-      .findById(submissionId, { user: 1, problem: 1 })
+      .findById(submissionId, { user: 1, problem: 1, status: 1 })
       .lean();
-    return row && gradedJobOf(row);
+    return row && { job: gradedJobOf(row), status: row.status };
   }
 
   /** The stored source (a media URL for a file-only language). */

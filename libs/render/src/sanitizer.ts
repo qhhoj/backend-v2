@@ -6,7 +6,10 @@ import {
 } from './legacy-allow-list';
 import { PROBLEM_REFERENCE_CLASS } from './problem-reference';
 
-/** Legacy BLEACH_USER_SAFE_TAGS minus `style` and `object` (CSS/plugin injection; available through `problem-full`). */
+/**
+ * Allowed user tags. `style` and `object` are left out to block CSS and plugin
+ * injection.
+ */
 export const LEGACY_TAGS = [
   'h1',
   'h2',
@@ -79,7 +82,7 @@ export const LEGACY_TAGS = [
   'center',
   'iframe',
 ];
-/** Legacy BLEACH_USER_SAFE_ATTRS; `a` also keeps the `rel`/`target` the Markdown pipeline adds. */
+/** `rel` and `target` are what the Markdown pipeline adds to links. */
 export const LEGACY_ATTRIBUTES: Record<string, string[]> = {
   '*': ['id', 'class', 'style', 'data', 'height'],
   img: ['src', 'alt', 'title', 'width', 'height', 'data-src', 'align'],
@@ -115,7 +118,10 @@ export const LEGACY_ATTRIBUTES: Record<string, string[]> = {
   source: ['src', 'srcset', 'type'],
   li: ['value'],
 };
-/** What KaTeX emits beyond the legacy list: `aria-hidden` on its spans and `<svg><path>` for stretchy delimiters. */
+/**
+ * KaTeX also needs `aria-hidden` on spans and `<svg><path>` for stretchy
+ * delimiters.
+ */
 const KATEX_TAGS = ['svg', 'path'];
 const KATEX_ATTRIBUTES: Record<string, string[]> = {
   svg: ['xmlns', 'width', 'height', 'viewBox', 'preserveAspectRatio'],
@@ -128,7 +134,11 @@ const STATIC_STYLE_VALUE =
 const CSS_COMMENT = /\/\*[\s\S]*?(?:\*\/|$)/g;
 /** Functions whose result is chosen outside the declaration (an attribute, a custom property, the environment). */
 const COMPUTED_VALUE_FUNCTION = /(?:attr|var|env|expression)\s*\(/i;
-/** A style value must not smuggle script or an external fetch, nor take its value from anywhere but the declaration itself (checked with comments removed). */
+/**
+ * A style value must not smuggle script or an external fetch, nor take its
+ * value from anywhere but the declaration itself (checked with comments
+ * removed).
+ */
 export const STYLE_VALUE = {
   test: (value: string) =>
     STATIC_STYLE_VALUE.test(value) &&
@@ -138,11 +148,19 @@ export const STYLE_VALUE = {
 /** Video players an embed may come from (path-checked, not just host-checked). */
 export const EMBED_SOURCE =
   /^https:\/\/(www\.youtube\.com\/embed|www\.youtube-nocookie\.com\/embed|player\.vimeo\.com\/video)\/[\w-]+(\?[\w=&.%-]*)?$/;
-/** Players keep their own origin (they need it); any other page runs in an opaque origin, so even a same-site URL cannot reach the page around it. Neither may navigate the top window or open popups. */
+/**
+ * Players keep their own origin (they need it); any other page runs in an
+ * opaque origin, so even a same-site URL cannot reach the page around it.
+ * Neither may navigate the top window or open popups.
+ */
 const PLAYER_SANDBOX = 'allow-scripts allow-same-origin allow-presentation';
 const PAGE_SANDBOX = 'allow-scripts allow-presentation';
 
-/** The attributes the sanitizer forces on every iframe: a sandbox, lazy loading, and of the author's `allow` features only `fullscreen` (no camera, microphone or the like). */
+/**
+ * The attributes the sanitizer forces on every iframe: a sandbox, lazy loading,
+ * and of the author's `allow` features only `fullscreen` (no camera, microphone
+ * or the like).
+ */
 export function iframeAttributes(
   attributes: sanitizeHtml.Attributes,
 ): sanitizeHtml.Attributes {
@@ -195,11 +213,18 @@ export const STATEMENT_OPTIONS: sanitizeHtml.IOptions = {
   },
 };
 
-/** Formula (KaTeX) HTML of the sanitized statement styles: the legacy bleach allow-list plus KaTeX output. Author HTML goes through `sanitizeStatementAuthorHtml`, which narrows these rules. */
-export const sanitizeStatementHtml = (html: string): string =>
+/**
+ * For KaTeX output only. Author HTML goes through
+ * `sanitizeStatementAuthorHtml`, which is stricter.
+ */
+export const sanitizeFormulaHtml = (html: string): string =>
   sanitizeHtml(html, STATEMENT_OPTIONS);
 
-/** Attribute of the placeholder element `renderMarkdown` leaves for each formula; its value carries a per-render nonce, so only the renderer can address a slot. */
+/**
+ * Attribute of the placeholder element `renderMarkdown` leaves for each
+ * formula; its value carries a per-render nonce, so only the renderer can
+ * address a slot.
+ */
 export const MATH_SLOT_ATTRIBUTE = 'data-math';
 
 /** The exact class names the Markdown pipeline emits; every other author class is prefixed. */
@@ -212,7 +237,10 @@ export const PIPELINE_CLASSES: ReadonlySet<string> = new Set([
 ]);
 const isKeptClass = (name: string, kept: ReadonlySet<string>) =>
   kept.has(name) || name.startsWith('language-');
-/** Every author class except the `kept` ones gets `user-` (so `user-x` becomes `user-user-x`) and cannot hit the site's stylesheet. */
+/**
+ * Every author class except the `kept` ones gets `user-` (so `user-x` becomes
+ * `user-user-x`) and cannot hit the site's stylesheet.
+ */
 export const prefixedClasses = (
   classes: string,
   kept: ReadonlySet<string> = PIPELINE_CLASSES,
@@ -242,7 +270,11 @@ const STATEMENT_AUTHOR_STYLES = Object.fromEntries(
   ),
 );
 
-/** Author HTML of a statement, editorial or contest text (formulas are spliced in afterwards): the statement allow-list, kept in its own box: `position` only static, relative or absolute, no `z-index`, no `id` (it would clobber page elements), author classes prefixed. Raw-text tags are dropped whole so a formula slot inside never survives as escaped text. */
+/**
+ * Keeps author HTML in its box: no `z-index`, fixed position or `id`, and
+ * classes are prefixed. Raw-text tags are dropped whole, so that no formula
+ * slot survives as text.
+ */
 const STATEMENT_AUTHOR_OPTIONS: sanitizeHtml.IOptions = {
   ...STATEMENT_OPTIONS,
   allowedAttributes: {
@@ -371,6 +403,9 @@ const SVG_OPTIONS: sanitizeHtml.IOptions = {
   },
 };
 
-/** Uploaded SVG images: shapes, gradients and `#local` references only; scripts, handlers, styles, foreign content and external hrefs are dropped. */
+/**
+ * Uploaded SVG images: shapes, gradients and `#local` references only; scripts,
+ * handlers, styles, foreign content and external hrefs are dropped.
+ */
 export const sanitizeSvg = (svg: string): string =>
   sanitizeHtml(svg, SVG_OPTIONS);

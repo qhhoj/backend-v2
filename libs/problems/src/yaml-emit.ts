@@ -1,7 +1,6 @@
 /**
- * Emits the fixed `init.yml` shape for judge-v2 (serde_norway, YAML 1.2), still readable by PyYAML (YAML 1.1):
- * block style, sorted keys. Every string value is double-quoted, so no reader retypes a name (`1e5`, `0o17`, `yes`)
- * as a number or bool; mapping keys stay plain when they are identifiers that no resolver retypes.
+ * Writes `init.yml` so that both serde_norway (YAML 1.2) and PyYAML (1.1) read
+ * it. String values are quoted, so that `1e5` or `yes` stays a string.
  */
 const PLAIN_KEY = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const RESERVED_WORD = /^(yes|no|true|false|on|off|null)$/i;
@@ -43,7 +42,10 @@ const isCollection = (value: unknown): value is object =>
 const isEmpty = (value: object) =>
   Array.isArray(value) ? !value.length : !Object.keys(value).length;
 
-/** Lines of a collection at column 0; callers indent them. Recursion depth is bounded by the caller's argument checks. */
+/**
+ * Lines of a collection at column 0; callers indent them. Recursion depth is
+ * bounded by the caller's argument checks.
+ */
 function collectionLines(value: object): string[] {
   const entries: [string, unknown][] = Array.isArray(value)
     ? value.map((item) => ['-', item])

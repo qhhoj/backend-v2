@@ -15,7 +15,10 @@ import { SubmissionFiltersService } from './submission-filters.service';
 export const STATS_CACHE_KEY = 'submissions:stats';
 export const STATS_CACHE_SECONDS = 30;
 
-/** The strip above the submission list: figures over what a signed-out viewer may see, so no hidden problem or contest leaks through a count. */
+/**
+ * The strip above the submission list: figures over what a signed-out viewer
+ * may see, so no hidden problem or contest leaks through a count.
+ */
 @Injectable()
 export class SubmissionStatsService {
   constructor(

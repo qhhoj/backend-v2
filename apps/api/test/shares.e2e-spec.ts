@@ -219,7 +219,7 @@ describe('share links', () => {
     await read(code).expect(404);
   });
 
-  it(`refuses a new share at ${ACTIVE_SHARE_LIMIT} unexpired ones, expired ones not counted, even to parallel creates`, async () => {
+  it(`refuses a new share at ${ACTIVE_SHARE_LIMIT} unexpired ones, expired and taken-down ones not counted, even to parallel creates`, async () => {
     const userId = (await createUserWith(api, 'sharefull'))._id;
     const full = await loginAs(api, userId);
     const row = (index: number, expiresAt: Date | null) => ({
@@ -240,6 +240,10 @@ describe('share links', () => {
         row(index, null),
       ),
       row(ACTIVE_SHARE_LIMIT, new Date(Date.now() - 1000)),
+      {
+        ...row(ACTIVE_SHARE_LIMIT + 1, null),
+        takenDown: { at: new Date(), by: null, reason: 'leak' },
+      },
     ]);
     const statuses = (
       await Promise.all(
@@ -250,7 +254,11 @@ describe('share links', () => {
       201, 409, 409, 409, 409,
     ]);
     expect(
-      await api.shares.countDocuments({ createdBy: userId, expiresAt: null }),
+      await api.shares.countDocuments({
+        createdBy: userId,
+        expiresAt: null,
+        takenDown: null,
+      }),
     ).toBe(ACTIVE_SHARE_LIMIT);
     await paste(full)
       .expect(409)
@@ -287,6 +295,7 @@ describe('share links', () => {
     const report = (session: TestSession) =>
       authed(api.http().post(at('/reports')), session).send({
         reason: 'contest',
+        note: null,
       });
     await report(reader).expect(204);
     await report(reader).expect(409);
@@ -316,6 +325,38 @@ describe('share links', () => {
     for (let attempt = 0; attempt < READ_LIMIT; attempt += 1)
       await report().expect(404);
     await report().expect(429).expect(errorCode('rate_limited'));
+  });
+
+  it('keeps a taken-down link past its expiry and gives the expiry back on restore', async () => {
+    const author = await loginAs(
+      api,
+      (await createUserWith(api, 'sharedown'))._id,
+    );
+    const { code, expiresAt } = dataOf<{ code: string; expiresAt: string }>(
+      await paste(author, { expiry: '1d' }).expect(201),
+    );
+    const moderate = (action: string, body = {}) =>
+      authed(api.http().post(`${SHARES}/${code}/${action}`), staff).send(body);
+    const storedExpiry = async () =>
+      (await api.shares.findOne({ code }).lean<Share>())!.expiresAt;
+    await moderate('takedown', { reason: 'leak' }).expect(204);
+    // The TTL index deletes by this date and skips null.
+    expect(await storedExpiry()).toBeNull();
+    await moderate('restore').expect(204);
+    expect((await storedExpiry())!.toISOString()).toBe(expiresAt);
+  });
+
+  it('refuses a new title from a muted owner, who may still change the expiry', async () => {
+    const mutedId = (await createUserWith(api, 'sharemuted'))._id;
+    const muted = await loginAs(api, mutedId);
+    const { code } = dataOf<{ code: string }>(await paste(muted).expect(201));
+    await api.users.updateOne({ _id: mutedId }, { mute: true });
+    const edit = (body: object) =>
+      authed(api.http().patch(`${SHARES}/${code}`), muted).send(body);
+    await edit({ title: 'Hello' })
+      .expect(403)
+      .expect(issueCodes(['muted']));
+    await edit({ expiry: '7d' }).expect(200);
   });
 
   it("takes a link down for everyone until staff restore it, logs both, and hides a banned author's links", async () => {

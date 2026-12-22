@@ -43,8 +43,9 @@ export const oneOfType = <Value extends string>(
 });
 
 /**
- * Addresses a production server must not be pointed at: loopback, private, link-local, unspecified
- * and IPv4-mapped IPv6. Matched per family: one mixed list would match every IPv4 address against `::ffff:0:0/96`.
+ * Addresses that a production server must not be pointed at. IPv4 and IPv6
+ * match separately, because a mixed list matches every IPv4 against
+ * `::ffff:0:0/96`.
  */
 const isInternalIpv4 = ipMatcher([
   '0.0.0.0/8',
@@ -73,9 +74,8 @@ const isInternalHost = (hostname: string): boolean => {
 };
 
 /**
- * https anywhere; http only for this machine, and only outside production. In production the
- * URL must not name localhost or an internal literal address, so an admin-set URL cannot reach the
- * server's own network. The mode is read per call so a test or a restart sees the current value.
+ * In production an admin-set URL must be https and not name localhost or an
+ * internal address. Outside production, http also works for this machine.
  */
 export const isSafeUrl = (url: string): boolean => {
   if (url.length > 2048 || !URL.canParse(url)) return false;
@@ -107,7 +107,11 @@ const isRealCalendarDay = (instant: string): boolean => {
   return probe.getUTCMonth() === month - 1 && probe.getUTCDate() === day;
 };
 
-/** `''` switches the feature off; otherwise an ISO 8601 instant that names its offset (a bare local time would mean different instants on different servers). Stored as UTC. */
+/**
+ * `''` switches the feature off; otherwise an ISO 8601 instant that names its
+ * offset (a bare local time would mean different instants on different
+ * servers). Stored as UTC.
+ */
 export const optionalDatetimeType: SettingType<string> = {
   parse: (raw) => {
     if (raw === '') return '';
@@ -125,7 +129,11 @@ export const optionalDatetimeType: SettingType<string> = {
   },
 };
 
-/** Short single-line text such as an API key; `''` means unset. No control characters, so the value cannot break a header or a log line. Surrounding spaces (a sloppy paste) are dropped. */
+/**
+ * Short single-line text such as an API key; `''` means unset. No control
+ * characters, so the value cannot break a header or a log line. Surrounding
+ * spaces (a sloppy paste) are dropped.
+ */
 export const optionalTextType = (maxLength: number): SettingType<string> => ({
   parse: (raw) =>
     typeof raw === 'string' &&
@@ -153,7 +161,10 @@ export const optionalUrlType: SettingType<string> = {
       : fail('Must be empty or an https URL.'),
 };
 
-/** `''` switches the feature off; otherwise an http(s) base URL without credentials, query or fragment. Plain http and private hosts are allowed: only settings admins set it, and a self-hosted service may have neither TLS nor a public address. */
+/**
+ * `''` switches the feature off. Plain http and private hosts are allowed,
+ * because only settings admins set it and a self-hosted service may need them.
+ */
 export const optionalServiceUrlType: SettingType<string> = {
   parse: (raw) => {
     if (raw === '') return '';

@@ -1,14 +1,20 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { getQueueToken } from '@nestjs/bullmq';
 import { getConnectionToken, getModelToken } from '@nestjs/mongoose';
+import type { Queue } from 'bullmq';
 import { Types } from 'mongoose';
 import type { Connection, Model } from 'mongoose';
 import { waitUntil } from '@libs/common/testing';
 import { emptyProblemData, Judge, newId, TestGeneration } from '@libs/database';
 import type { SourceCheck } from '@libs/database';
 import { generationBucket } from '@libs/judging';
-import { listZipEntries, ProblemDataFilesService } from '@libs/problems';
+import {
+  listZipEntries,
+  problemJobs,
+  ProblemDataFilesService,
+} from '@libs/problems';
 import type { SourceCheckJob } from '@libs/problems';
 import { SourceCheckService } from '../src/jobs/source-check/source-check.service';
 import { setupWorkerTest } from './setup';
@@ -28,10 +34,14 @@ describe('compile check of an uploaded checker', () => {
   let judges: Model<Judge>;
   let problemId: string;
 
-  const job = (file = 'chk.cpp'): SourceCheckJob => ({
+  const job = (
+    file = 'chk.cpp',
+    version: Pick<SourceCheckJob, 'dataVersion'> = {},
+  ): SourceCheckJob => ({
     problemId,
     kind: 'customChecker',
     file,
+    ...version,
   });
   const checkNow = async (): Promise<SourceCheck | null> => {
     const row = await worker.problems
@@ -188,6 +198,63 @@ describe('compile check of an uploaded checker', () => {
     expect(await checkNow()).toMatchObject({
       file: 'chk2.cpp',
       status: 'pending',
+    });
+  });
+
+  /** The teacher uploaded the same file name again: the check row starts over for the new data version. */
+  const uploadAgain = (dataVersion: number) =>
+    worker.problems.updateOne(
+      { _id: problemId },
+      {
+        $set: { 'sourceChecks.customChecker': { ...PENDING, dataVersion } },
+      },
+    );
+
+  it('keeps the result of a replaced checker away from a newer upload of the same name', async () => {
+    await judgeOnline(['generate.compile']);
+    await uploadAgain(1);
+    const running = service.check(job('chk.cpp', { dataVersion: 1 }));
+    await waitUntil(async () => (await generations.countDocuments()) === 1);
+    await uploadAgain(2);
+    await judgeAnswers({
+      status: 'failed',
+      failure: {
+        stage: 'COMPILE',
+        kind: 'COMPILE_ERROR',
+        program: 'checker',
+        testIndex: 0,
+        detail: 'chk.cpp:3: error',
+      },
+    });
+    await running;
+    expect(await checkNow()).toMatchObject({ status: 'pending' });
+
+    const second = service.check(job('chk.cpp', { dataVersion: 2 }));
+    await judgeAnswers({ status: 'done', resultFileId: new Types.ObjectId() });
+    await second;
+    expect(await checkNow()).toMatchObject({ status: 'ok' });
+
+    // jobs of the replaced upload that start late, with and without a version
+    await service.check(job('chk.cpp', { dataVersion: 1 }));
+    await service.check(job());
+    expect(await checkNow()).toMatchObject({ status: 'ok' });
+    expect(await generations.countDocuments()).toBe(0);
+  });
+
+  it('says the check could not run when it fails, instead of staying queued', async () => {
+    await judgeOnline(['generate.compile']);
+    await uploadAgain(1);
+    await worker.module
+      .get(ProblemDataFilesService)
+      .removeFile('chk', 'chk.cpp');
+    const { queue, name } = problemJobs.sourceCheck;
+    await worker.module
+      .get<Queue>(getQueueToken(queue))
+      .add(name, job('chk.cpp', { dataVersion: 1 }));
+    await waitUntil(async () => (await checkNow())?.status !== 'pending');
+    expect(await checkNow()).toMatchObject({
+      status: 'unavailable',
+      log: 'the compile check failed to run',
     });
   });
 });

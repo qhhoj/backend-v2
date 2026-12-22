@@ -74,7 +74,10 @@ describe('contest rating', () => {
     });
     return participation;
   };
-  /** What an edit of a contest's end triggers: its rescore, whose follow-up re-rates; resolves once the rating queue is idle. */
+  /**
+   * What an edit of a contest's end triggers: its rescore, whose follow-up
+   * re-rates; resolves once the rating queue is idle.
+   */
   const rescoreAndRerate = async (contestId: string) => {
     await rescores.rescore(contestId);
     await waitUntil(async () => {
@@ -387,13 +390,18 @@ describe('contest rating', () => {
       rankingCacheKeys(contest._id),
     ))
       await redis.set(key, '{}');
-    const realDel = redis.del.bind(redis);
-    const del = jest
-      .spyOn(redis, 'del')
-      .mockImplementation(((...keys: string[]) =>
-        keys.some((key) => key.includes(second._id))
+    const realMulti = redis.multi.bind(redis);
+    const multi = jest.spyOn(redis, 'multi');
+    multi.mockImplementation(() => {
+      const chain = realMulti();
+      const exec = chain.exec.bind(chain);
+      const set = jest.spyOn(chain, 'set');
+      chain.exec = () =>
+        String(set.mock.calls[0][0]).includes(second._id)
           ? Promise.reject(new Error('redis down'))
-          : realDel(...keys)) as never);
+          : exec();
+      return chain;
+    });
     const warn = jest
       .spyOn(Logger.prototype, 'warn')
       .mockImplementation(() => undefined);
@@ -410,7 +418,7 @@ describe('contest rating', () => {
       expect(message).not.toContain(first._id);
       expect(message).toContain('expires after scoreboardCacheTimeout');
     } finally {
-      del.mockRestore();
+      multi.mockRestore();
       warn.mockRestore();
     }
     for (const key of rankingCacheKeys(first._id))

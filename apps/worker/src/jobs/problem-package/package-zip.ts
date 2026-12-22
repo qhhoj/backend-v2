@@ -8,7 +8,10 @@ import { ARCHIVE_MAX_BYTES } from '@libs/problems';
 export interface PackageLimits {
   /** Total uncompressed bytes of all entries. */
   maxBytes: number;
-  /** Builds tried while a data write is under way (its marker is up for milliseconds to seconds), `dataWaitMs` apart. */
+  /**
+   * Builds tried while a data write is under way (its marker is up for
+   * milliseconds to seconds), `dataWaitMs` apart.
+   */
   dataWaitAttempts: number;
   dataWaitMs: number;
 }
@@ -34,7 +37,10 @@ const bytesOf = (entry: PackageEntry): number =>
 /** Zip headers and rounding on top of the entries' own bytes. */
 const ZIP_OVERHEAD_BYTES = 1024 * 1024;
 
-/** Fails the stream once more than `maxBytes` went through: the size summed from `stat` can be outrun by a file that grows while it is streamed. */
+/**
+ * Fails the stream once more than `maxBytes` went through: the size summed from
+ * `stat` can be outrun by a file that grows while it is streamed.
+ */
 const capBytes = (maxBytes: number): Transform => {
   let seen = 0;
   return new Transform({
@@ -50,7 +56,8 @@ const capBytes = (maxBytes: number): Transform => {
   });
 };
 
-/** Files are streamed from disk (binary-safe, unlike `lazy-zip.ts`, which carries text); the size is summed from the entries first, so an oversize package never starts a file, and the output is capped while streaming, so a file that grew after its `stat` cannot pass the cap either. A failed write leaves no file. */
+/** The size is checked before any file is opened and capped again while streaming, because a
+ * file can grow after its `stat`. A failed write leaves no file. */
 export async function writePackageZip(
   entries: readonly PackageEntry[],
   target: { path: string; maxBytes: number },
@@ -61,13 +68,16 @@ export async function writePackageZip(
       `package of ${total} bytes passes the ${target.maxBytes} byte cap`,
     );
   const zip = new ZipFile();
+  const output = zip.outputStream as Readable;
+  // yazl reports a missing or changed file on the zip itself; unheard, that ends the process.
+  zip.on('error', (error: Error) => output.destroy(error));
   for (const entry of entries)
     if ('text' in entry) zip.addBuffer(Buffer.from(entry.text), entry.name);
     else zip.addFile(entry.path, entry.name);
   zip.end();
   try {
     await pipeline(
-      zip.outputStream as Readable,
+      output,
       capBytes(target.maxBytes),
       createWriteStream(target.path, { flags: 'wx' }),
     );

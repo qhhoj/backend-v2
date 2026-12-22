@@ -17,7 +17,10 @@ import {
 const notFound = () => new AppError('not_found', 404, 'No such language');
 const RECENT_DAYS = 30;
 
-/** Staff list, create and update for the languages catalog. Every write resyncs this process's querier at once; other processes follow the change stream. */
+/**
+ * Staff list, create and update for the languages catalog. Every write resyncs
+ * this process's querier at once; other processes follow the change stream.
+ */
 @Injectable()
 export class LanguagesAdminService {
   constructor(

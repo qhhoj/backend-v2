@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { Principal } from '@libs/auth';
-import { hasParticipationEnded, LIVE, SPECTATE } from '@libs/contests';
+import { LIVE, SPECTATE } from '@libs/contests';
 import { uuidStr } from '@libs/database';
 import type { ContestScope } from '../../problems/core/problem-access';
 import { ContestAccess } from './contest-access';
@@ -15,7 +15,6 @@ export interface CurrentParticipation {
   contest: ContestDocument;
 }
 
-/** Legacy `Profile.update_contest`, checked on read instead of by a middleware. */
 @Injectable()
 export class CurrentContestService {
   constructor(
@@ -23,7 +22,10 @@ export class CurrentContestService {
     private readonly contests: ContestsRepository,
   ) {}
 
-  /** The participation the user is in; an ended or vanished one, one whose contest the user can no longer see or is banned from, one whose live or virtual run the user may no longer take part in (`ContestAccess.canCompete`), or a spectator row they may no longer hold (`ContestAccess.keepsSpectating`), is cleared (compare-and-set) and reads as none. */
+  /**
+   * Clears a participation that no longer counts. The clear is compare-and-set,
+   * so it cannot remove a newer join.
+   */
   async current(
     principal: Principal | null,
     now = new Date(),
@@ -51,29 +53,15 @@ export class CurrentContestService {
     { participation, contest }: CurrentParticipation,
     now: Date,
   ): Promise<boolean> {
-    const view = ContestAccess.accessView(contest);
-    if (
-      hasParticipationEnded(contest, participation, now) ||
-      !ContestAccess.canSee(principal, view) ||
-      ContestAccess.isBannedFrom(principal, contest) ||
-      (participation.virtual !== SPECTATE &&
-        !ContestAccess.canCompete(principal, view))
-    )
-      return false;
-    if (
-      participation.virtual !== SPECTATE ||
-      ContestAccess.keepsSpectating(principal, view, false)
-    )
-      return true;
-    const live = await this.participations.findOne(
-      contest._id,
-      principal.userId,
-      LIVE,
-    );
-    return ContestAccess.keepsSpectating(
+    const live =
+      participation.virtual === SPECTATE
+        ? await this.participations.findOne(contest._id, principal.userId, LIVE)
+        : null;
+    return ContestAccess.countsAsCurrent(
       principal,
-      view,
-      live !== null && hasParticipationEnded(contest, live, now),
+      contest,
+      { current: participation, live },
+      now,
     );
   }
 

@@ -30,7 +30,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from submissions-read.e2e-spec.ts
 {
   const SUBMISSIONS = '/api/internal/submissions';
   const CASES: SubmissionCase[] = [
@@ -358,7 +357,8 @@ afterAll(() => api.teardown());
         ['anonymous', 'vis_o', 200],
         ['seer', 'priv_s', 200],
         ['tester', 'priv', 200],
-        // The problem must be visible too (user decision; legacy showed source-visibility-A submissions of private problems).
+        // The problem must be visible too, even when the source visibility
+        // would allow the submission.
         ['other', 'priv', 404],
         ['owner', 'priv', 404],
         ['anonymous', 'priv', 404],
@@ -639,7 +639,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from submissions-file.e2e-spec.ts
 {
   const UUID =
     '[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';

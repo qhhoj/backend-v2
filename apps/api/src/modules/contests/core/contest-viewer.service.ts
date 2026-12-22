@@ -22,56 +22,27 @@ import type {
 } from './participations.repository';
 import type { ContestListViewerResponse } from './dto/contest-list.response';
 
+/** The viewer's participations in one contest, and the facts `ContestAccess` needs from them. */
 export interface ContestViewer extends ViewerFacts {
   live: ParticipationDocument | null;
   current: ParticipationDocument | null;
 }
 
-/** `isCurrent` follows `viewerOf`'s rule: a pointer at a participation that has ended no longer counts, before any read clears it. */
 function listViewerOf(
+  principal: Principal,
   contest: Contest,
   rows: readonly OwnParticipationRow[],
-  pointer: string | null,
-  now: Date,
+  view: { pointer: string | null; now: Date },
 ): ContestListViewerResponse {
+  const { pointer, now } = view;
   const live = rows.find((row) => row.virtual === LIVE) ?? null;
   const current = rows.find((row) => uuidStr(row._id) === pointer);
   return {
     liveStatus: liveStatusOf(contest, live, now),
     isCurrent:
-      current !== undefined && !hasParticipationEnded(contest, current, now),
+      current !== undefined &&
+      ContestAccess.countsAsCurrent(principal, contest, { current, live }, now),
   };
-}
-
-/** The viewer's participations in one contest, and the facts `ContestAccess` needs from them. */
-/** The viewer's current participation when it is in `contest` and still counts: an ended one, one in a contest the user is banned from, a live or virtual run the user may no longer take part in (`ContestAccess.canCompete`), or a spectator row its user may no longer hold (`ContestAccess.keepsSpectating`), does not, before any read clears the pointer (`CurrentContestService.current`). */
-function currentIn(
-  principal: Principal,
-  contest: ContestDocument,
-  rows: {
-    current: ParticipationDocument | null;
-    live: ParticipationDocument | null;
-  },
-  now: Date,
-): ParticipationDocument | null {
-  const { current, live } = rows;
-  if (
-    current === null ||
-    uuidStr(current.contest) !== contest._id ||
-    hasParticipationEnded(contest, current, now) ||
-    ContestAccess.isBannedFrom(principal, contest) ||
-    (current.virtual !== SPECTATE &&
-      !ContestAccess.canCompete(principal, ContestAccess.accessView(contest)))
-  )
-    return null;
-  const keeps =
-    current.virtual !== SPECTATE ||
-    ContestAccess.keepsSpectating(
-      principal,
-      ContestAccess.accessView(contest),
-      live !== null && hasParticipationEnded(contest, live, now),
-    );
-  return keeps ? current : null;
 }
 
 @Injectable()
@@ -97,7 +68,10 @@ export class ContestViewerService {
     return contest;
   }
 
-  /** Contests whose full submission list the viewer may not see now (only those in `among` when given); other users' submissions of these leave every submission list, the public submission feed and the public user pages. */
+  /**
+   * Contests whose full submission list the viewer may not see now. Other
+   * users' submissions to them leave every list, feed and user page.
+   */
   async hiddenSubmissionContests(
     principal: Principal | null,
     now: Date,
@@ -150,7 +124,12 @@ export class ContestViewerService {
       this.participations.findCurrentOf(principal.userId),
       this.participations.findOne(contest._id, principal.userId, LIVE),
     ]);
-    const currentHere = currentIn(principal, contest, { current, live }, now);
+    const currentHere =
+      current !== null &&
+      uuidStr(current.contest) === contest._id &&
+      ContestAccess.countsAsCurrent(principal, contest, { current, live }, now)
+        ? current
+        : null;
     return {
       inContest:
         currentHere !== null &&
@@ -162,7 +141,11 @@ export class ContestViewerService {
     };
   }
 
-  /** Per contest id, the viewer's own state on a list page: one read of their rows in these contests and one of their current pointer; empty for a signed-out visitor. */
+  /**
+   * Per contest id, the viewer's own state on a list page: one read of their
+   * rows in these contests and one of their current pointer; empty for a
+   * signed-out visitor.
+   */
   async listViewersOf(
     principal: Principal | null,
     contests: readonly Contest[],
@@ -182,17 +165,18 @@ export class ContestViewerService {
     return new Map(
       contests.map((contest, index) => [
         contestIds[index],
-        listViewerOf(
-          contest,
-          rowsOf.get(contestIds[index]) ?? [],
+        listViewerOf(principal, contest, rowsOf.get(contestIds[index]) ?? [], {
           pointer,
           now,
-        ),
+        }),
       ]),
     );
   }
 
-  /** `visibleContest` plus legacy `is_editable_by` (403 when visible but not editable). */
+  /**
+   * Like `visibleContest`, but answers 403 to a viewer who may not edit the
+   * contest.
+   */
   async editableContest(
     principal: Principal,
     key: string,

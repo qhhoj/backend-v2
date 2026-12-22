@@ -54,7 +54,10 @@ export class RevisionsRepository {
       .exec();
   }
 
-  /** One page of the `delete` revisions of an entity kind, newest first, through the partial `{entity, createdAt, _id}` index. */
+  /**
+   * One page of the `delete` revisions of an entity kind, newest first, through
+   * the partial `{entity, createdAt, _id}` index.
+   */
   async deletedPage(
     entity: string,
     page: number,
@@ -70,15 +73,5 @@ export class RevisionsRepository {
       page,
       pageSize,
     );
-  }
-
-  /** Newest first, through `{entity, entityId, createdAt, _id}`. */
-  list(entity: string, entityId: string, limit = 100): Promise<Revision[]> {
-    return this.revisions
-      .find({ entity, entityId })
-      .sort({ createdAt: -1, _id: -1 })
-      .limit(limit)
-      .lean<Revision[]>()
-      .exec();
   }
 }

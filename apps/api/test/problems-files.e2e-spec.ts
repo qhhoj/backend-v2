@@ -7,7 +7,7 @@ import {
   mkdirSync,
   rmSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { getQueueToken } from '@nestjs/bullmq';
 import { UnrecoverableError, Worker } from 'bullmq';
 import type { Queue } from 'bullmq';
@@ -40,11 +40,12 @@ import { createOrganization } from './organization-fixtures';
 import { uuidStr } from '@libs/database';
 import type { ApiTest } from './setup';
 import type Redis from 'ioredis';
-import { REDIS } from '@libs/common';
+import { REDIS, StorageService } from '@libs/common';
 import { TEST_REDIS_URL } from '@libs/common/testing';
 import { parse } from 'yaml';
 import { ProblemDataResponse } from '../src/modules/problems/data/dto/problem-data.response';
 import { ProblemsRepository } from '../src/modules/problems/core/problems.repository';
+import { RevisionsRepository } from '../src/modules/shared/revisions.repository';
 
 let api: ApiTest;
 
@@ -53,7 +54,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from problems-imports.e2e-spec.ts
 {
   const IMPORTS = '/api/internal/problems/imports';
   const UNKNOWN_ID = '0192b0e0-0000-7000-8000-000000000000';
@@ -631,7 +631,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from problems-uploads.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
   const urlOf = ({ body }: { body: unknown }) =>
@@ -889,6 +888,50 @@ afterAll(() => api.teardown());
         filename: 'second.zip',
       }).expect(201);
       expect(existsSync(mediaPath(firstMaterial))).toBe(false);
+    });
+    describe('when a statement upload cannot be recorded', () => {
+      const pdfFiles = () => readdirSync(join(api.mediaRoot, 'pdf')).sort();
+      const storedUrl = async () =>
+        (await api.problems.findOne({ code: 'sum' }))!.pdfStatementUrl!;
+      const uploadPdf = () =>
+        upload(`${PROBLEMS}/sum/statement`, editor, {
+          content: PDF,
+          filename: 's.pdf',
+          contentType: 'application/pdf',
+        });
+      afterEach(() => jest.restoreAllMocks());
+
+      it('keeps the previous statement when the history cannot be written', async () => {
+        const [url, files] = [await storedUrl(), pdfFiles()];
+        jest
+          .spyOn(api.app.get(RevisionsRepository), 'append')
+          .mockRejectedValueOnce(new Error('mongo blip'));
+        await uploadPdf().expect(500);
+        expect(await storedUrl()).toBe(url);
+        expect(pdfFiles()).toEqual(files);
+      });
+
+      it('refuses the slower of two parallel uploads and leaves only the stored file', async () => {
+        const files = pdfFiles();
+        const previous = basename(await storedUrl());
+        const storage = api.app.get(StorageService);
+        const save = storage.save.bind(storage);
+        let faster = '';
+        jest
+          .spyOn(storage, 'save')
+          .mockImplementationOnce(async (path, content) => {
+            faster = urlOf(await uploadPdf().expect(201));
+            return save(path, content);
+          });
+        await uploadPdf().expect(409).expect(errorCode('conflict'));
+        expect(await storedUrl()).toBe(faster);
+        expect(pdfFiles()).toEqual(
+          [
+            ...files.filter((name) => name !== previous),
+            basename(faster),
+          ].sort(),
+        );
+      });
     });
     it('keeps a file that a clone still references', async () => {
       const cloner = await createUserWith(api, 'cloner', {
@@ -1197,7 +1240,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from problems-pdf.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
 
@@ -1490,7 +1532,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from problems-data-files.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
   const dataOf = ({ body }: { body: unknown }) =>
@@ -1707,12 +1748,6 @@ afterAll(() => api.teardown());
       await upload(`${files}/magic`, editor, Buffer.from('x'), 'a.cpp').expect(
         400,
       );
-      await upload(
-        `${files}/generator`,
-        editor,
-        Buffer.from('int main(){}'),
-        'chk.cpp',
-      ).expect(400);
       expect(readFileSync(join(directory, 'chk.cpp'), 'utf8')).toBe(
         'int main(){}',
       );
@@ -1743,7 +1778,7 @@ afterAll(() => api.teardown());
         Buffer.from('int main(){}'),
         'gen.cpp',
       ).expect(400);
-      expect(fieldsOf(refused)).toHaveProperty('generator');
+      expect(fieldsOf(refused)).toHaveProperty('kind');
       expect(existsSync(join(directory, 'gen.cpp'))).toBe(false);
       const data = dataOf(
         await authed(api.http().get(`${PROBLEMS}/sum/data`), editor).expect(

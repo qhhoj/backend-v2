@@ -17,7 +17,7 @@ import {
   Min,
 } from 'class-validator';
 
-/** Empty, an http(s) URL or a site path (legacy free text up to 150). */
+/** Empty, an http(s) URL or a site path. */
 const LOGO_PATTERN = /^(|https?:\/\/[^\s"'<>]+|\/[^\s"'<>]*)$/;
 
 /** Static route `GET /organizations/usage` wins over `:slug`, so the word cannot be a slug (any case). */

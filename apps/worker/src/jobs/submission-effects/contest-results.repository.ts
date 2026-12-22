@@ -34,6 +34,8 @@ const SCORING_PROJECTION = Object.fromEntries(
   SCORING_CONTEST_FIELDS.map((field) => [field, 1]),
 ) as Record<ScoringContestField, 1>;
 
+type CaseTotals = Pick<Submission, 'casePoints' | 'caseTotal' | 'status'>;
+
 interface JoinedRow {
   _id: unknown;
   problem: unknown;
@@ -47,7 +49,11 @@ interface JoinedRow {
   };
 }
 
-/** Every Mongo read and write of contest results: graded jobs (`applyContest`), participation recomputes and contest rescores, and whether a contest has ratings to redo. */
+/**
+ * Every Mongo read and write of contest results: graded jobs (`applyContest`),
+ * participation recomputes and contest rescores, and whether a contest has
+ * ratings to redo.
+ */
 @Injectable()
 export class ContestResultsRepository {
   constructor(
@@ -62,7 +68,10 @@ export class ContestResultsRepository {
     @InjectModel(Rating.name) private readonly ratings: Model<Rating>,
   ) {}
 
-  /** Keyed on stored ratings, not `isRated`: a contest no longer rated but still holding ratings must lose them. Through the `{contest, user}` index. */
+  /**
+   * Checks stored ratings, not `isRated`, because a contest that stops being
+   * rated must lose its ratings.
+   */
   async hasRatings(contestId: string): Promise<boolean> {
     return (await this.ratings.exists({ contest: contestId })) !== null;
   }
@@ -85,16 +94,21 @@ export class ContestResultsRepository {
     return contest && { ...contest, formatConfig: contest.formatConfig ?? {} };
   }
 
-  async caseTotals(
-    submissionIds: string[],
-  ): Promise<Map<string, { casePoints: number; caseTotal: number }>> {
+  async caseTotals(submissionIds: string[]): Promise<Map<string, CaseTotals>> {
     const rows = await this.submissions
-      .find({ _id: { $in: submissionIds } }, { casePoints: 1, caseTotal: 1 })
+      .find(
+        { _id: { $in: submissionIds } },
+        { casePoints: 1, caseTotal: 1, status: 1 },
+      )
       .lean();
     return new Map(
       rows.map((row) => [
         uuidStr(row._id),
-        { casePoints: row.casePoints, caseTotal: row.caseTotal },
+        {
+          casePoints: row.casePoints,
+          caseTotal: row.caseTotal,
+          status: row.status,
+        },
       ]),
     );
   }
@@ -138,7 +152,11 @@ export class ContestResultsRepository {
       .exec();
   }
 
-  /** The participation's contest submissions joined with their submission's date and verdict (and, for ioi16, its cases' batch minima); `{participation, problem}` index, one `_id` lookup per row. */
+  /**
+   * The participation's contest submissions joined with their submission's date
+   * and verdict (and, for ioi16, its cases' batch minima);
+   * `{participation, problem}` index, one `_id` lookup per row.
+   */
   async scoringRows(
     participationId: string,
     withBatches: boolean,

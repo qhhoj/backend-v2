@@ -5,12 +5,9 @@ import { DiscoveryService } from '@nestjs/core';
 import type { Worker } from 'bullmq';
 
 /**
- * Shutdown order is declared by Nest's phases, not by module position (Nest ties every global module and falls back
- * to the order it inserted them):
- * 1. `onModuleDestroy`: work stops arriving (event streams, the judge link, child processes);
- * 2. `beforeApplicationShutdown`: every BullMQ worker finishes its running job (here);
- * 3. the HTTP server closes (its `onClose` hooks still write);
- * 4. `onApplicationShutdown`: the shared connections close (`REDIS`, Mongo), which running jobs used until step 2.
+ * Workers finish their jobs here, before the HTTP server and the shared
+ * connections close. `onModuleDestroy` runs earlier, so what it closes is gone
+ * for a running job.
  */
 @Injectable()
 export class JobWorkersDrain implements BeforeApplicationShutdown {

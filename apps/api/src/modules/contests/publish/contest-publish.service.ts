@@ -14,7 +14,7 @@ import { ProblemsRepository } from '../../problems/core/problems.repository';
 import type { ProblemDocument } from '../../problems/core/problems.repository';
 import { RevisionsRepository } from '../../shared/revisions.repository';
 import type { ContestDocument } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import type {
   EditorialOutcome,
   PublishedProblemResponse,
@@ -30,11 +30,14 @@ interface PublishRun extends PublishOptions {
   now: Date;
 }
 
-/** After the contest ends, an editor makes its problems (and editorials) public. Every problem is judged by `publishVerdict`, the same decision the automatic job uses; the writes go through the problem editing service, so the `publicityChanged` listeners (rescore, points) fire and a revision is written. */
+/**
+ * `publishVerdict` also drives the automatic job. Writes go through the problem
+ * editing service, so that rescores, points and revisions follow.
+ */
 @Injectable()
 export class ContestPublishService {
   constructor(
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly problems: ProblemsRepository,
     private readonly editing: ProblemEditingService,
     private readonly revisions: RevisionsRepository,
@@ -47,10 +50,7 @@ export class ContestPublishService {
     options: PublishOptions,
     now = new Date(),
   ): Promise<PublishProblemsResponse> {
-    const contest = await this.contestsService.editableContest(
-      auth.principal,
-      key,
-    );
+    const contest = await this.viewers.editableContest(auth.principal, key);
     if (contestPhase(contest, now) !== 'ended') throw contestNotEnded();
     const release = options.dryRun ? null : await this.spendRun(auth);
     try {
@@ -118,7 +118,10 @@ export class ContestPublishService {
     return verdict.reason === 'deleted' && !mayEdit ? null : problem.code;
   }
 
-  /** The verdict, after the write it asks for (none in a dry run). A 403/404 from the editing policy means the rights changed since the verdict. */
+  /**
+   * The verdict, after the write it asks for (none in a dry run). A 403/404
+   * from the editing policy means the rights changed since the verdict.
+   */
   private async applied(
     auth: AuthContext,
     problem: ProblemDocument | null,

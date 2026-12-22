@@ -7,13 +7,14 @@ export const userSessionsKey = (userId: string) => `user-sessions:${userId}`;
 export const userEpochKey = (userId: string) => `session-epoch:${userId}`;
 
 /**
- * Keys and stored values of sessions, both bound to `SESSION_SECRET`: the key is
- * `session:<HMAC(secret, sha256(cookie))>` and the value is `<mac>.<json>`, where the mac covers the key
- * and the JSON. Without the secret, writing Redis cannot produce a key a cookie maps to or a record
- * `open` accepts, and a record copied to another key no longer opens.
+ * Keys and values are MACed with `SESSION_SECRET`. Without it, writing to Redis
+ * cannot forge a session or move a record to another key.
  */
 export class SessionRecords {
-  /** Refuses a short or missing secret, so a process that builds records without the `web` config part stops at boot. */
+  /**
+   * Refuses a short or missing secret, so a process that builds records without
+   * the `web` config part stops at boot.
+   */
   constructor(private readonly secret: string) {
     if (!isSessionSecret(secret)) throw new Error(SESSION_SECRET_PROBLEM);
   }

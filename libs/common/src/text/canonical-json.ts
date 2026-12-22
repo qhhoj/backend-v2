@@ -15,7 +15,10 @@ export function compareEnumValues(left: unknown, right: unknown): number {
   return 0;
 }
 
-/** An `enum` list is a set: the swagger plugin orders one derived from a union by compiler type ids, which vary with load order. */
+/**
+ * An `enum` list is a set: the swagger plugin orders one derived from a union
+ * by compiler type ids, which vary with load order.
+ */
 const sortedEnum = (members: unknown[]): unknown[] =>
   [...members].sort(compareEnumValues);
 
@@ -34,6 +37,10 @@ function sortKeys(value: unknown): unknown {
   );
 }
 
-/** JSON with object keys and `enum` lists sorted and a final newline: the same document always gives the same bytes, so a committed copy diffs only when the contract changes. */
+/**
+ * JSON with object keys and `enum` lists sorted and a final newline: the same
+ * document always gives the same bytes, so a committed copy diffs only when the
+ * contract changes.
+ */
 export const canonicalJson = (value: unknown): string =>
   `${JSON.stringify(sortKeys(value), null, 2)}\n`;

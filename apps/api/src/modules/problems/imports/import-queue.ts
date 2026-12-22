@@ -26,7 +26,10 @@ export async function unfinishedJob(
   return job && !FINISHED.has(await job.getState()) ? job : null;
 }
 
-/** A finished job is kept a day, and BullMQ ignores an `add` with its id meanwhile: a new sync of the same package replaces it. */
+/**
+ * A finished job is kept a day, and BullMQ ignores an `add` with its id
+ * meanwhile: a new sync of the same package replaces it.
+ */
 export async function removeFinished(
   queue: ImportQueue,
   jobId: string,
@@ -48,7 +51,11 @@ export async function unfinishedJobOf(
   );
 }
 
-/** 1-based place of every queued job in the order the worker takes them: jobs without a priority oldest first, then prioritized ones (automatic syncs), behind the running ones. */
+/**
+ * 1-based place of every queued job in the order the worker takes them: jobs
+ * without a priority oldest first, then prioritized ones (automatic syncs),
+ * behind the running ones.
+ */
 export async function queuePositionsOf(
   queue: ImportQueue,
 ): Promise<Map<string, number>> {

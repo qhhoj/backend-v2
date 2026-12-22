@@ -9,7 +9,10 @@ export const USAGE_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const QUOTA_METERS = ['credits', 'storage'] as const;
 export type QuotaMeterName = (typeof QUOTA_METERS)[number];
 
-/** Credits an organization spent in one month. The only `$inc`-written counter besides event counters: a guarded atomic update. */
+/**
+ * Credits an organization spent in one month. The only `$inc`-written counter
+ * besides event counters: a guarded atomic update.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'organizationUsage' })
 export class OrganizationUsage {
   @IdProp() _id!: string;

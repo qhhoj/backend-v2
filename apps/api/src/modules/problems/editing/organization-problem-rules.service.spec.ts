@@ -13,7 +13,10 @@ const SLUGS = new Map([
   [BETA, 'beta'],
 ]);
 
-/** The creation rule as `OrganizationCreationRights` answers it: live organizations are ALPHA and BETA, the viewer creates in `creates`. */
+/**
+ * The creation rule as `OrganizationCreationRights` answers it: live
+ * organizations are ALPHA and BETA, the viewer creates in `creates`.
+ */
 function rightsFor(creates: string[]): OrganizationCreationRights {
   const createsIn = (id: string) => SLUGS.has(id) && creates.includes(id);
   return {

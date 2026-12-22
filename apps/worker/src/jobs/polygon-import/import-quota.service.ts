@@ -6,30 +6,17 @@ import type { PolygonImportJob } from '@libs/problems';
 import { PolygonImportError } from './polygon-import.error';
 import type { ImportTarget } from './polygon-import.repository';
 
-/** The organization quota of a Polygon download: the storage check of a package downloaded here (a create or an update, such as a sync), and the refund of the credits the api spent on a create when the import fails. */
+/**
+ * The organization quota for Polygon imports: the storage check for a
+ * downloaded package, and the credit refund when a create fails.
+ */
 @Injectable()
 export class ImportQuota {
   constructor(private readonly ledger: QuotaLedger) {}
 
-  /** The api checked an uploaded package; a package downloaded from Polygon is checked here, once its size is known, as the zip import does: the package size, less the test data it replaces on an update. The refusal is written for the requester. */
-  async assertPackageFits(
-    job: PolygonImportJob,
-    target: ImportTarget,
-    packagePath: string,
-  ): Promise<void> {
-    await this.assertFits(job, target, packagePath);
-  }
-
-  /** A standard package is metered on its own size first; the tests a judge generates from it can be far larger, so once they exist their real size, less the data they replace, is checked as well: a create, an update and a sync alike. */
-  async assertGeneratedTestsFit(
-    job: PolygonImportJob,
-    target: ImportTarget,
-    testsPath: string,
-  ): Promise<void> {
-    await this.assertFits(job, target, testsPath);
-  }
-
-  private async assertFits(
+  /** For what the worker downloads or generates, less the test data it replaces: the api has
+   * already checked an uploaded package. */
+  async assertFits(
     job: PolygonImportJob,
     target: ImportTarget,
     path: string,
@@ -56,7 +43,11 @@ export class ImportQuota {
     }
   }
 
-  /** The credits of a failed create go back once (keyed by the job), unless the failure came after the write committed (`finishing`): the problem exists and keeps them spent. */
+  /**
+   * The credits of a failed create go back once (keyed by the job), unless the
+   * failure came after the write committed (`finishing`): the problem exists
+   * and keeps them spent.
+   */
   async refundFailed(
     jobId: string,
     job: PolygonImportJob,

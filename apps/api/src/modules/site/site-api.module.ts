@@ -3,7 +3,7 @@ import { AuthModule } from '@libs/auth';
 import { RateLimitService } from '@libs/common';
 import { SharedApiModule } from '../shared/shared-api.module';
 import { CspReportController } from './csp/csp-report.controller';
-import { FlatpageHistoryService } from './admin/flatpage-history.service';
+import { RevisionHistoryService } from './admin/revision-history.service';
 import { FlatpagesAdminController } from './admin/flatpages-admin.controller';
 import { FlatpagesAdminService } from './admin/flatpages-admin.service';
 import { MiscConfigAdminController } from './admin/misc-config-admin.controller';
@@ -29,7 +29,7 @@ import { SiteController } from './public/site.controller';
     FlatpagesService,
     MiscConfigQuerier,
     FlatpagesAdminService,
-    FlatpageHistoryService,
+    RevisionHistoryService,
     RateLimitService,
     MiscConfigRepository,
     MiscConfigAdminService,

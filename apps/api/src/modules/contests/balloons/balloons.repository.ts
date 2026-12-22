@@ -27,7 +27,11 @@ export class BalloonsRepository {
     private readonly balloons: Model<ContestBalloon>,
   ) {}
 
-  /** Live, not disqualified, with the live cells (never the frozen ones: a balloon is delivered when the problem is solved; the reader-facing numbers are hidden in the service during a freeze). */
+  /**
+   * Live, not disqualified, with the live cells (never the frozen ones: a
+   * balloon is delivered when the problem is solved; the reader-facing numbers
+   * are hidden in the service during a freeze).
+   */
   async liveRows(contestId: string): Promise<LiveBalloonRow[]> {
     const rows = await this.participations
       .find(

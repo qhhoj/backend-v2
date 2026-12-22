@@ -37,7 +37,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from problems-editing.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
   const fieldsOf = ({ body }: { body: unknown }) =>
@@ -517,6 +516,98 @@ afterAll(() => api.teardown());
         .expect(400);
       expect(issueCodesOf(ontoLink)).toEqual(['data_directory_taken']);
     });
+    it('saves a statement only over the text and markup mode it was rendered from', async () => {
+      const repository = api.app.get(ProblemsRepository);
+      const update = repository.update.bind(repository);
+      const translation = {
+        language: 'en' as const,
+        name: 'Sum',
+        description: 'first',
+        descriptionHtml: '<p>first</p>',
+      };
+      const saveAfter = async (
+        code: string,
+        body: object,
+        meanwhile: object,
+        status: number,
+      ) => {
+        await createProblem(api, catalog, {
+          code,
+          description: 'first',
+          descriptionHtml: '<p>first</p>',
+          translations: [translation],
+        });
+        // Rows from before these fields existed still count as unchanged.
+        await api.problems.collection.updateOne(
+          { code },
+          {
+            $unset: {
+              isDescriptionMarkupTrusted: 1,
+              isFullMarkup: 1,
+              'translations.0.isMarkupTrusted': 1,
+            },
+          },
+        );
+        const spy = jest
+          .spyOn(repository, 'update')
+          .mockImplementationOnce(async (...args) => {
+            await api.problems.updateOne({ code }, { $set: meanwhile });
+            return update(...args);
+          });
+        const response = await authed(
+          api.http().patch(`${PROBLEMS}/${code}`),
+          admin,
+        ).send(body);
+        spy.mockRestore();
+        expect(response.status).toBe(status);
+        if (status === 409)
+          expect(response.body).toMatchObject({ error: { code: 'conflict' } });
+        return (await api.problems.findOne({ code }))!;
+      };
+      const newer = { description: 'newer', descriptionHtml: '<p>newer</p>' };
+      for (const [code, body] of [
+        ['race_same', { description: 'first' }],
+        ['race_text', { description: 'mine' }],
+        ['race_flip', { isFullMarkup: true }],
+      ] as const)
+        expect(await saveAfter(code, body, newer, 409)).toMatchObject(newer);
+      expect(
+        await saveAfter(
+          'race_mode',
+          { description: 'mine' },
+          { isFullMarkup: true },
+          409,
+        ),
+      ).toMatchObject({ description: 'first' });
+      const translated = await saveAfter(
+        'race_translation',
+        { isFullMarkup: true },
+        { translations: [{ ...translation, ...newer }] },
+        409,
+      );
+      expect(translated.translations[0]).toMatchObject(newer);
+      const added = await saveAfter(
+        'race_added',
+        { isFullMarkup: true },
+        { translations: [translation, { ...translation, language: 'vi' }] },
+        409,
+      );
+      expect(added.translations).toHaveLength(2);
+      const unrelated = await saveAfter(
+        'race_unrelated',
+        { description: 'mine', isFullMarkup: true },
+        { points: 900 },
+        200,
+      );
+      expect(unrelated).toMatchObject({ description: 'mine', points: 900 });
+      const repriced = await saveAfter(
+        'race_points',
+        { points: 900 },
+        newer,
+        200,
+      );
+      expect(repriced).toMatchObject({ ...newer, points: 900 });
+    });
     it('emits publicityChanged with the suggester and renders statement text unsanitized only once a problem_full_markup holder trusts it', async () => {
       const problem = await createProblem(api, catalog, {
         code: 'flip',
@@ -627,7 +718,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from problem-lifecycle.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
   const DELETE_RIGHTS = ['judge.delete_problem', 'judge.edit_own_problem'];

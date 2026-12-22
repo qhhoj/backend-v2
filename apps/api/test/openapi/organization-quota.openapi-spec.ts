@@ -7,7 +7,7 @@ import { TAG_COLORS } from '@libs/database';
 import { loadDocument, operationOf, parameterOf } from './document';
 import { inlineEnumSites, looseSites } from './schema-scans';
 
-/** Route prefixes and schema-name prefixes of the files this plan owns. */
+/** The route prefixes and schema-name prefixes that this file checks. */
 const OWN_SITE =
   /organizations\/(\{slug\}\/(problem-tags|problems|quota|usage)|usage)\b|problems\/\{code\}\/archived-in|^schema (ProblemTag|OrganizationProblem|OrganizationUsage|Bulk|Usage|Quota|CreditEntry|ArchivedIn|UpdateQuota)/;
 

@@ -25,7 +25,10 @@ export class OrganizationToolsService {
     private readonly rateLimit: RateLimitService,
   ) {}
 
-  /** Legacy `recalculate_points` action: queues the worker's recompute of PP and member count. */
+  /**
+   * Queues a recompute of the organization's performance points and member
+   * count.
+   */
   async recalculate(slug: string): Promise<void> {
     const organization = await this.organizationsService.bySlug(slug);
     await this.points.refresh([organization._id]);
@@ -44,7 +47,10 @@ export class OrganizationToolsService {
     return this.revisions.history(organization._id, page);
   }
 
-  /** Renders `about` exactly as a save would, for whoever may write one: a creator, staff, or an admin of some organization. */
+  /**
+   * Renders `about` exactly as a save would, for whoever may write one: a
+   * creator, staff, or an admin of some organization.
+   */
   async preview(
     principal: Principal,
     markdown: string,

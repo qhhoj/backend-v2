@@ -18,7 +18,7 @@ import type { FilterQuery } from 'mongoose';
 import { ContestAccess } from '../core/contest-access';
 import { ContestsRepository } from '../core/contests.repository';
 import type { ContestDocument } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import { ContestRankingService } from '../ranking/contest-ranking.service';
 import { CurrentContestService } from '../core/current-contest.service';
 import { ParticipationSummaryResponse } from '../core/dto/contest-detail.response';
@@ -66,7 +66,10 @@ const FROZEN_SCORE_ORDER = {
 
 const forbidden = (message: string) => new AppError('forbidden', 403, message);
 
-/** What a register or join request brings besides the contest: the access code it typed and its address (rate limits). */
+/**
+ * What a register or join request brings besides the contest: the access code
+ * it typed and its address (rate limits).
+ */
 export interface JoinCredentials {
   accessCode: string | undefined;
   /** Whether the request ticked the rules box. */
@@ -83,11 +86,10 @@ interface JoinContext {
   credentials: JoinCredentials;
 }
 
-/** Legacy `ContestRegister`, `ContestJoin`, `ContestLeave` and `ContestParticipationList`. */
 @Injectable()
 export class ContestParticipationService {
   constructor(
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly contests: ContestsRepository,
     private readonly participationRows: ParticipationsRepository,
     private readonly currentContest: CurrentContestService,
@@ -103,7 +105,7 @@ export class ContestParticipationService {
     credentials: JoinCredentials,
     now = new Date(),
   ): Promise<ParticipationSummaryResponse> {
-    const contest = await this.contestsService.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     this.assertMayRegister(principal, contest, now);
     if (
       await this.participationRows.findOne(contest._id, principal.userId, LIVE)
@@ -138,7 +140,7 @@ export class ContestParticipationService {
     );
   }
 
-  /** Legacy `ContestRegister` refusals, in legacy order. */
+  /** The order of these checks decides which refusal the user gets. */
   private assertMayRegister(
     principal: Principal,
     contest: ContestDocument,
@@ -153,7 +155,11 @@ export class ContestParticipationService {
     if (contestPhase(contest, now) === 'ended') throw refusal('contest_ended');
   }
 
-  /** Legacy `join_contest`: a virtual run after the end (editors and testers spectate instead, ended or not), else the live participation; it becomes the current one. */
+  /**
+   * After the end this starts a virtual run, else it joins the live one.
+   * Editors and testers always spectate. The joined row becomes the current
+   * one.
+   */
   async join(
     principal: Principal,
     key: string,
@@ -165,7 +171,7 @@ export class ContestParticipationService {
       JOIN_USER_LIMIT,
       JOIN_WINDOW_SECONDS,
     );
-    const contest = await this.contestsService.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     const phase = contestPhase(contest, now);
     const isSpectatorOnly = this.isEditorOrTester(principal, contest);
     if (phase === 'upcoming' && !isSpectatorOnly)
@@ -259,7 +265,10 @@ export class ContestParticipationService {
     );
   }
 
-  /** The acceptance to store with a new row: none when the contest has no rules; `rules_not_accepted` when it has and the request did not tick the box; `rules_changed` when the revision the request read is no longer the current one. A request without a revision (a client from an older cached bundle) is refused with `rules_changed`, so it reloads the rules and asks again. */
+  /**
+   * A request without a rules revision comes from an older cached page. It gets
+   * `rules_changed`, so that the page reloads the rules and asks again.
+   */
   private acceptanceFor(
     contest: ContestDocument,
     { acceptRules, acceptRulesRevision }: JoinCredentials,
@@ -274,7 +283,11 @@ export class ContestParticipationService {
     };
   }
 
-  /** The first join after registering starts the clock, and asks for the rules again when they changed since the registration; a participation whose time ran out continues as a spectator. */
+  /**
+   * The first join after registering starts the clock, and asks for the rules
+   * again when they changed since the registration; a participation whose time
+   * ran out continues as a spectator.
+   */
   private async reenter(
     { principal, contest, credentials }: JoinContext,
     existing: ParticipationDocument,
@@ -303,7 +316,7 @@ export class ContestParticipationService {
   }
 
   async leave(principal: Principal, key: string): Promise<void> {
-    const contest = await this.contestsService.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     const pointer = await this.participationRows.currentIdOf(principal.userId);
     const participation = pointer
       ? await this.participationRows.findById(pointer)
@@ -347,7 +360,7 @@ export class ContestParticipationService {
     query: ParticipationListQueryDto,
     now = new Date(),
   ): Promise<Paginated<ParticipationResponse>> {
-    const contest = await this.contestsService.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     const canEdit = ContestAccess.canEdit(
       principal,
       ContestAccess.accessView(contest),
@@ -425,7 +438,10 @@ export class ContestParticipationService {
       throw refusal('banned_from_contest');
   }
 
-  /** Editors skip the code; a missing code costs nothing; each wrong code spends the user's and the IP's budget, a right one gives it back. */
+  /**
+   * Editors skip the code; a missing code costs nothing; each wrong code spends
+   * the user's and the IP's budget. A right one, and a refusal, cost nothing.
+   */
   private async assertAccessCode(
     principal: Principal,
     contest: ContestDocument,
@@ -438,19 +454,19 @@ export class ContestParticipationService {
     )
       return;
     if (accessCode === undefined) throw refusal('access_code_required');
-    const releaseUser = await this.rateLimit.reserve(
-      [`contest-code:user:${principal.userId}`],
-      ACCESS_CODE_USER_LIMIT,
-      ACCESS_CODE_WINDOW_SECONDS,
-    );
-    const releaseIp = await this.rateLimit.reserve(
-      [`contest-code:ip:${ip}`],
-      ACCESS_CODE_IP_LIMIT,
+    const release = await this.rateLimit.claim(
+      [
+        {
+          key: `contest-code:user:${principal.userId}`,
+          limit: ACCESS_CODE_USER_LIMIT,
+        },
+        { key: `contest-code:ip:${ip}`, limit: ACCESS_CODE_IP_LIMIT },
+      ],
       ACCESS_CODE_WINDOW_SECONDS,
     );
     if (!constantTimeEqual(sha256(accessCode), contest.accessCodeHash))
       throw refusal('wrong_access_code');
-    await Promise.all([releaseUser(), releaseIp()]);
+    await release();
   }
 
   private refreshCounts(contestId: string): Promise<void> {

@@ -54,7 +54,10 @@ export class ProblemListItemResponse {
   /** For the signed-in viewer; null when anonymous or never submitted. */
   @ApiProperty({ enum: VIEWER_MARKS, nullable: true })
   viewerStatus!: ViewerStatus;
-  /** Setup readiness. Only on problems the viewer may edit; absent for other viewers, and for a problem the backfill has not reached yet. */
+  /**
+   * Setup readiness. Only on problems the viewer may edit; absent for other
+   * viewers, and for a problem the backfill has not reached yet.
+   */
   setup?: ProblemSetupResponse;
 
   static from(

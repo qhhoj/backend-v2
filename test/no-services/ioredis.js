@@ -1,4 +1,7 @@
-/** ioredis for unit specs: importing works (barrels reach RedisModule), constructing a client throws instead of retrying forever. */
+/**
+ * ioredis for unit specs: importing works (barrels reach RedisModule),
+ * constructing a client throws instead of retrying forever.
+ */
 const real = require('ioredis/built/index.js');
 const message = require('./message');
 

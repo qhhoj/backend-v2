@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { FilterQuery, HydratedDocument, Model } from 'mongoose';
 import {
   AppError,
-  escapeRegExp,
+  containsText,
   isDuplicateKey,
   retryOnDuplicateKey,
 } from '@libs/common';
@@ -21,6 +21,7 @@ import {
   uuidStr,
   findPage,
 } from '@libs/database';
+import { JUDGEABLE_PENDING } from '@libs/judging';
 import { VIRTUAL_JOIN_ATTEMPTS } from './rate-limits';
 import type { UserSummaryResponse } from '../../shared/dto/user-summary.response';
 import type { OwnSubmission } from './viewer-problem-results';
@@ -64,7 +65,11 @@ export class ParticipationsRepository {
       : Promise.resolve(null);
   }
 
-  /** The runs with these ids, keyed by id, with the fields that place a submission in time (`participationStart`); unknown and malformed ids are skipped. */
+  /**
+   * The runs with these ids, keyed by id, with the fields that place a
+   * submission in time (`participationStart`); unknown and malformed ids are
+   * skipped.
+   */
   async runsByIds(
     ids: readonly string[],
   ): Promise<Map<string, ParticipationTimes>> {
@@ -80,7 +85,10 @@ export class ParticipationsRepository {
     return new Map(rows.map((row) => [uuidStr(row._id), row]));
   }
 
-  /** Legacy `get_contest_submission_count`: the participation's submissions to the problem, IE and PD excluded. */
+  /**
+   * Submissions of this participation to the problem, without those that are IE
+   * or PD.
+   */
   async countAttempts(
     participationId: string,
     problemId: string,
@@ -98,7 +106,10 @@ export class ParticipationsRepository {
       : 0;
   }
 
-  /** The participation's pending (`PD`) submissions to the problem: `{participation, problem}` index, then an `_id` count. */
+  /**
+   * The participation's submissions to the problem that wait for final judging:
+   * `{participation, problem}` index, then an `_id` count.
+   */
   async countPending(
     participationId: string,
     problemId: string,
@@ -108,12 +119,16 @@ export class ParticipationsRepository {
       .exec();
     return ids.length
       ? this.submissions
-          .countDocuments({ _id: { $in: ids }, status: 'PD' })
+          .countDocuments({ _id: { $in: ids }, ...JUDGEABLE_PENDING })
           .exec()
       : 0;
   }
 
-  /** Every submission of the participation with its problem and status: `{participation, problem}` index, then `_id` reads of only those submissions. */
+  /**
+   * Every submission of the participation with its problem, status and result:
+   * `{participation, problem}` index, then `_id` reads of only those
+   * submissions.
+   */
   async submissionStatusesOf(
     participationId: string,
   ): Promise<OwnSubmission[]> {
@@ -126,12 +141,16 @@ export class ParticipationsRepository {
       rows.map((row) => [uuidStr(row._id), uuidStr(row.problem)]),
     );
     const statuses = await this.submissions
-      .find({ _id: { $in: rows.map((row) => row._id) } }, { status: 1 })
+      .find(
+        { _id: { $in: rows.map((row) => row._id) } },
+        { status: 1, result: 1 },
+      )
       .lean()
       .exec();
     return statuses.map((row) => ({
       problem: problemOf.get(uuidStr(row._id))!,
       status: row.status,
+      result: row.result,
     }));
   }
 
@@ -155,7 +174,11 @@ export class ParticipationsRepository {
       .exec();
   }
 
-  /** The user's rows (live, spectating, virtual) in these contests: `$in` on the first field of the unique `{contest, user, virtual}` index reads only the matching keys. */
+  /**
+   * The user's rows (live, spectating, virtual) in these contests: `$in` on the
+   * first field of the unique `{contest, user, virtual}` index reads only the
+   * matching keys.
+   */
   ownRowsIn(
     userId: string,
     contestIds: readonly string[],
@@ -233,7 +256,10 @@ export class ParticipationsRepository {
       .exec())!;
   }
 
-  /** Legacy `check_ban` count: the user's disqualified live participations in contests that are not organisation-private (virtual and spectating rows never count). */
+  /**
+   * Disqualified live participations in contests that are not
+   * organization-private. The cheating ban counts them.
+   */
   async countOpenDisqualifications(userId: string): Promise<number> {
     const rows = await this.participations
       .find(
@@ -258,7 +284,11 @@ export class ParticipationsRepository {
     return rows.filter((row) => open.has(uuidStr(row.contest))).length;
   }
 
-  /** Live or spectating: the unique index makes concurrent joins meet on one row; the acceptance is stored with the insert, so a row never exists without it. */
+  /**
+   * Live or spectating: the unique index makes concurrent joins meet on one
+   * row; the acceptance is stored with the insert, so a row never exists
+   * without it.
+   */
   async findOrCreate(
     key: ParticipationKey,
     entry: { now: Date; acceptance: RulesAcceptance | null },
@@ -283,10 +313,9 @@ export class ParticipationsRepository {
   }
 
   /**
-   * Legacy: the next virtual number, retried while concurrent joins take it.
-   * With `reuse`, the user's latest run is returned instead of a new row when it is unfinished (`isLive`) and the user
-   * has not left it; the check repeats on every retry, so the loser of an insert race gets the winner's row.
-   * `beforeInsert` runs before each insert.
+   * Takes the next virtual number and retries when a concurrent join wins it.
+   * With `reuse`, an unfinished run that the user has not left is returned, so
+   * the loser of a race gets the winner's row.
    */
   async createVirtual(
     contestId: string,
@@ -364,7 +393,10 @@ export class ParticipationsRepository {
     }
   }
 
-  /** The first join after registering starts the participation's clock (legacy rewrote the 1970 `real_start`) and stores the acceptance of rules edited since the registration. */
+  /**
+   * The first join after registering starts the clock. It also stores the
+   * acceptance of rules that changed since the registration.
+   */
   async start(
     participation: ParticipationDocument,
     now: Date,
@@ -385,7 +417,7 @@ export class ParticipationsRepository {
     );
   }
 
-  /** Legacy `update_user_count`: live rows (registrations included) and virtual rows. */
+  /** Live rows, registrations included, and virtual rows. */
   async countsOf(
     contestId: string,
   ): Promise<{ userCount: number; virtualCount: number }> {
@@ -415,7 +447,7 @@ export class ParticipationsRepository {
     );
   }
 
-  /** Live rows, plus virtual ones on request; spectators never (legacy `virtual__gt=SPECTATE`). Sorted by the caller. */
+  /** Never includes spectators. The caller sorts the rows. */
   rankingRows(
     contestId: string,
     { withVirtual }: { withVirtual: boolean },
@@ -429,7 +461,11 @@ export class ParticipationsRepository {
       .exec();
   }
 
-  /** One aggregate over the contest's live rows through `{contest, virtual}`, returning one document: per problem, the rows whose cell (frozen when asked) is worth the problem's full points. */
+  /**
+   * One aggregate over the contest's live rows through `{contest, virtual}`,
+   * returning one document: per problem, the rows whose cell (frozen when
+   * asked) is worth the problem's full points.
+   */
   async solverCountsOf(
     contestId: string,
     problems: readonly { problemId: string; points: number }[],
@@ -487,7 +523,11 @@ export class ParticipationsRepository {
     );
   }
 
-  /** Users with a participation in the contest whose username contains `text`, case-insensitive: one aggregate over the contest's own rows, never a scan of every user. */
+  /**
+   * Users with a participation in the contest whose username contains `text`,
+   * case-insensitive: one aggregate over the contest's own rows, never a scan
+   * of every user.
+   */
   async userIdsMatching(contestId: string, text: string): Promise<string[]> {
     const rows = await this.participations
       .aggregate<{ _id: unknown }>([
@@ -500,7 +540,7 @@ export class ParticipationsRepository {
             foreignField: '_id',
             as: 'match',
             pipeline: [
-              { $match: { username: new RegExp(escapeRegExp(text), 'i') } },
+              { $match: { username: containsText(text) } },
               { $project: { _id: 1 } },
             ],
           },

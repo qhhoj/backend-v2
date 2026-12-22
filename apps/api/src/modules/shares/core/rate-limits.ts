@@ -1,6 +1,9 @@
 import { limiterAddress } from '@libs/common';
 
-/** New shares per user (both kinds together): a burst budget and a daily one; a refused or failed create gives its hits back. */
+/**
+ * New shares per user (both kinds together): a burst budget and a daily one; a
+ * refused or failed create gives its hits back.
+ */
 export const CREATE_BURST_LIMIT = 5;
 export const CREATE_BURST_WINDOW_SECONDS = 60;
 export const CREATE_DAILY_LIMIT = 30;

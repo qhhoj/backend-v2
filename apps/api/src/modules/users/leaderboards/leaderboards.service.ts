@@ -19,7 +19,6 @@ export class LeaderboardsService {
     private readonly users: UsersRepository,
   ) {}
 
-  /** Legacy `UserList` (and `ContribList` with `contributionPoints`). */
   async board(
     field: LeaderboardField,
     page: number,
@@ -51,7 +50,6 @@ export class LeaderboardsService {
     );
   }
 
-  /** Legacy `user_ranking_redirect` / `user_contributor_redirect`. */
   async rankOf(
     username: string,
     field: LeaderboardField,

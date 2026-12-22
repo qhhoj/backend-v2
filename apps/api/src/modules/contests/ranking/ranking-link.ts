@@ -6,7 +6,7 @@ const TOKEN_ALPHABET =
   'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 const TOKEN_LENGTH = 18;
 
-/** Legacy `generate_token`: 18 × [A-Za-z0-9] (≈ 107 bits), from the CSPRNG. */
+/** About 107 bits from the CSPRNG, so that a token cannot be guessed. */
 export const generateRankingToken = (): string =>
   Array.from(
     { length: TOKEN_LENGTH },
@@ -18,7 +18,7 @@ export type LinkExpirySettings = Pick<
   'expiryMode' | 'expiryAmount' | 'expiresAt'
 >;
 
-/** Legacy `compute_expires_at`: minutes and days count from the last regeneration. */
+/** Minute and day expiries count from the last regeneration. */
 export function linkExpiry(
   { expiryMode, expiryAmount, expiresAt }: LinkExpirySettings,
   regeneratedAt: Date,
@@ -31,7 +31,6 @@ export function linkExpiry(
   );
 }
 
-/** Legacy `is_valid`. */
 export const isLinkValid = (
   link: Pick<ContestPublicRankingLink, 'status' | 'expiresAt'>,
   now: Date,

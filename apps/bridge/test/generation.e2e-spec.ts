@@ -16,7 +16,10 @@ import {
 } from '@libs/judging';
 import type { GenerationPlan } from '@libs/judging';
 import { DispatcherService } from '../src/dispatch/dispatcher.service';
-import { GENERATION_RETENTION_MS } from '../src/generations/generations.repository';
+import {
+  GENERATION_RETENTION_MS,
+  GenerationsRepository,
+} from '../src/generations/generations.repository';
 import { FakeJudge } from './fake-judge';
 import { seedJudge } from './fixtures';
 import { setupBridgeTest } from './setup';
@@ -229,6 +232,20 @@ describe('Test generation (bridge + gRPC FakeJudge)', () => {
     expect(Buffer.concat(stored).equals(zip)).toBe(true);
   });
 
+  it('marks the row done when its first write fails and a later try lands', async () => {
+    const judge = await capable();
+    const id = await seed();
+    await publish(id);
+    await judge.next('generate');
+    await judge.uploadGeneratedTests(id, [randomBytes(MIB)]);
+    const failing = jest
+      .spyOn(bridge.module.get(GenerationsRepository), 'complete')
+      .mockRejectedValueOnce(new Error('mongo down'));
+    judge.generationDone(id);
+    await toBe(id, 'done');
+    failing.mockRestore();
+  });
+
   it('refuses an upload over the plan cap with RESOURCE_EXHAUSTED and leaves no file behind', async () => {
     const judge = await capable();
     const id = await seed();
@@ -387,5 +404,25 @@ describe('Test generation (bridge + gRPC FakeJudge)', () => {
       .find({ _id: expiredRow.bundleFileId as never })
       .toArray();
     expect(left).toEqual([]);
+  });
+
+  it('leaves a generation alone that is claimed while the resync reads the running rows', async () => {
+    const judge = await capable();
+    const id = await seed();
+    const rows = bridge.module.get(GenerationsRepository);
+    const real = rows.runningIds.bind(rows);
+    const reading = jest
+      .spyOn(rows, 'runningIds')
+      .mockImplementationOnce(async () => {
+        await publish(id);
+        await judge.next('generate');
+        return real();
+      });
+    try {
+      await bridge.module.get(DispatcherService).resyncGenerations();
+    } finally {
+      reading.mockRestore();
+    }
+    expect((await row(id)).status).toBe('running');
   });
 });

@@ -4,7 +4,10 @@ import { uuidStr } from '@libs/database';
 import { Model } from 'mongoose';
 import { BaseMongoStreamQuerier } from './base-mongo-stream.querier';
 
-/** Querier for a whole small collection: every document in memory, keyed by its id string (ids normalised from BSON UUID). */
+/**
+ * Querier for a whole small collection: every document in memory, keyed by its
+ * id string (ids normalised from BSON UUID).
+ */
 export abstract class BaseCatalogQuerier<Item extends { _id: string }>
   extends BaseMongoStreamQuerier
   implements OnModuleInit

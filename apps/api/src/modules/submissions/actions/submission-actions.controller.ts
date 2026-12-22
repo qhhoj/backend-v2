@@ -44,8 +44,8 @@ export class SubmissionActionsController {
    * Needs `judge.rejudge_submission` and edit rights on the problem (403
    * `forbidden`). Resets the submission and queues it again at rejudge priority.
    * Responds 409 `conflict` when the submission is locked after a contest, is a
-   * pending final submission or is being judged, and 409 `problem_deleted` when
-   * the problem is deleted. Answers 204.
+   * pending final submission or is still queued or being judged, and 409
+   * `problem_deleted` when the problem is deleted. Answers 204.
    */
   @Post(':id/rejudge')
   @HttpCode(204)
@@ -63,8 +63,8 @@ export class SubmissionActionsController {
    * Needs `judge.reject_submission` and edit rights on the problem (403
    * `forbidden`). Sets the result to `RJ` with zero points and clears the case
    * results. Responds 409 `conflict` while the submission is still queued or
-   * being judged, and 409 `problem_deleted` when the problem is deleted. Answers
-   * 204.
+   * being judged, and 409 `problem_deleted` when the problem is deleted. Logged as
+   * a submission revision. Answers 204.
    */
   @Post(':id/reject')
   @HttpCode(204)
@@ -79,20 +79,13 @@ export class SubmissionActionsController {
    * Override a submission's verdict and score
    *
    * @remarks
-   * Needs `judge.change_submission` and edit rights on the problem (403
-   * `forbidden`). Sets `result` (a graded verdict) and `points` on the
-   * problem's scale; the case results stay as judged. An internal error's
-   * message moves from the submission to the revision log. User points, problem
-   * statistics and contest results are recomputed as after a judging (an
-   * `ioi16` contest still scores batches from the judged cases). Sending the
-   * stored score again changes nothing. 400
-   * `points_above_problem`, `points_not_partial` (a problem without partial
-   * points takes 0 or full) or `accepted_needs_full_points`. 409 `conflict`
-   * while the submission is queued or judged, or is a pending final
-   * submission; 409 `problem_deleted` when the problem is deleted. A rejudge
-   * discards the override unless `lock` locks the submission too. Logged as a
-   * submission revision with `comment`. Answers 204.
-   * Needs a browser session (API tokens get 403).
+   * Requires `judge.change_submission`, edit rights on the problem and a
+   * browser session (API tokens get 403). Sets `result` and `points`; case
+   * results stay, and statistics and contest results are recomputed. A rejudge
+   * discards this unless `lock` is set. Errors: 403 `forbidden`; 400
+   * `points_above_problem`, `points_not_partial` or
+   * `accepted_needs_full_points`; 409 `conflict` while it is unjudged, or
+   * `problem_deleted`. Answers 204.
    */
   @SessionOnly()
   @NoImpersonation()

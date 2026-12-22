@@ -3,7 +3,10 @@ import type { Principal } from '@libs/auth';
 import { AppError, ValidationFailedError } from '@libs/common';
 import type { FieldIssue } from '@libs/common';
 
-/** Granting and revoking is a superuser's alone (user decision): no codename delegates it, so nobody grants what they do not hold. */
+/**
+ * Granting and revoking is a superuser's alone (user decision): no codename
+ * delegates it, so nobody grants what they do not hold.
+ */
 export function assertSuperuser(principal: Principal): void {
   if (!principal.isSuperuser)
     throw new AppError(
@@ -13,7 +16,10 @@ export function assertSuperuser(principal: Principal): void {
     );
 }
 
-/** Codenames of `next` the catalog lacks and `held` does not already have: legacy codenames may stay, never be added. Pure. */
+/**
+ * Unknown codenames that a role or user already holds may stay, but none can be
+ * added.
+ */
 export const unknownAdded = (
   next: readonly string[],
   held: readonly string[],

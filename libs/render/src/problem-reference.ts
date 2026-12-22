@@ -5,12 +5,15 @@ import { escapeHtml } from '@libs/common';
 const PROBLEM_REFERENCE = /^#([A-Za-z0-9]{1,8})(?![\w])/;
 const WORD_CHAR = /\w/;
 
-/** The class every `#C` anchor carries; one without an href is resolved by the reader's page from the problems that reader may see. */
+/**
+ * The class every `#C` anchor carries; one without an href is resolved by the
+ * reader's page from the problems that reader may see.
+ */
 export const PROBLEM_REFERENCE_CLASS = 'problem-ref';
 
 /**
- * The `problemLinks` render option (a contest announcement's `#C`): which words name a problem label, and the href of the
- * labels whose problem codes may be stored in the HTML. A label without an href becomes a label-only anchor.
+ * Turns `#C` in announcements into anchors. A label gets an href only when its
+ * problem code may be stored in the HTML.
  */
 export interface ProblemLinks {
   isLabel(label: string): boolean;
@@ -34,7 +37,10 @@ export function problemReferenceAt(
   return { length: match[0].length, href };
 }
 
-/** `#C` names the contest's problem labelled C and becomes an anchor; a word that is no label, a code span and a link's own text stay as written. */
+/**
+ * `#C` names the contest's problem labelled C and becomes an anchor; a word
+ * that is no label, a code span and a link's own text stay as written.
+ */
 export function problemReferenceRule(
   state: MarkdownIt.StateInline,
   silent: boolean,

@@ -13,7 +13,10 @@ import { TestGenerationService } from './test-generation.service';
 export const generatedTestsPathOf = (packagePath: string): string =>
   packagePath.replace(/\.zip$/, '.tests.zip');
 
-/** The judge's result must hold every input and answer the plan promised; a short zip is a judge fault, never imported. */
+/**
+ * A result zip that lacks a planned input or answer is a judge fault and is
+ * never imported.
+ */
 async function assertGeneratedTests(
   path: string,
   tests: PlannedTest[],

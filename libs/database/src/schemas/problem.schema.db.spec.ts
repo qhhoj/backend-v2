@@ -25,30 +25,8 @@ describe('Problem schema', () => {
     await replSet.stop();
   });
 
-  it('stores a Vietnamese translation despite the text index and finds it by $text', async () => {
-    await Problems.create({
-      ...base,
-      code: 'tong',
-      translations: [
-        {
-          language: 'vi',
-          name: 'Tính tổng',
-          description: '',
-          descriptionHtml: '',
-        },
-      ],
-    });
-    expect(await Problems.find({ $text: { $search: 'tổng' } })).toHaveLength(1);
-    expect(await Problems.find({ $text: { $search: 'tong' } })).toHaveLength(1);
-  });
-  it('weights code over name', async () => {
-    await Problems.create({ ...base, code: 'sum', name: 'Tong' });
-    const [first] = await Problems.find({ $text: { $search: 'tong' } }).sort({
-      score: { $meta: 'textScore' },
-    });
-    expect(first.code).toBe('tong');
-  });
   it('rejects duplicate and malformed codes', async () => {
+    await Problems.create({ ...base, code: 'tong' });
     await expect(Problems.create({ ...base, code: 'tong' })).rejects.toThrow(
       /duplicate key/,
     );

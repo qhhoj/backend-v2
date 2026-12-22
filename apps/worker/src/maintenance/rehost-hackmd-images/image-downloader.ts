@@ -16,12 +16,18 @@ const TIMEOUT_MS = 20_000;
 const MAX_REDIRECTS = 3;
 
 export interface DownloadedImage {
-  /** `images/hackmd-<sha256>.<kind>`: the same bytes always get the same path, so a re-run and a repeated image store once. */
+  /**
+   * `images/hackmd-<sha256>.<kind>`: the same bytes always get the same path,
+   * so a re-run and a repeated image store once.
+   */
   path: string;
   content: Buffer;
 }
 
-/** Fetches one image the way a visitor's browser would get it: https only, rehostable hosts only (also after a redirect: a statement author must not aim this at an internal address), size capped, type from the bytes, SVG sanitized. */
+/**
+ * Allows https and rehostable hosts only, also after a redirect, so an author
+ * cannot reach an internal address. Size is capped and SVG sanitized.
+ */
 @Injectable()
 export class ImageDownloader {
   constructor(@Inject(FETCH) private readonly doFetch: Fetch) {}

@@ -83,6 +83,7 @@ describe('PolygonImportProcessor', () => {
     stage(id, pkg);
     return {
       id,
+      timestamp: Date.now(),
       data: {
         requesterId,
         code: 'sum',

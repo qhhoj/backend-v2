@@ -24,7 +24,10 @@ const notFound = () =>
     message: 'No such judge',
   });
 
-/** Legacy `Judge` admin: keys are random, shown once and stored hashed; state changes reach a connected judge through bridge commands. Every write records a `judge` revision with the acting user. */
+/**
+ * Judge keys are random, shown once and stored hashed. Changes reach a
+ * connected judge through bridge commands.
+ */
 @Injectable()
 export class JudgesService {
   constructor(
@@ -109,7 +112,10 @@ export class JudgesService {
     return this.one(name);
   }
 
-  /** Legacy: only an offline judge may be deleted. Queued submissions pinned to it fall back to any judge at the bridge's next resync. */
+  /**
+   * Only an offline judge can be deleted. Queued submissions pinned to it go to
+   * any judge at the bridge's next resync.
+   */
   async remove(principal: Principal, name: string): Promise<void> {
     const judge = await this.one(name);
     if (!(await this.judges.deleteOffline(name)))
@@ -121,7 +127,10 @@ export class JudgesService {
     await this.record(principal, judge, 'delete');
   }
 
-  /** Offline only, like delete: the judge's config names it, so it reconnects only once redeployed under the new name. Refused while a run handed to it may still be resumed under the old name. Queued submissions pinned to it follow the rename. */
+  /**
+   * Only an offline judge with no run in flight can be renamed, and its pinned
+   * queued submissions follow. Its config must then use the new name.
+   */
   async rename(
     principal: Principal,
     name: string,
@@ -153,7 +162,8 @@ export class JudgesService {
     await this.record(principal, judge, 'rename', {
       name: { before: name, after: newName },
     });
-    // a connection that authenticated under the old name just before the rename is dropped
+    // Drops a connection that authenticated under the old name just before the
+    // rename.
     await this.commands.publish({
       type: 'disconnect-judge',
       judgeName: name,

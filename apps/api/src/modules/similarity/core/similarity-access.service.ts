@@ -31,13 +31,8 @@ const canEditContest = (principal: Principal, contest: Contest) =>
   ContestAccess.canEdit(principal, ContestAccess.accessView(contest));
 
 /**
- * Who may use similarity results: `judge.moss_contest` (checked by the guard)
- * plus edit rights on the scope. Unknown and not editable are both 404, so
- * nothing tells a staff member which problems and contests exist. Edit rights
- * on the scope do not settle the sources: a contest editor may not see every
- * problem of the contest. The pair routes also apply the problem visibility
- * (`visibleProblemIds`) and the source route's own rules
- * (`SubmissionsService.viewable`).
+ * Unknown and non-editable scopes are both 404, so staff learn nothing about
+ * what exists. Edit rights do not open every source, so pair routes check more.
  */
 @Injectable()
 export class SimilarityAccessService {

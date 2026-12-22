@@ -10,14 +10,16 @@ import { ENGINE_SOURCE } from './similarity-engine.script';
 import type { SimilarityFamily } from './similarity-languages';
 
 /**
- * `@dodona/dolos-lib` is ESM-only and loads native tree-sitter addons: Jest and the webpack/CJS build cannot `require` it.
- * A child process also gives a kill switch for a pathological group, which nothing in-process can.
- * `ENGINE_HEAP_MB` caps the V8 heap only; native parser memory is outside it and bounded by the worker container (measured RSS 160 MB at 800 files).
+ * A child process, because dolos-lib is ESM with native addons and can be
+ * killed. `ENGINE_HEAP_MB` caps only the V8 heap, not parser memory.
  */
 const ENGINE_HEAP_MB = 2048;
 export const DEFAULT_MAX_FRAGMENTS_PER_PAIR = 50;
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
-/** The child's own deadline is a backstop for a dead worker: it must trail the parent's, which does the killing and the reporting. */
+/**
+ * The child's own deadline is a backstop for a dead worker: it must trail the
+ * parent's, which does the killing and the reporting.
+ */
 const CHILD_DEADLINE_MARGIN_MS = 5000;
 const STDERR_TAIL_BYTES = 4 * 1024;
 
@@ -50,7 +52,10 @@ export interface EnginePair {
   overlap: number;
   fragments: LineRange[];
 }
-/** At most one pair per two users (their strongest), at most `maxPairs` pairs; `droppedByCap` counts the user pairs the cap left out. */
+/**
+ * At most one pair per two users (their strongest), at most `maxPairs` pairs;
+ * `droppedByCap` counts the user pairs the cap left out.
+ */
 export interface EngineResult {
   pairs: EnginePair[];
   droppedByCap: number;
@@ -65,7 +70,10 @@ export class SimilarityEngineError extends Error {
   }
 }
 
-/** The worker is stopping: the comparison was killed or never started. It says nothing about the sources, so it must fail the run, never just one group. */
+/**
+ * The worker is stopping: the comparison was killed or never started. It says
+ * nothing about the sources, so it must fail the run, never just one group.
+ */
 export class EngineShutdownError extends Error {
   constructor() {
     super('the worker is shutting down');
@@ -109,7 +117,10 @@ const decodeResult = (chunks: Buffer[]): EngineResult | null => {
   }
 };
 
-/** One NDJSON line at a time, serialized as it is written and waiting for `drain`, so a big group's sources are never held twice in memory. */
+/**
+ * One NDJSON line at a time, serialized as it is written and waiting for
+ * `drain`, so a big group's sources are never held twice in memory.
+ */
 const writeLines = async (child: ChildProcess, lines: Iterable<string>) => {
   for (const line of lines)
     if (!child.stdin!.write(line + '\n')) await once(child.stdin!, 'drain');
@@ -124,7 +135,10 @@ export class SimilarityEngine implements OnModuleDestroy {
   /** Set once by the shutdown hook: no child may start after it, since nothing would kill that one. */
   private isShuttingDown = false;
 
-  /** The orchestrator kills the worker, not its children. The destroy phase comes before `JobWorkersDrain` waits for the active job. */
+  /**
+   * The orchestrator kills the worker, not its children. The destroy phase
+   * comes before `JobWorkersDrain` waits for the active job.
+   */
   onModuleDestroy(): void {
     this.isShuttingDown = true;
     this.activeChild?.kill('SIGKILL');

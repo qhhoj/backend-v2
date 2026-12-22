@@ -1,4 +1,4 @@
-/** Legacy `VNOJ_INTERACT_MIN_PROBLEM_COUNT`. */
+/** Solved problems a user needs to edit `about`, comment and vote. */
 export const INTERACT_MIN_PROBLEM_COUNT = 5;
 /** Longest `about` text of a profile or an organization. */
 export const ABOUT_MAX_LENGTH = 65_536;
@@ -10,7 +10,6 @@ export interface Interactor {
   mute: boolean;
 }
 
-/** Legacy `not is_new_user`. */
 export const hasEnoughSolves = (user: Interactor): boolean =>
   user.isStaff ||
   user.isSuperuser ||

@@ -30,7 +30,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from similarity-pairs.e2e-spec.ts
 {
   const LIMITS = { minPercent: 50, maxPairs: 2000, maxSubmissions: 3000 };
   const SOURCE_LEFT = 'int main() {\n  int total = 0;\n  return total;\n}\n';
@@ -163,7 +162,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from similarity-runs.e2e-spec.ts
 {
   const RUNS = '/api/internal/similarity/runs';
   const LIMITS = { minPercent: 50, maxPairs: 2000, maxSubmissions: 3000 };
@@ -209,7 +207,10 @@ afterAll(() => api.teardown());
         ...fields,
       });
 
-    /** An active run claimed `runningMs` ago after `waitedMs` in the queue; `createdAt` is immutable through Mongoose, so the driver ages it. */
+    /**
+     * An active run claimed `runningMs` ago after `waitedMs` in the queue;
+     * `createdAt` is immutable through Mongoose, so the driver ages it.
+     */
     const seedRunning = async (age: {
       waitedMs: number;
       runningMs: number;
@@ -302,6 +303,29 @@ afterAll(() => api.teardown());
         active: false,
         error: 'abandoned',
       });
+    });
+
+    it('shows a run whose job is gone as abandoned, without waiting for the next start', async () => {
+      const read = (path: string) =>
+        authed(api.http().get(path), sessions.editor);
+      const { runId } = dataOf<{ runId: string }>(
+        await start('editor', { problem: 'simrun' }).expect(202),
+      );
+      await api.similarityRuns.collection.updateOne(
+        { scopeKey: `problem:${problem._id}`, active: true },
+        { $set: { createdAt: new Date(Date.now() - 4 * HOUR_MS) } },
+      );
+      const abandoned = { id: runId, status: 'failed', error: 'abandoned' };
+      expect(dataOf(await read(`${RUNS}/${runId}`).expect(200))).toMatchObject(
+        abandoned,
+      );
+      const running = await seedRunning({
+        waitedMs: 0,
+        runningMs: 41 * MINUTE_MS,
+      });
+      expect(
+        dataOf(await read(`${RUNS}?problem=simrun`).expect(200)),
+      ).toMatchObject([{ ...abandoned, id: String(running._id) }, abandoned]);
     });
 
     it('shows a contest run and its list to the contest editor only', async () => {

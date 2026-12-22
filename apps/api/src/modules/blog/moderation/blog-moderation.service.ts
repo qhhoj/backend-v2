@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { UsersRepository } from '@libs/auth';
 import type { Principal } from '@libs/auth';
-import { escapeRegExp } from '@libs/common';
+import { containsText } from '@libs/common';
 import type { Paginated } from '@libs/common';
 import { uuidStr } from '@libs/database';
 import type { BlogPost } from '@libs/database';
@@ -16,7 +16,10 @@ import type {
 
 const NEWEST: Record<string, SortOrder> = { publishOn: -1, _id: -1 };
 
-/** `hidden`: every draft, personal or organization. `scheduled`: visible posts whose publish time is still ahead. `organization`: every organization post. `any`: every post (legacy `BlogPostAdmin`). */
+/**
+ * `hidden` is every draft, `scheduled` is visible posts that are not yet due,
+ * and `any` is every post.
+ */
 const filterFor = (
   state: ModerationState,
   now: Date,
@@ -69,7 +72,7 @@ export class BlogModerationService {
 
   /** The title contains `text`, or `text` is the username of one of the authors. */
   private async searchFilter(text: string): Promise<FilterQuery<BlogPost>> {
-    const title = { title: { $regex: escapeRegExp(text), $options: 'i' } };
+    const title = { title: containsText(text) };
     const author = await this.users.findByUsername(text, { _id: 1 });
     return author ? { $or: [title, { authors: author._id }] } : title;
   }

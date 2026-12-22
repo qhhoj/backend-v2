@@ -142,7 +142,10 @@ function generatorsOf(
   });
 }
 
-/** Every generator the tests name (first-use order), then the first validator, then the main solution; names are unique. */
+/**
+ * Every generator the tests name (first-use order), then the first validator,
+ * then the main solution; names are unique.
+ */
 function programsOf(
   root: XmlElement,
   tests: GenerationTest[],
@@ -208,10 +211,8 @@ const limitsOf = (plan: TestPlan): GenerationLimits => ({
 });
 
 /**
- * What a judge must run to turn a standard package into the tests of its full counterpart: the `tests` testset in
- * file order and the programs it needs. Pure; `hasMember` says whether the package holds a path. A package the judge
- * cannot be asked about (interactive, no main solution, unknown or multi-file generator, unsupported language,
- * missing manual input) is refused here, before anything is queued.
+ * The programs and tests a judge must run to fill a standard package. A package
+ * it cannot generate is refused here, before anything is queued.
  */
 export function buildGenerationPlan(
   root: XmlElement,

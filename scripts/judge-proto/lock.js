@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-// libs/judge-proto/proto.lock.json records the judge-v2 tag and commit `proto/` was vendored from and the
-// sha256 of every vendored file. `write <tag> <commit>` records, `check` compares the vendored files with the
-// lock, `upstream <judge-v2 checkout>` compares the lock with that checkout's tag.
+// Pins the judge-v2 files vendored in `proto/`. `write <tag> <commit>` records
+// them, `check` verifies them, and `upstream <checkout>` compares them with
+// that checkout's tag.
 'use strict';
 const { createHash } = require('node:crypto');
 const { execFileSync } = require('node:child_process');

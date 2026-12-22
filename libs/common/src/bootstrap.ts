@@ -12,13 +12,12 @@ import { errorEnvelope } from './errors/envelope';
 import { AppExceptionFilter } from './filters/exception.filter';
 import { ResponseInterceptor } from './interceptors/response.interceptor';
 import { validationPipe } from './pipes/validation.pipe';
+import { MAX_UPLOAD_BYTES } from './storage/uploads';
 
-export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
-
-/** Legacy `SUBMISSION_FILE_UPLOAD_MEDIA_DIR`: file-only submissions live at `<dir>/<problem code>/<user id>/<random>.<extension>` under the media root; the api writes them, the bridge reads them. */
-export const SUBMISSION_FILE_DIR = 'submission_file';
-
-/** Nest's ValidationPipe recurses over the body and overflows the stack on hostile nesting; no endpoint needs this depth. */
+/**
+ * Nest's ValidationPipe recurses over the body and overflows the stack on
+ * hostile nesting; no endpoint needs this depth.
+ */
 const MAX_BODY_DEPTH = 32;
 
 function isTooDeep(body: unknown): boolean {
@@ -51,7 +50,11 @@ function addVaryCookie(reply: FastifyReply) {
     reply.header('vary', vary ? `${vary}, Cookie` : 'Cookie');
 }
 
-/** Every api answer says how a shared cache may treat it, whatever its path: no `Cache-Control` becomes `private, no-store` (a CDN caches by file extension otherwise), and a `private, max-age` answer varies by `Cookie`, so a browser never replays one user's answer to the next sign-in. */
+/**
+ * A response without `Cache-Control` becomes `private, no-store`, because a CDN
+ * caches by file extension. A `private, max-age` one varies by `Cookie` to keep
+ * users apart.
+ */
 function setApiCacheHeaders(reply: FastifyReply) {
   const cacheControl = reply.getHeader('cache-control');
   if (cacheControl === undefined)
@@ -59,7 +62,11 @@ function setApiCacheHeaders(reply: FastifyReply) {
   else if (/\bmax-age=[1-9]/.test(String(cacheControl))) addVaryCookie(reply);
 }
 
-/** Browsers send CSP reports as `application/csp-report` or `application/reports+json`, both JSON; Fastify parses only `application/json` by itself. */
+/**
+ * Browsers send CSP reports as `application/csp-report` or
+ * `application/reports+json`, both JSON; Fastify parses only `application/json`
+ * by itself.
+ */
 function registerReportParsers(fastify: FastifyInstance): void {
   fastify.addContentTypeParser(
     ['application/csp-report', 'application/reports+json'],

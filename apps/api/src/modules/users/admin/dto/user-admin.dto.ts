@@ -29,7 +29,11 @@ export class UserAdminQueryDto {
   search?: string;
   /** True: banned users only. False: users who are not banned only. Unset: everyone. */
   @IsOptional() @Transform(toBoolean) @IsBoolean() banned?: boolean;
-  /** `lastAccess` oldest first, `-lastAccess` most recent first; users who never visited sort as the oldest. Unset: a search by username, otherwise newest account first. */
+  /**
+   * `lastAccess` oldest first, `-lastAccess` most recent first; users who never
+   * visited sort as the oldest. Unset: a search by username, otherwise newest
+   * account first.
+   */
   @ApiPropertyOptional({ enum: STAFF_USER_SORTS, enumName: 'StaffUserSort' })
   @IsOptional()
   @IsIn(STAFF_USER_SORTS)

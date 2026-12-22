@@ -1,6 +1,10 @@
 import type { ShortLink } from '@libs/database';
 
-/** What a create answers: the link without its visit stats, since the path's automatic link may be someone else's (owners and staff read the stats from the list). */
+/**
+ * What a create answers: the link without its visit stats, since the path's
+ * automatic link may be someone else's (owners and staff read the stats from
+ * the list).
+ */
 export class CreatedShortLinkResponse {
   /** The code in `/s/<code>`. */
   code!: string;

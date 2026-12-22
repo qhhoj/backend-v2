@@ -25,7 +25,10 @@ function linkFields(problem: ProblemDocument) {
   };
 }
 
-/** The `allowedLanguages` to put back when an active link ends: those from before it, none when the link was not active. */
+/**
+ * The `allowedLanguages` to put back when an active link ends: those from
+ * before it, none when the link was not active.
+ */
 function restoredLanguages(problem: ProblemDocument) {
   const previous = problem.externalJudge?.previousLanguages;
   return previous ? { allowedLanguages: previous } : {};
@@ -46,7 +49,6 @@ function linkResponse(link: ExternalJudgeLink): ExternalJudgeLinkResponse {
   };
 }
 
-/** A problem's external judge link: read, replace, remove. Its editors may change it (as on the old site), except as `linkableProblem` says. */
 @Injectable()
 export class ProblemExternalJudgeService {
   constructor(
@@ -65,7 +67,11 @@ export class ProblemExternalJudgeService {
     return this.answer(problem);
   }
 
-  /** Stores the link. While it is active, `allowedLanguages` are exactly the mapped languages, so the submit check only offers what the remote OJ takes; when it stops being active the earlier list comes back. */
+  /**
+   * While the link is active, `allowedLanguages` are exactly the mapped ones,
+   * so that only supported languages can be sent. The earlier list returns when
+   * it stops.
+   */
   async put(
     auth: AuthContext,
     code: string,
@@ -94,7 +100,10 @@ export class ProblemExternalJudgeService {
     });
   }
 
-  /** The link decides what the problem is judged against, so on a manually managed or mirror problem, whose test data its editors cannot write (`ProblemDataStore.writableProblem`), only `judge.edit_all_problem` sets or removes it. */
+  /**
+   * The link decides what the problem is judged against. On manually managed
+   * and mirror problems, only `judge.edit_all_problem` may change it.
+   */
   private async linkableProblem(
     principal: Principal,
     code: string,
@@ -141,7 +150,11 @@ export class ProblemExternalJudgeService {
     };
   }
 
-  /** An active link sends submissions to the external judge, which would never take them while none is configured. An inactive link sends nothing, so it is still stored. */
+  /**
+   * An active link sends submissions to the external judge, which would never
+   * take them while none is configured. An inactive link sends nothing, so it
+   * is still stored.
+   */
   private assertCanBeActive(dto: PutExternalJudgeDto): void {
     if (dto.isActive && !this.client.isConfigured())
       throw new AppError(
@@ -151,7 +164,7 @@ export class ProblemExternalJudgeService {
       );
   }
 
-  /** Every mapped language exists and takes typed source. */
+  /** Every mapped language exists and takes typed source; an active link maps at least one, or nobody could submit. */
   private assertMappable(dto: PutExternalJudgeDto): void {
     const problems = dto.languages.flatMap(({ languageId }) => {
       const language = this.languages.byId(languageId);
@@ -160,13 +173,18 @@ export class ProblemExternalJudgeService {
         ? [`${language.name} takes a file and cannot be mapped.`]
         : [];
     });
+    if (dto.isActive && dto.languages.length === 0)
+      problems.push('An active link needs at least one language.');
     if (problems.length)
       throw new AppError('validation_failed', 400, 'Invalid language mapping', {
         languages: problems,
       });
   }
 
-  /** The title and verification stamp follow the request, else carry over while the link still points at the same remote problem. */
+  /**
+   * The title and verification stamp follow the request, else carry over while
+   * the link still points at the same remote problem.
+   */
   private linkOf(
     existing: ExternalJudgeLink | null,
     dto: PutExternalJudgeDto,

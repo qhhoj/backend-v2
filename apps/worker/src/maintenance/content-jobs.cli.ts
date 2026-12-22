@@ -9,7 +9,10 @@ import { printReport, runContentJob } from './run-content-job';
 
 type JobClass = typeof RehostHackmdImagesJob | typeof RerenderContentJob;
 
-/** `worker <step> [--dry-run | --apply --backup <file>] [--include-imgur]`: one manual run of a content job. Not a deploy step. */
+/**
+ * `worker <step> [--dry-run | --apply --backup <file>] [--include-imgur]`: one
+ * manual run of a content job. Not a deploy step.
+ */
 export function contentJobStep(jobClass: JobClass) {
   return async (args: string[]): Promise<void> => {
     const options = parseJobOptions(args);

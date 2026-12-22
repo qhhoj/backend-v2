@@ -50,7 +50,10 @@ const bannedFilter = (banned?: boolean): FilterQuery<User> => {
   return { banReason: banned ? { $type: 'string' } : null };
 };
 
-/** An explicit sort wins; a search is ordered by username so the username index serves the order; otherwise newest first. */
+/**
+ * An explicit sort wins; a search is ordered by username so the username index
+ * serves the order; otherwise newest first.
+ */
 const orderOf = ({ search, sort }: StaffUserFilter): Record<string, 1 | -1> => {
   if (sort) {
     const direction = sort.startsWith('-') ? -1 : 1;

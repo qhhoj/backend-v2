@@ -15,7 +15,10 @@ export const stalePendingFilter = (cutoff: Date) => ({
   dateJoined: { $lt: cutoff },
 });
 
-/** What a revoking write requires of the row besides its id; `credentialEpoch` 0 also matches rows from before the field. */
+/**
+ * What a revoking write requires of the row besides its id; `credentialEpoch` 0
+ * also matches rows from before the field.
+ */
 export interface CredentialMatch {
   password?: string;
   banReason?: null;
@@ -31,6 +34,9 @@ const credentialFilter = ({ credentialEpoch, ...fields }: CredentialMatch) => ({
           credentialEpoch === 0 ? { $in: [0, null] } : credentialEpoch,
       }),
 });
+
+/** In a pipeline update: the credential epoch raised by one. */
+const nextEpoch = { $add: [{ $ifNull: ['$credentialEpoch', 0] }, 1] };
 
 @Injectable()
 export class UsersRepository {
@@ -63,7 +69,10 @@ export class UsersRepository {
     return this.users.findOne({ username }, fields).collation(CI).exec();
   }
 
-  /** The account that used to be called `username` (staff rename), case-insensitive; the most recently renamed when several did. */
+  /**
+   * Finds the account that staff renamed from `username`, ignoring case. The
+   * most recent rename wins.
+   */
   findByPreviousUsername(username: string): Promise<UserDocument | null> {
     return this.users
       .findOne({ previousUsernames: username })
@@ -72,29 +81,36 @@ export class UsersRepository {
       .exec();
   }
 
-  /** Compare-and-set on the current name, keeping it in `previousUsernames` (minus the new name, case-insensitively); false when the name changed meanwhile. A name taken by another account throws the unique-index duplicate key. */
+  /**
+   * Keeps the earlier name in `previousUsernames`, never the new one. Returns
+   * false when the name changed meanwhile, and throws a duplicate key when the
+   * name is taken.
+   */
   async rename(id: string, from: string, to: string): Promise<boolean> {
-    const renamed = await this.users
-      .findOneAndUpdate(
-        { _id: id, username: from },
-        {
-          $set: { username: to, renamedAt: new Date() },
-          $addToSet: { previousUsernames: from },
+    // One write: with two, a rename in between would lose a former name.
+    const formerNames = {
+      $filter: {
+        input: {
+          $setUnion: [
+            { $ifNull: ['$previousUsernames', []] },
+            { $literal: [from] },
+          ],
         },
-        { new: true, projection: { previousUsernames: 1 } },
-      )
-      .lean()
+        cond: { $ne: [{ $toLower: '$$this' }, to.toLowerCase()] },
+      },
+    };
+    const { matchedCount } = await this.users
+      .updateOne({ _id: id, username: from }, [
+        {
+          $set: {
+            username: { $literal: to },
+            renamedAt: new Date(),
+            previousUsernames: formerNames,
+          },
+        },
+      ])
       .exec();
-    if (!renamed) return false;
-    const target = to.toLowerCase();
-    const aliases = renamed.previousUsernames.filter(
-      (name) => name.toLowerCase() !== target,
-    );
-    if (aliases.length !== renamed.previousUsernames.length)
-      await this.users
-        .updateOne({ _id: id }, { $set: { previousUsernames: aliases } })
-        .exec();
-    return true;
+    return matchedCount === 1;
   }
 
   findByEmail(email: string): Promise<UserDocument | null> {
@@ -136,7 +152,10 @@ export class UsersRepository {
     await this.users.deleteOne({ _id: id }).exec();
   }
 
-  /** Conditional delete of an abandoned signup (see `stalePendingFilter`); the organizations it belonged to, or null when it does not qualify. */
+  /**
+   * Conditional delete of an abandoned signup (see `stalePendingFilter`); the
+   * organizations it belonged to, or null when it does not qualify.
+   */
   async deleteStalePendingUser(
     id: string,
     cutoff: Date,
@@ -151,7 +170,10 @@ export class UsersRepository {
     return deleted ? (deleted.organizations ?? []).map(uuidStr) : null;
   }
 
-  /** Free, or taken only by abandoned signups that registration would reclaim; looks at every case-insensitive match. */
+  /**
+   * Free, or taken only by abandoned signups that registration would reclaim;
+   * looks at every case-insensitive match.
+   */
   async isUsernameFree(username: string, cutoff: Date): Promise<boolean> {
     return !(await this.users
       .exists({ username, $nor: [stalePendingFilter(cutoff)] })
@@ -159,7 +181,11 @@ export class UsersRepository {
       .exec());
   }
 
-  /** Signups waiting for activation (resend): inactive, not banned or deactivated by staff, never logged in, not yet abandoned (`dateJoined` after `cutoff`). */
+  /**
+   * Signups waiting for activation (resend): inactive, not banned or
+   * deactivated by staff, never logged in, not yet abandoned (`dateJoined`
+   * after `cutoff`).
+   */
   findPendingByEmail(email: string, cutoff: Date): Promise<UserDocument[]> {
     return this.users
       .find({
@@ -175,10 +201,9 @@ export class UsersRepository {
   }
 
   /**
-   * Turns the account on; null when the user is missing, already active, banned, deactivated by staff, or past
-   * `credentialEpoch` (the key was mailed before a credential revocation such as an e-mail change). In the same write, an
-   * account whose password was chosen before the mailbox was proven (`passwordSetBeforeVerification`) gets `unusable`
-   * as its password, loses its API token and moves its credential epoch. Returns the updated row.
+   * Returns null when the account cannot be activated or a later credential
+   * revocation voids the mailed key. A password set before the mailbox was
+   * proven is made unusable.
    */
   activate(
     userId: string,
@@ -204,10 +229,7 @@ export class UsersRepository {
               isActive: true,
               password: ifFlagged({ $literal: unusable }, '$password'),
               apiTokenHash: ifFlagged(null, '$apiTokenHash'),
-              credentialEpoch: ifFlagged(
-                { $add: [{ $ifNull: ['$credentialEpoch', 0] }, 1] },
-                '$credentialEpoch',
-              ),
+              credentialEpoch: ifFlagged(nextEpoch, '$credentialEpoch'),
             },
           },
         ],
@@ -216,7 +238,11 @@ export class UsersRepository {
       .exec();
   }
 
-  /** Compare-and-set on the ban reason: a ban set meanwhile is never overwritten or cleared; false when the reason was no longer `expectedReason`. */
+  /**
+   * Compare-and-set on the ban reason, so a ban set meanwhile is never
+   * overwritten or cleared. Returns false when the reason is not
+   * `expectedReason`.
+   */
   async updateIfBanReason(
     id: string,
     expectedReason: string | null,
@@ -228,7 +254,33 @@ export class UsersRepository {
     return matchedCount === 1;
   }
 
-  /** Writes `changes` and raises the credential epoch in the same write, so every session and reset link issued before it is refused even if the clean-up after it never runs. The updated row, or null when it no longer matches `match`. */
+  /**
+   * Bans and signs out an unbanned account, and keeps `isActive` for the unban.
+   * Returns the row as it was before, or null when already banned.
+   */
+  ban(id: string, reason: string): Promise<UserDocument | null> {
+    return this.users
+      .findOneAndUpdate({ _id: id, banReason: null }, [
+        {
+          $set: {
+            banReason: { $literal: reason },
+            displayRank: 'banned',
+            isUnlisted: true,
+            isActive: false,
+            isActiveBeforeBan: '$isActive',
+            apiTokenHash: null,
+            credentialEpoch: nextEpoch,
+          },
+        },
+      ])
+      .exec();
+  }
+
+  /**
+   * Raises the credential epoch in the same write, so old sessions and reset
+   * links are refused even if clean-up never runs. Returns null when the row
+   * does not match `match`.
+   */
   revokeCredentials(
     id: string,
     changes: Partial<User>,
@@ -243,7 +295,11 @@ export class UsersRepository {
       .exec();
   }
 
-  /** Compare-and-set: the new token is written only while the account is active and still has the password and credential epoch the request was checked against. */
+  /**
+   * Compare-and-set: the new token is written only while the account is active
+   * and still has the password and credential epoch the request was checked
+   * against.
+   */
   async setApiTokenIfCurrent(
     id: string,
     expected: { password: string; credentialEpoch: number },
@@ -262,7 +318,9 @@ export class UsersRepository {
     await this.users.updateOne({ _id: id }, { $set: changes }).exec();
   }
 
-  /** Compare-and-set: false when the stored hash is no longer `expectedHash`. */
+  /**
+   * Compare-and-set: returns false when the stored hash is not `expectedHash`.
+   */
   async updatePasswordIfUnchanged(
     id: string,
     expectedHash: string,
@@ -277,7 +335,10 @@ export class UsersRepository {
     return matchedCount === 1;
   }
 
-  /** CAS: false when `lastTotpTimecode` is no longer `previous` (code already consumed). */
+  /**
+   * Compare-and-set: returns false when another request already consumed the
+   * code.
+   */
   async advanceTotpTimecode(
     userId: string,
     previous: number,
@@ -311,7 +372,11 @@ export class UsersRepository {
     return matchedCount === 1;
   }
 
-  /** CAS: false when TOTP is already enabled with a key (a racing confirm won); a flag left without a key is enrolled over. Never sets the flag without a key. */
+  /**
+   * CAS: false when TOTP is already enabled with a key (a racing confirm won);
+   * a flag left without a key is enrolled over. Never sets the flag without a
+   * key.
+   */
   async enableTotp(
     userId: string,
     fields: Pick<User, 'scratchCodes' | 'lastTotpTimecode'> & {

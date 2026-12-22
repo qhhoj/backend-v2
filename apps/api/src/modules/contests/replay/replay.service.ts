@@ -3,6 +3,7 @@ import type { Principal } from '@libs/auth';
 import {
   AppError,
   ENQUEUE_TIMEOUT_MS,
+  HOUR_MS,
   InjectJob,
   RateLimitService,
   unique,
@@ -10,6 +11,7 @@ import {
 } from '@libs/common';
 import type { JobProducer } from '@libs/common';
 import {
+  contestActionState,
   contestJobs,
   isReplayFinal,
   notifyReplayBuild,
@@ -51,6 +53,8 @@ const BUILDING: ReplayResponse = {
 };
 /** Readers poll the anonymous `building` answer every few seconds; one enqueue per contest per window is plenty. */
 const LAZY_BUILD_WINDOW_SECONDS = 30;
+/** Readers do not restart a build that failed all its tries within this time; an editor's rebuild still does. */
+const FAILED_BUILD_PAUSE_MS = HOUR_MS;
 
 interface ChunkRequest {
   chunk: number;
@@ -90,7 +94,11 @@ export class ReplayService {
     private readonly replayJobs: JobProducer<ContestReplayJob>,
   ) {}
 
-  /** The gate runs before anything is read or queued. No servable head answers `building` after queueing at most one build. Every refusal carries `issues[].code`. */
+  /**
+   * The gate runs before anything is read or queued. No servable head answers
+   * `building` after queueing at most one build. Every refusal carries
+   * `issues[].code`.
+   */
   read(
     principal: Principal | null,
     key: string,
@@ -107,7 +115,10 @@ export class ReplayService {
     });
   }
 
-  /** Ended contests only (the worker builds nothing earlier); waits for the settle time when the end is recent. The editor's budget is given back when nothing was queued (a build that has not started yet will read current data) or the queue failed (503 `replay_unavailable`). */
+  /**
+   * Ended contests only. The editor's budget is given back when nothing was
+   * queued or the queue failed.
+   */
   rebuild(
     principal: Principal,
     key: string,
@@ -209,7 +220,10 @@ export class ReplayService {
     };
   }
 
-  /** Participant and problem indexes are positions in chunk 0's lists, so a chunk of another build would put events on the wrong rows. */
+  /**
+   * Participant and problem indexes are positions in chunk 0's lists, so a
+   * chunk of another build would put events on the wrong rows.
+   */
   private assertSameBuild(
     head: StoredReplayHead,
     build: string | undefined,
@@ -227,6 +241,7 @@ export class ReplayService {
     contest: ContestDocument,
     now: Date,
   ): Promise<ReplayResponse> {
+    if (await this.hasFailedLately(contest._id, now)) throw notReady();
     if (!(await this.mayEnqueue(contest._id))) return BUILDING;
     const isQueued = await notifyReplayBuild(this.replayJobs, contest._id, {
       ifRunning: 'skip',
@@ -234,6 +249,36 @@ export class ReplayService {
     });
     if (!isQueued) throw notReady();
     return BUILDING;
+  }
+
+  /** A build that waits or runs again after the failure (an editor asked for it) counts as building. */
+  private async hasFailedLately(
+    contestId: string,
+    now: Date,
+  ): Promise<boolean> {
+    try {
+      return await withinTimeout(
+        this.failedLately(contestId, now),
+        ENQUEUE_TIMEOUT_MS,
+      );
+    } catch (error) {
+      this.logger.error(
+        `Replay jobs of contest ${contestId} not read: ${(error as Error).message}`,
+      );
+      throw notReady();
+    }
+  }
+
+  private async failedLately(contestId: string, now: Date): Promise<boolean> {
+    const since = now.getTime() - FAILED_BUILD_PAUSE_MS;
+    const failed = (await this.replayJobs.jobs(['failed'])).some(
+      (job) =>
+        job.data.contestId === contestId && (job.finishedOn ?? 0) > since,
+    );
+    return (
+      failed &&
+      (await contestActionState(this.replayJobs, contestId)) === 'idle'
+    );
   }
 
   /** Redis down counts as "no": the caller then answers 404 `replay_not_ready`, never a bare 500. */

@@ -25,7 +25,10 @@ export class RankingLinksRepository {
       .exec();
   }
 
-  /** Legacy `get_or_create_for`: a concurrent create of the same contest returns the winner; a token collision retries. */
+  /**
+   * A concurrent create for the same contest returns the winner's link, and a
+   * token collision retries.
+   */
   async getOrCreate(contestId: string, now: Date) {
     return retryOnDuplicateKey(async () => {
       const existing = await this.findByContest(contestId);
@@ -48,7 +51,7 @@ export class RankingLinksRepository {
       .exec();
   }
 
-  /** A new token restarts minute and day expiries (legacy `regenerate`). */
+  /** A new token restarts minute and day expiries. */
   async regenerate(link: ContestPublicRankingLink, now: Date) {
     return retryOnDuplicateKey(
       () =>

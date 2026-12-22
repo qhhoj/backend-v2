@@ -18,7 +18,11 @@ import { PolygonLinkImportService } from './polygon-link-import.service';
 import { PolygonLinkResolver } from './polygon-link-resolver.service';
 import { PolygonSyncHistoryService } from './polygon-sync-history.service';
 
-/** Status and resolve serve anyone who may create a problem or sync one (`ProblemImportsService.assertMayUsePolygon`); an import needs the rights of the change it makes, like the zip import. */
+/**
+ * Status and resolve serve anyone who may create a problem or sync one
+ * (`ProblemImportsService.assertMayUsePolygon`); an import needs the rights of
+ * the change it makes, like the zip import.
+ */
 @ApiTags('Problem editing')
 @Controller('api/internal/polygon')
 export class PolygonController {
@@ -34,10 +38,12 @@ export class PolygonController {
    * Get whether the Polygon account is connected
    *
    * @remarks
-   * Needs the right to create a problem on the site (`judge.add_problem`) or for an organization (`judge.create_organization_problem` and an administered organization), or `judge.sync_polygon_problem`. `connected` is true when both the API
-   * key and secret are set in the admin settings; `accountName` is the Polygon
-   * login setters add as a READ co-author (empty when unset). No call to Polygon
-   * is made. The secret is never returned.
+   * Needs the right to create a problem on the site (`judge.add_problem`) or
+   * for an organization (`judge.create_organization_problem` and an
+   * administered organization), or `judge.sync_polygon_problem`. `connected` is
+   * true when both the API key and secret are set in the admin settings;
+   * `accountName` is the Polygon login setters add as a READ co-author (empty
+   * when unset). No call to Polygon is made. The secret is never returned.
    */
   @Get('status')
   async status(
@@ -54,30 +60,16 @@ export class PolygonController {
    * Check a Polygon problem link and preview the problem
    *
    * @remarks
-   * Needs the right to create a problem on the site (`judge.add_problem`) or for an organization (`judge.create_organization_problem` and an administered organization), or `judge.sync_polygon_problem`. The body takes the problem page
-   * address, `https://polygon.codeforces.com/p…/owner/name`; its `p…` part is
-   * the permission: the server finds `owner/name` among the problems shared
-   * with the QHHOJ account and compares the token with the `<problem url>` of
-   * the newest READY package's problem.xml (read once per problem, then
-   * cached). Answers the problem, its statement title, its statement
-   * languages (with title and whether each has a tutorial; the import's
-   * language options name them) and the newest READY
-   * package (`type` full or standard). Each check, here or on import, counts
-   * towards 20 per 10 minutes per user. Errors: 400 `polygon_link_invalid`
-   * (not a problem link), 404 `polygon_link_refused` (not shared with the account, or the token does not
-   * match: one answer for both), 409 `polygon_no_package` (Polygon has no
-   * package at all), `polygon_package_not_ready` (newest package not READY;
-   * `newestPackage` gives its id, revision, state RUNNING or FAILED and
-   * Polygon's comment on it), `polygon_link_checking` (another request is
-   * downloading the package for this problem's first check; `Retry-After`),
-   * `polygon_already_linked` (names the QHHOJ problem, also as
-   * `linkedProblemCode`, only to a user who may edit it; the optional `code`
-   * is the problem being re-linked, which may hold the link itself),
-   * `polygon_linked_deleted` (the holder is deleted but not yet purged: restore
-   * it and unlink; `linkedProblemCode` as above) or
-   * `polygon_not_connected`, 502 `polygon_package_unavailable` (Polygon
-   * answered the package download with an HTTP error), other 502/503 Polygon
-   * errors, 429 `rate_limited`.
+   * Requires `judge.add_problem`, organization problem creation rights, or
+   * `judge.sync_polygon_problem`. The body takes the problem page URL, which
+   * must have a `p…` token. Returns the problem, its statement languages and
+   * newest READY package. Limited to 20 checks per 10 minutes (429
+   * `rate_limited`). Errors: 400 `polygon_link_invalid`; 404
+   * `polygon_link_refused`; 409 `polygon_no_package`,
+   * `polygon_package_not_ready`, `polygon_link_checking`,
+   * `polygon_already_linked`, `polygon_linked_deleted` or
+   * `polygon_not_connected`; 502 `polygon_package_unavailable`; other 502/503
+   * Polygon errors.
    */
   @Post('resolve')
   @HttpCode(200)
@@ -93,7 +85,8 @@ export class PolygonController {
    * List the Polygon sync history of every problem
    *
    * @remarks
-   * Needs `judge.edit_own_problem` and `judge.edit_all_problem` (the runs name every problem). Every finished Polygon import and sync job, newest
+   * Needs `judge.edit_own_problem` and `judge.edit_all_problem` (the runs name
+   * every problem). Every finished Polygon import and sync job, newest
    * first: problem code, Polygon problem, revision, package and its build time,
    * first import or sync, manual or automatic, who started it, the result and,
    * for a failure, the step it stopped at and the error shown to the requester.
@@ -112,23 +105,13 @@ export class PolygonController {
    * Import a Polygon problem and link it
    *
    * @remarks
-   * The rights of the zip import (`POST /problems/imports`); `autoSync` on and
-   * `mode` update (which replaces the problem's link) also need
-   * `judge.sync_polygon_problem` (else 403 `forbidden`), so without it send
-   * `autoSync` false to create a linked problem. The body takes the
-   * problem `link` (checked again as on `POST /polygon/resolve`, with the same
-   * errors), the zip import's options (`code`, `mode`, `organization`,
-   * authors, curators, group, types, points, statement languages, zero-point
-   * and main-solution switches) and `autoSync`. A created problem is private,
-   * with the importer as a curator; with `organization` it belongs to that
-   * organization as in the zip import (its creation rights replace
-   * `judge.add_problem`, code prefix, credits). The server downloads the newest full package itself and the
-   * same background job as the zip import applies it, then links the problem
-   * to Polygon and records the import in the sync history. Answers 202 with a
-   * `jobId` to poll at `GET /problems/imports/{jobId}` (its `step` goes queued,
-   * downloading, statements, tests, done or failed). Counts towards the 10
-   * imports an hour per user. Errors: 400 `code_taken`, the link errors of
-   * `POST /polygon/resolve`, 429 `rate_limited`.
+   * Needs the rights of `POST /problems/imports`; `autoSync` or `mode` update
+   * also needs `judge.sync_polygon_problem` (403 `forbidden`). The body takes
+   * the problem `link`, the import options and `autoSync`. A new problem is
+   * private. The server downloads the newest READY package and links the
+   * problem. Answers 202 with a `jobId`. Counts to 10 imports per hour (429
+   * `rate_limited`). Errors: 400 `code_taken` and the link errors of
+   * `POST /polygon/resolve`.
    */
   @Post('import')
   @HttpCode(202)

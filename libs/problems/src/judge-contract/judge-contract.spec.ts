@@ -1,8 +1,7 @@
 /**
- * Backend half of the backend-judge contract: the real init.yml writer, archive reader and limits write the files
- * in fixtures/, and this spec fails when they no longer match the committed copy. judge-v2 keeps the same files in
- * crates/problem/tests/fixtures/judge-contract and feeds them to its own parser, planner and extractor.
- * Refresh: UPDATE_JUDGE_CONTRACT=1 npx jest libs/problems/src/judge-contract, then copy fixtures/ to judge-v2.
+ * The backend half of the backend-judge contract: it fails when fixtures/ no
+ * longer match the writers. Run with `UPDATE_JUDGE_CONTRACT=1`, then copy
+ * fixtures/ to judge-v2.
  */
 import {
   cpSync,
@@ -33,8 +32,8 @@ import type { InitYmlScenario } from './init-yml-scenarios';
 const FIXTURES = join(__dirname, 'fixtures');
 
 /**
- * Archives on which the backend's reader (yauzl) and judge-v2's (the Rust `zip` crate) could read different
- * names or bytes, or one refuses what the other accepts. Each is written to fixtures/zips and read by both sides.
+ * Archives that yauzl and the judge's Rust `zip` crate could read differently.
+ * Both sides read each one.
  */
 interface ZipScenario {
   name: string;

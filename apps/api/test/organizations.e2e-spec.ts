@@ -47,7 +47,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from organizations.e2e-spec.ts
 {
   describe('organizations', () => {
     beforeAll(() => api.reset());
@@ -85,7 +84,7 @@ afterAll(() => api.teardown());
       );
     });
 
-    it('searches organizations by name, short name or slug, literally and case-insensitively, never leaking unlisted ones', async () => {
+    it('searches organizations by name, short name or slug, literally, without case or accents, never leaking unlisted ones', async () => {
       await createOrganization(api, {
         name: 'Oxford Club',
         slug: 'club-one',
@@ -97,7 +96,7 @@ afterAll(() => api.teardown());
         shortName: 'OXF',
       });
       await createOrganization(api, {
-        name: 'Third',
+        name: 'Trường Thứ Ba',
         slug: 'oxf-slug',
         shortName: 'Third',
       });
@@ -125,6 +124,8 @@ afterAll(() => api.teardown());
         'club-two',
         'oxf-slug',
       ]);
+      expect(await slugsFor('truong%20thu')).toEqual(['oxf-slug']);
+      expect(await slugsFor('oxf%00')).toEqual([]);
       expect(await slugsFor('oxf', sessions.member)).toEqual([
         'club-one',
         'club-two',
@@ -146,7 +147,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from organization-usage.e2e-spec.ts
 {
   interface Meter {
     used: number;
@@ -421,7 +421,7 @@ afterAll(() => api.teardown());
         ];
         for (const [index, ms] of runs)
           await charge(organization, ms, { problem: problems[index]._id });
-        // a problem that no longer exists counts but takes no row of the table
+        // A problem without a row counts but takes no row of the table.
         await charge(organization, 9000);
         // nor does one the admin cannot see, however much it used
         const hidden = await createProblem(api, catalog, {
@@ -522,7 +522,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from organization-membership.e2e-spec.ts
 {
   describe('organization editing and membership', () => {
     beforeAll(() => api.reset());
@@ -1183,7 +1182,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from organization-delete.e2e-spec.ts
 {
   describe('organization delete', () => {
     let catalog: Catalog;

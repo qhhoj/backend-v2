@@ -11,7 +11,7 @@ export class TagAssignment {
   @Prop({ type: UUID, required: true }) assignerId!: string;
 }
 
-/** A problem on an external judge, tagged by the community (legacy `TagProblem` + `TagData`). */
+/** A problem on an external judge that the community tags. */
 @Schema({ ...baseSchemaOptions, collection: 'tagProblems' })
 export class TagProblem {
   @IdProp() _id!: string;
@@ -24,6 +24,4 @@ export class TagProblem {
 }
 export const TagProblemSchema = SchemaFactory.createForClass(TagProblem);
 ciIndex(TagProblemSchema, 'code');
-TagProblemSchema.index({ name: 1 });
-TagProblemSchema.index({ judge: 1 });
 TagProblemSchema.index({ 'tags.tagId': 1 });

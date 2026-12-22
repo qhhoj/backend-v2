@@ -2,7 +2,7 @@ import { PROBLEM_CODE_PATTERN } from '@libs/database';
 import { IsBoolean, IsOptional, IsString, Matches } from 'class-validator';
 
 /** The key stays unvalidated like `ContestKeyParamDto`; a malformed code is a 400. */
-export class ContestProblemParamsDto {
+export class StrictContestProblemParamsDto {
   /** Key of the contest. */
   @IsString() key!: string;
   /** Code of a problem in the contest. */

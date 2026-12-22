@@ -33,6 +33,15 @@ describeWithPandoc('PandocService (pandoc >= 3)', () => {
       await pandoc.texToMarkdown('\\begin{verbatim}\n1 2\n\\end{verbatim}'),
     ).toMatch(/^```[ \t]*\n1 2\n```$/m);
   }, 30000);
+  it('keeps dollar signs in inline code as text, not math', async () => {
+    const span = (text: string) =>
+      `<span style="font-family: courier new,monospace;">${text}</span>`;
+    const markdown = await pandoc.texToMarkdown(
+      '\\texttt{a\\$b} and \\verb|$x$|',
+    );
+    expect(markdown).toContain(span('a<span>$</span>b'));
+    expect(markdown).toContain(span('<span>$</span>x<span>$</span>'));
+  }, 30000);
   it.each([
     ['\\input{SECRET}'],
     ['\\include{SECRET}'],
@@ -108,7 +117,8 @@ describe('PandocService process handling', () => {
     expect(Date.now() - started).toBeLessThan(10_000);
   });
   it('settles at the timeout even when a grandchild outside the group keeps the pipes', async () => {
-    // Settling takes ~0.3s; waiting for the orphan's pipes would take its full 30s, so 10s separates the two on any runner.
+    // Settling takes ~0.3s; waiting for the orphan's pipes would take its full
+    // 30s, so 10s separates the two on any runner.
     const orphan = fakePandoc('setsid sleep 30 &\nsleep 30', {
       timeoutMs: 300,
     });

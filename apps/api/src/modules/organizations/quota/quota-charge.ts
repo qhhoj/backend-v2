@@ -4,7 +4,10 @@ import type { ChargeSubject } from '@libs/problems';
 export { chargedOrganization };
 export type { ChargeSubject };
 
-/** The organization an edit newly scopes a contest or problem to: the one the edited subject is charged to, if the stored subject was not charged to any (public, or no organization). A subject that already had a charged organization is never charged again. */
+/**
+ * The organization to charge when an edit moves an uncharged contest or problem
+ * into one. A subject is never charged twice.
+ */
 export function newlyChargedOrganization(
   principal: { isSuperuser: boolean },
   stored: ChargeSubject,

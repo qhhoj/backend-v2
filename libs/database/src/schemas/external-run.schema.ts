@@ -4,7 +4,10 @@ import { baseSchemaOptions } from '../schema';
 
 const UUID = MongooseSchema.Types.UUID;
 
-/** The remote side of a submission's current run on the external judge; `_id` is the submission id, and every claim replaces the document. Read by the bridge after a restart and by staff on the submission page. */
+/**
+ * The remote side of the current run of a submission. `_id` is the submission
+ * id, and every claim replaces the document.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'externalRuns' })
 export class ExternalRun {
   @Prop({ type: UUID, required: true }) _id!: string;

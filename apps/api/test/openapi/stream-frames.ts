@@ -1,7 +1,10 @@
 import type { OpenAPIObject, SchemaObject } from '@nestjs/swagger';
 import { operationOf } from './document';
 
-/** The component name a property refers to, directly or through the `allOf` wrapper the plugin adds next to a description. */
+/**
+ * The component name a property refers to, directly or through the `allOf`
+ * wrapper the plugin adds next to a description.
+ */
 function refName(node: unknown): string | undefined {
   const holder = node as
     { $ref?: string; allOf?: Array<{ $ref?: string }> } | undefined;

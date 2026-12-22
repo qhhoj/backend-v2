@@ -25,9 +25,9 @@ import { PAGE_STYLE } from './flatpage-markup';
 
 const PAGE_SIZE = 20;
 
-/** Read-only history of flatpages and the sanitised preview for their editors. */
+/** History of flatpages and misc config keys, and the flatpage preview. */
 @Injectable()
-export class FlatpageHistoryService {
+export class RevisionHistoryService {
   constructor(
     private readonly revisions: RevisionsRepository,
     private readonly users: UsersRepository,
@@ -66,7 +66,10 @@ export class FlatpageHistoryService {
     );
   }
 
-  /** Pages whose last revision is a deletion, newest first; a recreated page has a new id, so every `delete` row is a page that is gone. */
+  /**
+   * Pages whose last revision is a deletion, newest first; a recreated page has
+   * a new id, so every `delete` row is a page that is gone.
+   */
   async deleted(page: number): Promise<Paginated<FlatpageDeletedResponse>> {
     const { items, total } = await this.revisions.deletedPage(
       'flatpage',

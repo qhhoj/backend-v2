@@ -23,48 +23,49 @@ export interface SessionData {
   /** Login time (ms): the session ends `auth.sessionMaxDays` after it, however often it is used. */
   createdAt: number;
   cookieIssuedAt: number;
-  /** The cookie was issued as `__Host-qhhoj_session`: the old name is refused for this session from then on. False only on a session from before 2026-11-16. */
+  /**
+   * True once the cookie was issued as `__Host-`. The plain name is then
+   * refused, except in a short grace window.
+   */
   hostCookie: boolean;
-  /** When an old-name request marked `hostCookie` (ms); 0 for a session created as `__Host-`. Starts the old name's grace window. */
+  /**
+   * When a plain-name request set `hostCookie` (ms), which starts the grace
+   * window. It is 0 for a session created as `__Host-`.
+   */
   hostCookieMarkedAt: number;
   pendingTotpSecret: string | null;
   webauthnChallenge: string | null;
   webauthnRegistrationChallenge: string | null;
 }
 
-type StoredSession = Omit<
+/** What a login decides; the service fills in the rest. */
+type NewSession = Pick<
   SessionData,
-  | 'credentialEpoch'
-  | 'impersonatorEpoch'
-  | 'createdAt'
-  | 'cookieIssuedAt'
-  | 'hostCookie'
-  | 'hostCookieMarkedAt'
-  | 'pendingTotpSecret'
-  | 'webauthnChallenge'
-  | 'webauthnRegistrationChallenge'
->;
+  'userId' | 'twoFaPassed' | 'passwordPwned' | 'impersonatorId'
+> &
+  Partial<Pick<SessionData, 'credentialEpoch' | 'impersonatorEpoch'>>;
 
 export const SESSION_TTL_SECONDS = 14 * DAY_S;
 export const COOKIE_REFRESH_MS = DAY_MS;
 /** Concurrent changes of one session each retry their compare-and-set; this bounds a pathological loop. */
 const MAX_CHANGE_ATTEMPTS = 50;
 
-// sessions stored before these fields existed lack them
-const withDefaults = (json: string): SessionData => ({
+/** A live session may lack these: `auth.sessionMaxDays` lets one last a year. */
+const FIELD_DEFAULTS = {
   credentialEpoch: 0,
   impersonatorEpoch: 0,
-  createdAt: 0,
-  cookieIssuedAt: 0,
   hostCookie: false,
   hostCookieMarkedAt: 0,
-  pendingTotpSecret: null,
-  webauthnChallenge: null,
-  webauthnRegistrationChallenge: null,
-  ...(JSON.parse(json) as Partial<SessionData> & StoredSession),
+};
+const withDefaults = (json: string): SessionData => ({
+  ...FIELD_DEFAULTS,
+  ...(JSON.parse(json) as SessionData),
 });
 
-/** Writes ARGV[2] only while the record is still ARGV[1]; the sliding expiry of the session and of its user index is refreshed. */
+/**
+ * Writes ARGV[2] only while the record is still ARGV[1]; the sliding expiry of
+ * the session and of its user index is refreshed.
+ */
 const SWAP_LUA = `
 if redis.call('GET', KEYS[1]) ~= ARGV[1] then return 0 end
 redis.call('SET', KEYS[1], ARGV[2], 'EX', ARGV[3])
@@ -103,20 +104,7 @@ export class SessionService {
 
   /** The epochs default to 0, the value of an account no credential revocation has touched. */
   async create(
-    data: Omit<
-      SessionData,
-      | 'csrf'
-      | 'credentialEpoch'
-      | 'impersonatorEpoch'
-      | 'createdAt'
-      | 'cookieIssuedAt'
-      | 'hostCookie'
-      | 'hostCookieMarkedAt'
-      | 'pendingTotpSecret'
-      | 'webauthnChallenge'
-      | 'webauthnRegistrationChallenge'
-    > &
-      Partial<Pick<SessionData, 'credentialEpoch' | 'impersonatorEpoch'>>,
+    data: NewSession,
   ): Promise<{ id: string; session: SessionData }> {
     const id = randomToken();
     const now = Date.now();
@@ -152,8 +140,6 @@ export class SessionService {
     const stored = await this.redis.getex(key, 'EX', SESSION_TTL_SECONDS);
     const session = stored ? await this.openRecord(key, stored) : null;
     if (!session) return null;
-    // Stored before sessions recorded their login: the lifetime starts now.
-    if (!session.createdAt) return this.update(id, { createdAt: Date.now() });
     const maxAgeMs = this.settings.get('auth.sessionMaxDays') * DAY_MS;
     if (Date.now() - session.createdAt > maxAgeMs) {
       await this.destroy(id);
@@ -231,7 +217,10 @@ export class SessionService {
       );
   }
 
-  /** Reads, edits and writes back unless the record changed in between, then retries; null when the session is gone or `edit` declines. */
+  /**
+   * Reads, edits and writes back unless the record changed in between, then
+   * retries; null when the session is gone or `edit` declines.
+   */
   private async change<Result>(
     id: string,
     edit: (session: SessionData) => SessionEdit<Result> | null,

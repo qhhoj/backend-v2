@@ -19,14 +19,11 @@ export class ContestsController {
    * List the contests visible to the viewer
    *
    * @remarks
-   * Returns one page of contests the viewer may see, each row carrying the
-   * signed-in viewer's own state in it. Anonymous callers see only visible
-   * contests that are neither private nor organization-private. Filters are
-   * `phase` (upcoming, running or ended), `tag`, `organization`, `rated`, and
-   * `search` or `q` (case-insensitive key or name substring, ANDed together).
-   * `editable=true` keeps only the contests the viewer may edit.
-   * Upcoming contests are sorted soonest first, all other views newest first.
-   * Paged with `page` and `pageSize` (default 50, at most 100).
+   * Public. Anonymous callers see only visible contests that are neither
+   * private nor organization-private. Filter by `phase`, `tag`, `organization`,
+   * `rated` and `search` or `q` (key or name). `editable=true` keeps the
+   * contests that you may edit. Upcoming contests come soonest first, other
+   * views newest first. `pageSize` is 50 by default, at most 100.
    */
   @Public()
   @ApiPaginatedResponse(ContestListItemResponse)

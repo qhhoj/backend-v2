@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { UsersRepository } from '@libs/auth';
 import type { Principal } from '@libs/auth';
-import { AppError, escapeRegExp, excerpt, Paginated } from '@libs/common';
+import { AppError, containsText, excerpt, Paginated } from '@libs/common';
 import { uuidStr } from '@libs/database';
 import type { Comment } from '@libs/database';
 import type { FilterQuery } from 'mongoose';
@@ -26,7 +26,10 @@ const STATE_FILTER: Record<AdminCommentState, FilterQuery<Comment>> = {
   hidden: { hidden: true },
 };
 
-/** Legacy `CommentAdmin` list (search by body or author, filter hidden): every comment of the site for `judge.change_comment`, newest first. Comments on pages the moderator cannot read are left out of the page (still counted in `total`), like the report queue. */
+/**
+ * The site-wide comment list for moderators. Comments on pages they cannot read
+ * are left out of the page but still counted in `total`.
+ */
 @Injectable()
 export class CommentAdminService {
   constructor(
@@ -65,7 +68,7 @@ export class CommentAdminService {
     }
     if (pageType) filter['page.type'] = pageType;
     if (search?.trim()) {
-      filter.body = { $regex: escapeRegExp(search.trim()), $options: 'i' };
+      filter.body = containsText(search.trim());
       filter.deletedAt = null;
     }
     return filter;

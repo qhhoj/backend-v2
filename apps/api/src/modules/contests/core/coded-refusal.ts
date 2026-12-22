@@ -1,6 +1,9 @@
 import { AppError, issueError } from '@libs/common';
 
-/** Builds the refusals of one feature: an `AppError` whose `issues[0].code` is stable and snake_case, so the SPA never matches the English message. Refusals raised without issues (guards, viewers, limiter) get a request-level one from the exception filter. */
+/**
+ * Builds one feature's refusals. The snake_case `issues[0].code` is stable, so
+ * the SPA never matches the English message.
+ */
 export const refusalsOf =
   (field: string) =>
   (

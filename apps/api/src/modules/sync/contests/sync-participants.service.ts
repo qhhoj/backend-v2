@@ -17,7 +17,10 @@ export class SyncParticipantsService {
     private readonly rateLimit: SyncRateLimit,
   ) {}
 
-  /** Allowed at any time for an owned contest, published or started: the participant list is what the external system keeps in step. */
+  /**
+   * Allowed at any time for an owned contest, published or started: the
+   * participant list is what the external system keeps in step.
+   */
   async replace(
     client: ServiceClientPrincipal,
     key: string,

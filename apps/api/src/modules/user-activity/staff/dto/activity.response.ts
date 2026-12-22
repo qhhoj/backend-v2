@@ -24,7 +24,7 @@ export class ActivityLogResponse {
 export class ActivitySessionResponse {
   /** Session id. */
   id!: string;
-  /** IP address the session started from. */
+  /** IP address of the session's latest request. */
   ip!: string;
   /** User-Agent header. */
   userAgent!: string;
@@ -87,6 +87,9 @@ export class LiveActivityResponse {
   bots!: number;
   /** Signed-in users, most recently seen first. */
   users!: LiveUserResponse[];
-  /** True when a later `page` has more signed-in users (measured on the live set, so a user without an account still counts). */
+  /**
+   * True when a later `page` has more signed-in users (measured on the live
+   * set, so a user without an account still counts).
+   */
   hasMore!: boolean;
 }

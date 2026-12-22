@@ -15,7 +15,10 @@ export class MigrationRunner {
     private readonly records: Model<MigrationRecord>,
   ) {}
 
-  /** Runs, in order, each migration that has no record; the first failure stops the rest and is thrown. Returns the ids it ran. */
+  /**
+   * Runs, in order, each migration that has no record; the first failure stops
+   * the rest and is thrown. Returns the ids it ran.
+   */
   async runPending(): Promise<string[]> {
     const ran: string[] = [];
     for (const migration of await this.pending()) {
@@ -36,7 +39,10 @@ export class MigrationRunner {
     return ran;
   }
 
-  /** Throws while any migration has no record: the worker boots only on data `worker migrate` has brought up to date. */
+  /**
+   * Throws while any migration has no record: the worker boots only on data
+   * `worker migrate` has brought up to date.
+   */
   async assertNonePending(): Promise<void> {
     const ids = (await this.pending()).map((migration) => migration.id);
     if (ids.length > 0)
@@ -56,9 +62,8 @@ export class MigrationRunner {
 }
 
 /**
- * What the deploy log (public) may show of a failed migration: a Mongo server error by its code (its message can quote a
- * document), a system error by its code (its message names a path), anything else by its name. The whole error is
- * logged at debug level (RUNBOOK: run the step by hand with `LOG_LEVEL=debug`).
+ * The deploy log is public, so a failure shows only a code or name. A message
+ * can quote a document or a path.
  */
 export function migrationFailure(id: string, error: unknown): string {
   const { code, codeName, name } = (error ?? {}) as {

@@ -6,20 +6,21 @@ import { sitePaths } from './site-paths';
 export { COMMENT_PAGE_TYPES };
 export type { CommentPageType };
 
-/** Legacy `Comment.body` max length. */
 export const COMMENT_MAX_LENGTH = 8192;
-/** New: `path` grows by 37 characters a level; legacy MPTT had no cap. */
+/** `path` grows by 37 characters per level, so the depth is capped. */
 export const COMMENT_MAX_DEPTH = 100;
-/** Legacy `DMOJ_COMMENT_REPLY_TIMEFRAME`: older comments take replies only from `judge.change_comment`. */
+/** Older comments take replies only from `judge.change_comment`. */
 export const COMMENT_REPLY_WINDOW_MS = 365 * DAY_MS;
-/** Legacy `DMOJ_COMMENT_VOTE_HIDE_THRESHOLD`: collapsed, still returned. */
+/** A comment at this score is collapsed but still returned. */
 export const COMMENT_COLLAPSE_SCORE = -5;
 export const COMMENT_THREADS_PAGE_SIZE = 20;
 /** New: replies listed per thread on a page, in tree order, so one crowded thread cannot make every page read huge. */
 export const COMMENT_THREAD_REPLY_LIMIT = 100;
-/** Stored `body` of a soft-deleted comment (the schema keeps `body` non-empty); the API sends `body: null` instead (the author's data export keeps it). */
+/**
+ * Stored `body` of a soft-deleted comment (the schema keeps `body` non-empty);
+ * the API sends `body: null` instead (the author's data export keeps it).
+ */
 export const COMMENT_DELETED_BODY = '[deleted]';
-/** Legacy homepage `Comment.most_recent(user, 10)`. */
 export const RECENT_COMMENTS_COUNT = 10;
 
 export interface CommentPage {
@@ -39,7 +40,10 @@ export const pageOf = (comment: {
 export const pageRef = (page: CommentPage): string => `${page.type}:${page.id}`;
 
 type PathFn = (key: string) => string;
-/** SPA page of each page type; `null` for a page type with no screen, like a tag problem, which gets no link. Every type must be listed. */
+/**
+ * SPA page of each page type; `null` for a page type with no screen, like a tag
+ * problem, which gets no link. Every type must be listed.
+ */
 const PAGE_PATHS = {
   problem: sitePaths.problem,
   editorial: sitePaths.editorial,
@@ -72,7 +76,11 @@ export const childPath = (parentPath: string | null, commentId: string) =>
   parentPath === null ? commentId : `${parentPath}/${commentId}`;
 export const rootOf = (path: string): string => path.split('/')[0];
 export const depthOf = (path: string): number => path.split('/').length - 1;
-/** The comment at `path` and every descendant. Ids are UUIDs, so nothing needs escaping. Two branches because Mongo bounds an index scan by the literal prefix of a regex only when it has no alternation. */
+/**
+ * The comment at `path` and every descendant. Ids are UUIDs, so nothing needs
+ * escaping. Two branches because Mongo bounds an index scan by the literal
+ * prefix of a regex only when it has no alternation.
+ */
 export const subtreeFilter = (
   path: string,
 ): { $or: [{ path: string }, { path: RegExp }] } => ({

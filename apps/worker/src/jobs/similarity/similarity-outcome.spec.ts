@@ -45,7 +45,10 @@ describe('run-wide pair cap', () => {
     ...submissionsOf('bob', 50),
   ];
   const copiers = [...submissionsOf('cat', 1), ...submissionsOf('dan', 1)];
-  /** p1: ann and bob, 50 submissions each, every pair identical; p2: one cat/dan copy, and 3 pairs its engine run already left out. */
+  /**
+   * p1: ann and bob, 50 submissions each, every pair identical; p2: one cat/dan
+   * copy, and 3 pairs its engine run already left out.
+   */
   const countsOfRun = (maxPairs: number): number[][] => {
     const groups = [groupOf('p1'), groupOf('p2', 3)];
     const resubmitted = resubmitters

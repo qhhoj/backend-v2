@@ -222,7 +222,7 @@ describeWithChromium('PdfRenderProcessor (Chromium)', () => {
     );
     await browser.renderPdf(htmlPath, pdfPath);
     expect(pdfOf('launch.pdf').subarray(0, 5).toString('latin1')).toBe('%PDF-');
-    await browser.onModuleDestroy();
+    await browser.onApplicationShutdown();
   });
   it('tolerates shutdown after a failed launch', async () => {
     const browser = new BrowserService(
@@ -233,7 +233,7 @@ describeWithChromium('PdfRenderProcessor (Chromium)', () => {
     await browser
       .renderPdf('/nonexistent.html', '/nonexistent.pdf')
       .catch(() => undefined);
-    await expect(browser.onModuleDestroy()).resolves.toBeUndefined();
+    await expect(browser.onApplicationShutdown()).resolves.toBeUndefined();
   });
   it('leaves no scratch html behind', () => {
     expect(readdirSync(join(worker.pdfCacheRoot, '.tmp'))).toEqual([]);

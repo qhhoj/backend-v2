@@ -63,6 +63,7 @@ describe('PolygonClient', () => {
     ['apiKey: Unknown apiKey', 'polygon_unauthorized'],
     ['time: Wrong time, server time is 1700000000', 'polygon_clock_skew'],
     ['problemId: Problem not found', 'polygon_failed'],
+    ['Try again some time later', 'polygon_failed'],
   ])('maps the FAILED comment "%s" to %s', async (comment, code) => {
     polygon.reply('problems.list', { failed: comment });
     expect(await failureCode(client().problems())).toBe(code);

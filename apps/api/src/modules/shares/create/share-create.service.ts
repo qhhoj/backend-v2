@@ -22,7 +22,10 @@ import type {
 import { copyCaseUnit, frozenCopyOf, isShareable } from './frozen-copy';
 import { pasteSourceError } from './paste-source';
 
-/** 409 `conflict` with issue `submission_not_shareable`: what the submission detail's `viewer.canShare` tells the SPA ahead of time. */
+/**
+ * 409 `conflict` with issue `submission_not_shareable`: what the submission
+ * detail's `viewer.canShare` tells the SPA ahead of time.
+ */
 const notShareable = (message: string) =>
   issueError('conflict', 409, {
     field: 'submissionId',
@@ -49,7 +52,10 @@ export class ShareCreateService {
     private readonly writer: ShareWriterService,
   ) {}
 
-  /** A frozen copy of the caller's own finished submission to a public problem, unless a contest or the setter's source rule keeps it closed. */
+  /**
+   * A frozen copy of the caller's own finished submission to a public problem,
+   * unless a contest or the setter's source rule keeps it closed.
+   */
   async createCopy(
     principal: Principal,
     dto: CreateSubmissionShareDto,

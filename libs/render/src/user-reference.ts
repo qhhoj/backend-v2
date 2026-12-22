@@ -2,7 +2,10 @@ import type MarkdownIt from 'markdown-it';
 
 const USER_REFERENCE = /^\[(r?user):(\w+)\]/;
 
-/** Legacy `[user:name]` / `[ruser:name]` references become plain profile links; the SPA decorates them by class. */
+/**
+ * `[user:name]` and `[ruser:name]` become profile links, which the SPA styles
+ * by class.
+ */
 export function userReferenceRule(
   state: MarkdownIt.StateInline,
   silent: boolean,

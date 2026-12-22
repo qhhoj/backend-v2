@@ -225,7 +225,7 @@ describe('chunked data upload', () => {
           error: { issues: [{ code: 'problem_renamed' }] },
         },
       });
-    await status(`${chunked.code}_moved`, session.id).expect(404);
+    await complete(`${chunked.code}_moved`, session.id).expect(201);
   });
 
   it('reads the stored archive only for a session holding every chunk, within the upload budget', async () => {
@@ -336,7 +336,10 @@ describe('chunked data upload', () => {
       ).not.toBeNull();
     });
 
-    /** A complete whose process dies inside the charged write: the write fails and its refund never happens, so the charge stays held. */
+    /**
+     * A complete whose process dies inside the charged write: the write fails
+     * and its refund never happens, so the charge stays held.
+     */
     async function crashInsideWrite(code: string, id: string) {
       const mocks = [
         failStampOnce(),
@@ -385,6 +388,32 @@ describe('chunked data upload', () => {
           ['refund', -1],
         ]),
       );
+    });
+
+    it('gives back an abandoned charge although another one cannot be settled', async () => {
+      const abandoned = [await readySession(), await readySession()];
+      const redis = api.app.get<Redis>(REDIS);
+      for (const { code, id } of abandoned) {
+        await crashInsideWrite(code, id);
+        await redis.pexpire(`chunked-upload:${id}`, 1);
+        await redis.zadd(`chunked-upload:user:${editorIds[0]}`, 1, id);
+      }
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      const failing = jest
+        .spyOn(QuotaLedger.prototype, 'refundOnce')
+        .mockRejectedValueOnce(new Error('mongo blip'));
+      const sweeper = api.app.get(UploadPartsSweeper);
+      const left = async () =>
+        (
+          await Promise.all(
+            abandoned.map(({ organizationId }) => creditsOf(organizationId)),
+          )
+        ).sort();
+      await sweeper.sweep();
+      failing.mockRestore();
+      expect(await left()).toEqual([0, 1]);
+      await sweeper.sweep();
+      expect(await left()).toEqual([0, 0]);
     });
 
     it('sweeps the chunks of an expired session with nothing charged, and charges a completed one once, even with its marker lost', async () => {

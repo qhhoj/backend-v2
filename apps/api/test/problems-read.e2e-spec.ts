@@ -33,7 +33,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from problems-list.e2e-spec.ts
 {
   const LIST = '/api/internal/problems';
   type ListBody = {
@@ -153,7 +152,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from problems-detail.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
 
@@ -449,7 +447,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from problems-content.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
 
@@ -643,7 +640,8 @@ afterAll(() => api.teardown());
         );
       });
 
-      // The cap itself is unit-tested (problem-markup.spec.ts); this proves the 400 field mapping over HTTP.
+      // A unit test covers the cap itself. This one checks that the 400 names
+      // the field over HTTP.
       it('rejects markdown that renders past 2 MiB with the field named', async () => {
         const response = await authed(
           api.http().post(`${PROBLEMS}/render-preview`),
@@ -658,7 +656,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from tags.e2e-spec.ts
 {
   const TAGS = '/api/internal/tags';
   const dataOf = <Value>({ body }: { body: unknown }) =>

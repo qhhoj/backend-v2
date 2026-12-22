@@ -29,7 +29,10 @@ import type {
 export const REPORT_QUEUE_PAGE_SIZE = 20;
 const EXCERPT_LENGTH = 200;
 
-/** Comment reports (new; legacy had none): any signed-in reader reports a comment once; `judge.change_comment` works the queue of open reports, grouped by comment. */
+/**
+ * Any signed-in reader reports a comment once. Moderators work the queue of
+ * open reports, grouped by comment.
+ */
 @Injectable()
 export class CommentReportsService {
   constructor(
@@ -43,7 +46,7 @@ export class CommentReportsService {
   async report(
     principal: Principal,
     id: string,
-    { reason, note = '' }: ReportCommentDto,
+    { reason, note }: ReportCommentDto,
   ): Promise<void> {
     this.comments.assertOpen(principal);
     const { comment, pageInfo } = await this.comments.visibleComment(
@@ -68,7 +71,7 @@ export class CommentReportsService {
         page: pageInfo.page,
         reporter: principal.userId,
         reason,
-        note: note.trim(),
+        note: (note ?? '').trim(),
       });
     } catch (error) {
       await releaseHit();
@@ -82,7 +85,10 @@ export class CommentReportsService {
     }
   }
 
-  /** Comments with open reports, newest report first (`open`), or with settled reports, newest settlement first (`settled`); comments the moderator cannot read (page access, their running contest) are left out of the page (still counted in `total`). */
+  /**
+   * Comments that the moderator cannot read are left out of the page but still
+   * counted in `total`.
+   */
   async queue(
     principal: Principal,
     page: number,
@@ -150,7 +156,10 @@ export class CommentReportsService {
       throw new AppError('not_found', 404, 'No open reports on this comment');
   }
 
-  /** `settle` for each id in turn (duplicates once); each refusal is reported by its error code and never stops the rest. */
+  /**
+   * `settle` for each id in turn (duplicates once); each refusal is reported by
+   * its error code and never stops the rest.
+   */
   async settleMany(
     principal: Principal,
     ids: readonly string[],

@@ -13,7 +13,10 @@ import type {
 const BULK_LIMIT = 20;
 const BULK_WINDOW_SECONDS = 60 * 60;
 
-/** Legacy admin actions `make_public_and_update_publish_date` and `make_private`, one PATCH per problem so each keeps its gates, revision and rescore. */
+/**
+ * Changes one problem at a time, so that each keeps its permission checks,
+ * revision and rescore.
+ */
 @Injectable()
 export class ProblemBulkVisibilityService {
   private readonly logger = new Logger(ProblemBulkVisibilityService.name);
@@ -23,7 +26,10 @@ export class ProblemBulkVisibilityService {
     private readonly rateLimit: RateLimitService,
   ) {}
 
-  /** Codes run one after another; a refused or crashed code is reported and the rest still apply, so the answer always says which ones changed. */
+  /**
+   * Codes run one after another; a refused or crashed code is reported and the
+   * rest still apply, so the answer always says which ones changed.
+   */
   async run(
     principal: Principal,
     dto: BulkVisibilityDto,

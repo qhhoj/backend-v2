@@ -8,7 +8,10 @@ import { resolveInside } from './paths';
 
 export const SAFE_SEGMENT = /^[\w-][\w.-]*$/;
 
-/** Files on the local media volume (statement images, PDF statements, materials); nginx serves MEDIA_ROOT at MEDIA_URL. */
+/**
+ * Files on the local media volume (statement images, PDF statements,
+ * materials); nginx serves MEDIA_ROOT at MEDIA_URL.
+ */
 @Injectable()
 export class StorageService {
   private readonly root: string;
@@ -29,14 +32,21 @@ export class StorageService {
     return this.save(toPath, await readFile(this.resolveInside(fromPath)));
   }
 
-  /** Refuses a path whose directory resolves outside MEDIA_ROOT through a symlink (an rsync'd legacy tree may hold one), so `rm` never reaches a file outside the root; a symlinked file itself is fine, `rm` removes only the link. */
+  /**
+   * A directory symlink may lead outside MEDIA_ROOT, as in trees copied from
+   * the old site, and `rm` must not follow it. A symlinked file is fine.
+   */
   async delete(relativePath: string): Promise<void> {
     const target = this.resolveInside(relativePath);
     await assertRealPathInside(this.root, dirname(target));
     await rm(target, { force: true });
   }
 
-  /** Relative path of a url this service produced, only if it is exactly `pdf/<name>` (kind `pdf`) or `materials/<problemId>/<name>` (kind `materials`) with safe single segments; else null. */
+  /**
+   * Relative path of a url this service produced, only if it is exactly
+   * `pdf/<name>` (kind `pdf`) or `materials/<problemId>/<name>` (kind
+   * `materials`) with safe single segments; else null.
+   */
   relativePathOf(url: string | null, kind: 'pdf' | 'materials'): string | null {
     const prefix = this.publicUrl('');
     if (!url?.startsWith(prefix)) return null;
@@ -66,7 +76,10 @@ export class StorageService {
     return `${this.urlBase}/${relativePath}`;
   }
 
-  /** The absolute path of a stored file, for a reader that streams it (the package job); same escape check as every write. */
+  /**
+   * The absolute path of a stored file, for a reader that streams it (the
+   * package job); same escape check as every write.
+   */
   absolutePathOf(relativePath: string): string {
     return this.resolveInside(relativePath);
   }

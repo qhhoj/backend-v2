@@ -30,7 +30,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from settings.e2e-spec.ts
 {
   const SETTINGS = '/api/internal/admin/settings';
   const SMTP = 'smtp://mailer:s3cret-pass@mail.test:587';
@@ -285,7 +284,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from site-admin.e2e-spec.ts
 {
   const ADMIN = '/api/internal/admin/site';
   type Session = Awaited<ReturnType<typeof signedIn>>['session'];
@@ -659,7 +657,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from languages-admin.e2e-spec.ts
 {
   const ADMIN = '/api/internal/admin/languages';
   type Session = Awaited<ReturnType<typeof signedIn>>['session'];
@@ -714,7 +711,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from official-mode.e2e-spec.ts
 {
   interface Person {
     id: string;
@@ -730,7 +726,10 @@ afterAll(() => api.teardown());
     prepare: (person: Person) => Attempt | Promise<Attempt>;
   }
 
-  /** Every lock introduced with `locked_in_official_contest` also carries it as `error.issues[0].code`; the older `forbidden` locks carry none. */
+  /**
+   * Every lock introduced with `locked_in_official_contest` also carries it as
+   * `error.issues[0].code`; the older `forbidden` locks carry none.
+   */
   const errorIssueCode =
     (code: string) =>
     ({ body }: { body: { error: { issues?: { code: string }[] } } }) => {

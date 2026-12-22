@@ -26,13 +26,25 @@ export class SourceCheckService {
     if (!source) return;
     const plan = compileCheckPlan(job);
     if (!plan || !(await this.judges.hasCapableJudge(COMPILE_FEATURE)))
-      return this.rows.record(job, checkOf({ kind: 'no-judge' }, job.file));
+      return this.rows.record(job, checkOf({ kind: 'no-judge' }));
     const bundle = await this.bundleOf(source, job.file);
     const end = await this.generations.run(plan, bundle);
-    await this.rows.record(job, checkOf(end, job.file));
+    await this.rows.record(job, checkOf(end));
   }
 
-  /** The bundle holds the source at the plan's `sourcePath` and, beside it, the headers a Polygon package shipped, so `#include "testlib.h"` finds the package's own copy. */
+  /** For a job that failed: the file is not at fault, and the row must not stay `pending`. */
+  recordFailure(job: SourceCheckJob): Promise<void> {
+    return this.rows.record(job, {
+      status: 'unavailable',
+      log: 'the compile check failed to run',
+      checkedAt: new Date(),
+    });
+  }
+
+  /**
+   * Puts the package's headers beside the source, so `#include "testlib.h"`
+   * finds its own copy.
+   */
   private async bundleOf(
     { code, headers }: CheckedSource,
     file: string,

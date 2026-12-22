@@ -73,7 +73,9 @@ import { PolygonImportError, SyncDeferredError } from './polygon-import.error';
 import { PolygonImportRepository } from './polygon-import.repository';
 import type {
   AppliedImport,
+  CommittedImport,
   ImportedProblem,
+  ImportRun,
   ImportTarget,
   TargetSettings,
 } from './polygon-import.repository';
@@ -124,29 +126,24 @@ interface ReadPackage {
   imported: ImportedProblem;
 }
 
-/** The queued job's id and when it was queued. */
-export interface ImportRun {
-  id: string;
-  queuedAt: Date;
-}
-
 /** What the job found before it opened the package. */
 interface ImportContext {
   target: ImportTarget;
   /** Syncs only: the settings the setter may have edited since the last import. */
   local: LocalSettings | null;
   tracker: ImportTracker;
-  /** When the job was queued: bounds how long an automatic sync waits for a contest. */
-  queuedAt: Date;
+  run: ImportRun;
+  /** Set when an earlier delivery of this job committed: only its file writes are left. */
+  committed: CommittedImport | null;
 }
 
 /** What `commitWithData` needs beside the job: the read package, its staged files, and where the import goes. */
-interface CommitInput {
+interface CommitInput extends Pick<
+  ImportContext,
+  'target' | 'tracker' | 'run' | 'committed'
+> {
   read: ReadPackage;
   staged: StagedFile[];
-  target: ImportTarget;
-  tracker: ImportTracker;
-  queuedAt: Date;
 }
 
 /** The committed import and, when a data step failed after the commit, why it needs attention. */
@@ -155,7 +152,10 @@ interface WrittenImport {
   attention: PolygonImportResult['attention'];
 }
 
-/** How long an automatic sync may wait for running contests (from when it was queued) before it fails with `problem_in_running_contest`. */
+/**
+ * How long an automatic sync may wait for running contests (from when it was
+ * queued) before it fails with `problem_in_running_contest`.
+ */
 export const MAX_SYNC_DEFERRAL_MS = 7 * DAY_MS;
 
 export interface ImportTuning {
@@ -188,10 +188,19 @@ const needsAttention = (
   message,
 });
 
+const dataFilesFailed = () =>
+  needsAttention(
+    'the problem was imported, but writing its data files failed',
+    { step: 'writing its data files' },
+  );
+
 const isStandard = (job: PolygonImportJob): boolean =>
   job.polygon?.packageType === 'standard';
 
-/** Headers go beside the package's checker and interactor, whose init.yml `files` list them (a judge with `interactive.checker` reads a checker's list); a problem with neither, an hcmp one, gets none. A sync never takes a header named like one of the problem's other data files: a kept local checker keeps its bytes. */
+/**
+ * Headers are only for the package's checker and interactor. A sync never takes
+ * a header named like another data file, so a kept local checker stays intact.
+ */
 const helperHeaders = (
   { root, pkg }: { root: XmlElement; pkg: PolygonPackage },
   assets: PolygonAssets,
@@ -260,7 +269,10 @@ const packageSourceHashes = (sources: PackageSources): SourceHashes => ({
   ),
 });
 
-/** The package's settings with a sync's local edits kept (see `mergeLocalEdits`); the link records the package's own. */
+/**
+ * The package's settings with a sync's local edits kept (see
+ * `mergeLocalEdits`); the link records the package's own.
+ */
 function settingsOf(
   job: PolygonImportJob,
   { assets, plan, sources }: Pick<ReadPackage, 'assets' | 'plan' | 'sources'>,
@@ -346,7 +358,10 @@ export class PolygonImportService {
     @Inject(TUNING) private readonly tuning: ImportTuning,
   ) {}
 
-  /** A sync another sync of the same package already applied ends at once; then pre-checks that cost nothing come first; the package (uploaded, or downloaded here from Polygon) is removed however the job ends. */
+  /**
+   * A sync that another one already applied ends at once. The package is
+   * removed however the job ends.
+   */
   async import(
     run: ImportRun,
     job: PolygonImportJob,
@@ -356,20 +371,23 @@ export class PolygonImportService {
     if (synced) return { problemId: synced, code: job.code };
     const packagePath = this.dataFiles.importPackagePathOf(run.id);
     try {
+      const committed = await this.repository.committedBy(run, job);
+      if (committed) return await this.finish(committed, run, job, tracker);
       await this.pandoc.assertAvailable();
       const target = await this.repository.resolveTarget(job);
       await this.assertNoRunningContest(job, run.queuedAt);
       await this.repository.assertFullMarkupWriter(job);
       if (job.polygon) {
         await this.download(run.id, job.polygon, tracker);
-        await this.quota.assertPackageFits(job, target, packagePath);
+        await this.quota.assertFits(job, target, packagePath);
       }
       const local = await this.localSettingsOf(job.code, target?.settings);
       return await this.importPackage(packagePath, job, {
         target,
         local,
         tracker,
-        queuedAt: run.queuedAt,
+        run,
+        committed: null,
       });
     } finally {
       await rm(packagePath, { force: true });
@@ -377,7 +395,37 @@ export class PolygonImportService {
     }
   }
 
-  /** An automatic sync never changes a problem under a running contest; checked before the download and again under the data lock, right before the write. It waits for the contest's end, `MAX_SYNC_DEFERRAL_MS` after it was queued at most, then fails. A sync someone started keeps its own rule. */
+  /** Finishes an import whose worker stopped after the commit. The problem exists, so a failure here
+   * is `attention`, never a failed import. */
+  private async finish(
+    committed: CommittedImport,
+    run: ImportRun,
+    job: PolygonImportJob,
+    tracker: ImportTracker,
+  ): Promise<PolygonImportResult> {
+    const { problemId } = committed.applied;
+    try {
+      if (job.polygon) await this.download(run.id, job.polygon, tracker);
+      return await this.importPackage(
+        this.dataFiles.importPackagePathOf(run.id),
+        job,
+        { target: null, local: null, tracker, run, committed },
+      );
+    } catch (error) {
+      this.logger.error(
+        `Polygon import of ${job.code}: committed, but finishing it failed`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      await this.refreshAfterCommit(job, problemId);
+      return { problemId, code: job.code, attention: dataFilesFailed() };
+    }
+  }
+
+  /**
+   * An automatic sync never changes a problem in a running contest. It is
+   * checked before the download and again under the data lock, and waits up to
+   * a week.
+   */
   private async assertNoRunningContest(
     job: PolygonImportJob,
     queuedAt: Date,
@@ -419,26 +467,31 @@ export class PolygonImportService {
   }
 
   /**
-   * Parse, render and compile everything that can fail without touching the database; then stage the data files, and under the data lock run the transaction and only after it committed give the files their final names and write init.yml.
-   * Before the commit a failure removes the images and staged files it saved; after it, Mongo is authoritative and nothing it references is removed.
+   * Does everything that can fail before the database write. Before the commit
+   * a failure removes saved files, but after it Mongo is the truth and they
+   * stay.
    */
   private async importPackage(
     packagePath: string,
     job: PolygonImportJob,
-    { target, local, tracker, queuedAt }: ImportContext,
+    { target, local, tracker, run, committed }: ImportContext,
   ): Promise<PolygonImportResult> {
     const pkg = await PolygonPackage.open(packagePath);
     const savedImages: string[] = [];
     const staged: StagedFile[] = [];
-    let committed = false;
+    let keepsSaved = false;
     try {
       await tracker.progress({ step: 'statements', done: null, total: null });
-      const read = await this.readPackage(pkg, job, { savedImages, local });
+      const read = await this.readPackage(pkg, job, {
+        savedImages,
+        local,
+        committed,
+      });
       const generated = isStandard(job)
         ? await this.generateStandardTests(
             packagePath,
             { pkg, read },
-            { job, target, tracker },
+            { job, target, tracker, committed },
           )
         : null;
       await tracker.progress({ step: 'tests', done: null, total: null });
@@ -449,27 +502,27 @@ export class PolygonImportService {
       tracker.enter('saving');
       const written = await this.commitWithData(
         job,
-        { read, staged, target, tracker, queuedAt },
-        () => (committed = true),
+        { read, staged, target, tracker, run, committed },
+        // The statements of an earlier commit name the images that commit saved.
+        () => (keepsSaved = committed === null),
       );
       const attention = await this.afterDataWrite(job, written, read);
       return resultOf(job, written.applied, read, attention);
-    } catch (error) {
-      if (!committed) await this.undo(job, savedImages, staged);
-      throw error;
     } finally {
+      if (!keepsSaved) await this.undo(job, savedImages, staged);
       await pkg.close();
     }
   }
 
-  /** Everything that can fail before a file is staged: problem.xml, the test plan, statements (images are saved as found), the settings a sync keeps, and init.yml. */
+  /** Everything that can fail before a file is staged. */
   private async readPackage(
     pkg: PolygonPackage,
     job: PolygonImportJob,
     {
       savedImages,
       local,
-    }: { savedImages: string[]; local: LocalSettings | null },
+      committed,
+    }: Pick<ImportContext, 'local' | 'committed'> & { savedImages: string[] },
   ): Promise<ReadPackage> {
     const root = await pkg.problemXml();
     const assets = parseAssets(root);
@@ -484,7 +537,13 @@ export class PolygonImportService {
     );
     const headers = helperHeaders({ root, pkg }, assets, local);
     const sources = await readSources(pkg, assets, headers);
-    const settings = settingsOf(job, { assets, plan, sources }, local);
+    const settings = {
+      ...settingsOf(job, { assets, plan, sources }, local),
+      ...(committed && {
+        values: committed.values,
+        localEdits: committed.localEdits,
+      }),
+    };
     const compiled = this.compile(settings.values.data, plan.tests);
     return {
       root,
@@ -504,7 +563,10 @@ export class PolygonImportService {
     };
   }
 
-  /** A sync's view of the problem: its settings with the checker, interactor and headers read from disk, and which of them the setter edited since the last import (by the link's record, else by the revisions). Null for other imports. */
+  /**
+   * A sync's view of the current settings and which the setter edited since the
+   * last import. Null for other imports.
+   */
   private async localSettingsOf(
     code: string,
     settings: TargetSettings | null | undefined,
@@ -557,12 +619,15 @@ export class PolygonImportService {
       job,
       target,
       tracker,
-    }: { job: PolygonImportJob; target: ImportTarget; tracker: ImportTracker },
+      committed,
+    }: Pick<ImportContext, 'target' | 'tracker' | 'committed'> & {
+      job: PolygonImportJob;
+    },
   ): Promise<string> {
     await tracker.progress({ step: 'generating', done: null, total: null });
     const destination = generatedTestsPathOf(packagePath);
     await this.standardTests.generate(pkg, read, destination);
-    await this.quota.assertGeneratedTestsFit(job, target, destination);
+    if (!committed) await this.quota.assertFits(job, target, destination);
     return destination;
   }
 
@@ -590,17 +655,19 @@ export class PolygonImportService {
   }
 
   /**
-   * The data lock is taken before the transaction and held until the stamp, so no API data write lands between the commit and the files: one that holds the lock is waited for (`importDataLockSeconds`), and one still holding it fails the import before anything changed.
-   * The data steps run under the judge's writing marker, ending with the stamp; a failure after the commit comes back as `attention`.
+   * The data lock is held from before the transaction until the stamp, so no
+   * api data write lands between the commit and the files.
    */
   private async commitWithData(
     job: PolygonImportJob,
-    { read, staged, target, tracker, queuedAt }: CommitInput,
+    { read, staged, target, tracker, run, committed }: CommitInput,
     onCommitted: () => void,
   ): Promise<WrittenImport> {
     const write = async (): Promise<WrittenImport> => {
-      await this.assertNoRunningContest(job, queuedAt);
-      const applied = await this.repository.apply(job, read.imported, target);
+      if (committed)
+        await this.repository.assertUnchangedSince(committed.applied, job.code);
+      const applied =
+        committed?.applied ?? (await this.commit(job, { read, target, run }));
       onCommitted();
       tracker.enter('finishing');
       const attention = await this.attentionOnFailure(job.code, async () => {
@@ -621,31 +688,50 @@ export class PolygonImportService {
     }
   }
 
-  /** Rescore, drop the cached PDFs (always: the commit changed the statements), then (when the data files are in place) compile the checker and interactor on a judge. */
+  /** What the commit alone makes stale, whether or not the data files are in place. Never throws. */
+  private async refreshAfterCommit(
+    job: PolygonImportJob,
+    problemId: string,
+  ): Promise<PolygonImportResult['attention']> {
+    // A create has no submissions yet.
+    if (job.mode === 'update') await this.rescores.enqueue({ problemId });
+    return this.attentionOnFailure(job.code, () =>
+      this.runSteps(job.code, [
+        ['dropping the cached PDFs', () => this.dropPdfs(job.code)],
+      ]),
+    );
+  }
+
+  private async commit(
+    job: PolygonImportJob,
+    { read, target, run }: Pick<CommitInput, 'read' | 'target' | 'run'>,
+  ): Promise<AppliedImport> {
+    await this.assertNoRunningContest(job, run.queuedAt);
+    return this.repository.apply(job, {
+      jobId: run.id,
+      imported: read.imported,
+      target,
+    });
+  }
+
+  /** The checker and interactor are compiled on a judge only once the data files are in place. */
   private async afterDataWrite(
     job: PolygonImportJob,
     { applied, attention }: WrittenImport,
     read: Pick<ReadPackage, 'imported'>,
   ): Promise<PolygonImportResult['attention']> {
-    // Points, partial and the cases may all have changed; a create has no submissions yet. Never throws: the import stands.
-    if (job.mode === 'update')
-      await this.rescores.enqueue({ problemId: applied.problemId });
-    // The statements were written by the commit itself, so the cached PDFs go even when the data files need attention.
-    const pdfAttention = await this.attentionOnFailure(job.code, () =>
-      this.runSteps(job.code, [
-        ['dropping the cached PDFs', () => this.dropPdfs(job.code)],
-      ]),
-    );
+    const pdfAttention = await this.refreshAfterCommit(job, applied.problemId);
     if (attention || pdfAttention) return attention ?? pdfAttention;
     return this.attentionOnFailure(job.code, async () => {
-      await this.sourceChecks.checkAfterImport(
-        applied.problemId,
-        read.imported,
-      );
+      await this.sourceChecks.checkAfterImport(applied, read.imported);
     });
   }
 
-  /** A failure after the commit leaves the problem imported, so it is logged with its cause and comes back as `attention` (the job completes: an import that needs a repair, never "Import failed"). */
+  /**
+   * A failure after the commit leaves the problem imported, so it is logged
+   * with its cause and comes back as `attention` (the job completes: an import
+   * that needs a repair, never "Import failed").
+   */
   private async attentionOnFailure(
     code: string,
     work: () => Promise<void>,
@@ -661,14 +747,15 @@ export class PolygonImportService {
         `Polygon import of ${code}: committed, but the data write failed`,
         error instanceof Error ? error.stack : String(error),
       );
-      return needsAttention(
-        'the problem was imported, but writing its data files failed',
-        { step: 'writing its data files' },
-      );
+      return dataFilesFailed();
     }
   }
 
-  /** Measured under the data lock, after the files are in place. The import stands when measuring fails: the backfill and the next data write fix the number. */
+  /**
+   * Measured under the data lock, after the files are in place. The import
+   * stands when measuring fails: the backfill and the next data write fix the
+   * number.
+   */
   private async recordDataBytes(
     problemId: string,
     code: string,
@@ -685,7 +772,10 @@ export class PolygonImportService {
     }
   }
 
-  /** Files the written configuration no longer names are removed; a kept local checker or interactor is named, so it stays. */
+  /**
+   * Removes files that the new configuration does not name. A kept local
+   * checker or interactor is named, so it stays.
+   */
   private dataSteps(
     code: string,
     applied: AppliedImport,
@@ -780,7 +870,10 @@ export class PolygonImportService {
     }
   }
 
-  /** `solution` of the imported problem. An update that does not import the tutorial leaves the editorial alone, whatever else is ticked; any other import writes what the statements and the appended solution made (nothing, for a new problem without either). */
+  /**
+   * An update that does not import the tutorial leaves the editorial alone,
+   * whatever else is ticked.
+   */
   private editorialOf(
     tutorial: string,
     keepsCurrent: boolean,
@@ -789,7 +882,11 @@ export class PolygonImportService {
     return { solution: this.renderTutorial(tutorial) };
   }
 
-  /** The appended solution source is text `parseStatements` never saw, so the finished editorial gets the editor's limits and the sanitising `solution` style here. */
+  /**
+   * The appended solution source is text `parseStatements` never saw, so the
+   * finished editorial gets the editor's limits and the sanitising `solution`
+   * style here.
+   */
   private renderTutorial(markdown: string): ImportedProblem['solution'] {
     const content = markdown.trim();
     return content
@@ -800,7 +897,10 @@ export class PolygonImportService {
       : null;
   }
 
-  /** The package's checker and interactor are staged only where the problem takes them: a sync that keeps the local one leaves its file alone, whatever its name. Every package header is staged; the headers only a kept source names stay as they are. */
+  /**
+   * A sync that keeps the local checker or interactor leaves its file alone,
+   * even if the package has one with the same name.
+   */
   private async stageFiles(
     code: string,
     testsArchive: Readable,
@@ -821,7 +921,8 @@ export class PolygonImportService {
       if (!kept.includes('grader'))
         await stage(INTERACTOR_FILE, sources.customGrader);
       for (const [name, content] of sources.helperHeaders)
-        await stage(name, content);
+        if (imported.data.helperHeaders.includes(name))
+          await stage(name, content);
     } catch (error) {
       await Promise.all(
         staged.map(({ stagedPath }) => rm(stagedPath, { force: true })),
@@ -831,7 +932,11 @@ export class PolygonImportService {
     return staged;
   }
 
-  /** The editor drops cached PDFs and queued render jobs (a failed one would keep answering 503) on a statement change; the worker does the same directly. */
+  /**
+   * The editor drops cached PDFs and queued render jobs (a failed one would
+   * keep answering 503) on a statement change; the worker does the same
+   * directly.
+   */
   private async dropPdfs(code: string): Promise<void> {
     await this.pdfCache.delete(code);
     await Promise.all(

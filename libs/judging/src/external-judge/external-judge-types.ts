@@ -1,4 +1,7 @@
-/** Shapes of the PCD VJudge API (behaviour of the legacy client), parsed defensively: every field may be missing or of the wrong type. */
+/**
+ * Shapes of the PCD VJudge API, parsed defensively: every field may be missing
+ * or of the wrong type.
+ */
 
 export interface RemoteLanguage {
   id: string;

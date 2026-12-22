@@ -43,7 +43,9 @@ const scoredOutside = (userId: string, hiddenContests: readonly string[]) => ({
   },
 });
 
-/** Public, non-organization-private, not-deleted problems: what legacy counts on user pages. `localField` holds the problem id. */
+/**
+ * Only these problems count on user pages. `localField` holds the problem id.
+ */
 const publicProblem = (
   from: string,
   project: Record<string, 0 | 1>,
@@ -77,7 +79,10 @@ export class UserPagesRepository {
     @InjectModel(Problem.name) private readonly problems: Model<Problem>,
   ) {}
 
-  /** Oldest first through `{user, contestEndTime, contest}`, with what `ContestAccess` reads to tell what a viewer may see of each contest. */
+  /**
+   * Oldest first through `{user, contestEndTime, contest}`, with what
+   * `ContestAccess` reads to tell what a viewer may see of each contest.
+   */
   async ratingHistory(
     userId: string,
   ): Promise<Array<{ rating: Rating; contest: Contest | null }>> {
@@ -122,7 +127,7 @@ export class UserPagesRepository {
     }));
   }
 
-  /** Legacy `UserProblemsPage`: best positive points per public problem, leaving out `hiddenContests`. */
+  /** Best points per public problem, outside `hiddenContests`. */
   solved(
     userId: string,
     hiddenContests: readonly string[],
@@ -142,7 +147,6 @@ export class UserPagesRepository {
       .exec();
   }
 
-  /** Legacy `get_pp_breakdown`: per public problem the best, latest submission outside `hiddenContests`, best first, at most `limit` rows. */
   ppBreakdown(
     userId: string,
     limit: number,
@@ -173,7 +177,10 @@ export class UserPagesRepository {
       .exec();
   }
 
-  /** Submissions per day in `timezone` since `since`, through `{user, date}`, leaving out `hiddenContests` and problems that are not public (as `solved`); grouped per day and problem first, so the problem lookup runs once per pair. */
+  /**
+   * Submissions per day, without hidden contests and non-public problems. It
+   * groups by day and problem first, so each pair is looked up once.
+   */
   async activity(
     userId: string,
     since: Date,

@@ -14,6 +14,7 @@ import { PasswordResetService } from './password-reset/password-reset.service';
 import { RegistrationController } from './registration/registration.controller';
 import { RegistrationService } from './registration/registration.service';
 import { SecondFactorService } from './two-factor/second-factor.service';
+import { SharedApiModule } from '../shared/shared-api.module';
 import { OAuthProvidersService } from './social/oauth-providers.service';
 import { SocialController } from './social/social.controller';
 import { SocialLinksController } from './social/social-links.controller';
@@ -25,7 +26,12 @@ import { WebauthnController } from './two-factor/webauthn.controller';
 import { WebauthnService } from './two-factor/webauthn.service';
 
 @Module({
-  imports: [AuthModule, OrganizationsApiModule, OrganizationCreationModule],
+  imports: [
+    AuthModule,
+    SharedApiModule,
+    OrganizationsApiModule,
+    OrganizationCreationModule,
+  ],
   controllers: [
     AuthController,
     ImpersonationController,

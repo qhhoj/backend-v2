@@ -33,7 +33,10 @@ export class PdfRenderService {
     @Inject(ENV) private readonly env: WorkerConfig,
   ) {}
 
-  /** Renders `<code>.<lang>.pdf` into the cache from the stored statement HTML; a problem deleted meanwhile is skipped (visibility was checked by the api), and a render whose template input changed before it was cached is discarded (the next request renders the new text). */
+  /**
+   * The api has already checked visibility. A render whose input changed
+   * meanwhile is discarded, and the next request renders the new text.
+   */
   async render({
     code,
     lang,
@@ -66,7 +69,11 @@ export class PdfRenderService {
     return 'rendered';
   }
 
-  /** Same template input (statement, limits, language names) as a fresh read of the problem: guards the cache against a statement edit that landed mid-render. */
+  /**
+   * Same template input (statement, limits, language names) as a fresh read of
+   * the problem: guards the cache against a statement edit that landed
+   * mid-render.
+   */
   private async isUnchanged(
     code: string,
     lang: StatementLanguage,

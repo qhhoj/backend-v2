@@ -9,7 +9,10 @@ import {
 } from '@libs/database';
 import type { Model } from 'mongoose';
 
-/** The content writes of an organization delete; each is idempotent, so a repeated delete finishes an interrupted one. */
+/**
+ * The content writes of an organization delete; each is idempotent, so a
+ * repeated delete finishes an interrupted one.
+ */
 @Injectable()
 export class OrganizationUnlinkRepository {
   constructor(
@@ -22,7 +25,10 @@ export class OrganizationUnlinkRepository {
     private readonly problemTags: Model<OrganizationProblemTag>,
   ) {}
 
-  /** Problems and contests keep their privacy flags: an organization-private one left with no organization is visible only to its editors. */
+  /**
+   * Problems and contests keep their privacy flags: an organization-private one
+   * left with no organization is visible only to its editors.
+   */
   async unlinkProblemsAndContests(organizationId: string): Promise<void> {
     const linked = { organizations: organizationId };
     const pull = { $pull: { organizations: organizationId } };

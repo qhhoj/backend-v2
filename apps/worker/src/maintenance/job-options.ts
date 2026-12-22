@@ -1,11 +1,14 @@
 export interface JobOptions {
   apply: boolean;
-  /** Where `--apply` writes the old columns of every row it changes; required with `--apply`. */
+  /** File for the old values of changed rows. Required with `--apply`. */
   backup: string | null;
   includeImgur: boolean;
 }
 
-/** `--dry-run` (default) | `--apply --backup <file>`, plus `--include-imgur` for the image job. Anything else is an error, so a typo never turns into a write. */
+/**
+ * `--dry-run` (default) | `--apply --backup <file>`, plus `--include-imgur` for
+ * the image job. Anything else is an error, so a typo never turns into a write.
+ */
 export function parseJobOptions(args: readonly string[]): JobOptions {
   const options: JobOptions = {
     apply: false,

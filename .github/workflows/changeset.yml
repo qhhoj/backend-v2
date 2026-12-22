@@ -1,18 +1,17 @@
 name: changeset
-# merge_group: the merge queue needs this required check to report; a queued PR was checked when it was open, so the job is skipped there.
-# workflow_dispatch: release.yml starts it on changeset-release/main when it had to open the PR with GITHUB_TOKEN.
+# The merge queue needs an answer from this check, so it runs there too and skips its job.
+# release.yml starts it by hand when it had to open the version pull request with GITHUB_TOKEN.
 on: { pull_request: {}, merge_group: {}, workflow_dispatch: {} }
 jobs:
   status:
-    # the bot's Version Packages PR consumes the changesets, so it has none to show
+    # The version pull request uses up the changesets, so it has none to show.
     if: github.event_name != 'merge_group' && github.head_ref != 'changeset-release/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          fetch-depth: 0 # changeset status diffs against origin/main
-      # node_modules comes from the cache the ci workflow fills (same lockfile key), so this job rarely runs npm ci
+          fetch-depth: 0 # `changeset status` compares with origin/main
       - uses: ./.github/actions/deps
       - name: the PR carries a changeset
         if: github.event_name == 'pull_request'

@@ -17,7 +17,6 @@ import { IsTimestamp } from '../../../shared/dto/timestamp';
 export class CreateIntegrationClientDto {
   /** Label to recognise the client, 1-60 characters. */
   @IsString() @Length(1, 60) name!: string;
-  // `IntegrationScope` is an alias of a union, so the plugin would drop it: spelled out (SDK R3).
   /** What the client may do: read and/or write the contests it owns. */
   @ApiProperty({
     enum: INTEGRATION_SCOPES,

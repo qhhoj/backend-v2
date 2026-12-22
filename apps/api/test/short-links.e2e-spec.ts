@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { newId, toUuid } from '@libs/database';
+import { VISIT_LIMIT } from '../src/modules/short-links/rate-limits';
 import { randomShortCode } from '../src/modules/short-links/short-code';
 import { clearRateLimits } from './contest-fixtures';
 import { authed, createUserWith, loginAs } from './problem-fixtures';
@@ -177,6 +178,15 @@ describe('short links', () => {
       expect(
         await api.db.collection('shortLinks').findOne({ code }),
       ).toMatchObject({ hits: 0 });
+    });
+
+    it('counts the addresses of one IPv6 /64 as one visitor', async () => {
+      const from = (remoteAddress: string) =>
+        api.app.inject({ method: 'GET', url: '/s/nosuch', remoteAddress });
+      for (let hit = 0; hit < VISIT_LIMIT; hit += 1)
+        expect((await from(`2001:db8:1:2::${hit + 1}`)).statusCode).toBe(404);
+      expect((await from('2001:db8:1:2::ffff')).statusCode).toBe(429);
+      expect((await from('2001:db8:1:3::1')).statusCode).toBe(404);
     });
 
     it('refuses to redirect to a stored path outside the allow-list, whatever wrote it', async () => {

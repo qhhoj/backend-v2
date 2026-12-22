@@ -6,6 +6,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { Revision } from '@libs/database';
 import type { Submission, SubmissionCase } from '@libs/database';
+import { SubmissionsRepository } from '../src/modules/submissions/core/submissions.repository';
 import {
   createContest,
   hoursFromNow,
@@ -233,7 +234,43 @@ describe('submission actions', () => {
       expect((await row(id)).status).toBe('D');
     });
 
-    it('rejects a finished submission: RJ, no points, cases cleared, graded', async () => {
+    it('leaves a submission no judge has finished yet in its place in the queue', async () => {
+      const waiting = { status: 'QU', result: null, priority: 0 } as const;
+      const id = await seed({ ...waiting, pinnedJudge: 'judge-9' });
+      await post('manager', `${SUBMISSIONS}/${id}/rejudge`)
+        .expect(409)
+        .expect(errorCode('conflict'));
+      expect(await row(id)).toMatchObject({
+        ...waiting,
+        rejudgedDate: null,
+        pinnedJudge: 'judge-9',
+      });
+      expect(await bridgeCommands(api)).toEqual([]);
+    });
+
+    it.each([
+      ['final_submission', 'PD'],
+      ['ioi', 'QU'],
+    ] as const)(
+      'takes back a rejected pending submission of a %s contest as %s',
+      async (formatName, status) => {
+        const contest = await createContest(api, { formatName });
+        const id = await seed({
+          status: 'PD',
+          result: null,
+          contest: contest._id,
+        });
+        await post('manager', `${SUBMISSIONS}/${id}/reject`).expect(204);
+        await post('manager', `${SUBMISSIONS}/${id}/rejudge`).expect(204);
+        expect(await row(id)).toMatchObject({
+          status,
+          result: null,
+          points: null,
+        });
+      },
+    );
+
+    it('rejects a finished submission: RJ, no points, cases cleared, graded, in its history', async () => {
       const id = await seed({
         points: 100,
         casePoints: 2,
@@ -265,6 +302,21 @@ describe('submission actions', () => {
       const queued = await seed({ status: 'QU', result: null });
       await post('manager', `${SUBMISSIONS}/${queued}/reject`).expect(409);
       await post('owner', `${SUBMISSIONS}/${id}/reject`).expect(403);
+      const history = (entityId: string) =>
+        api.app
+          .get<Model<Revision>>(getModelToken(Revision.name))
+          .find({ entity: 'submission', entityId });
+      expect(await history(id)).toMatchObject([
+        {
+          action: 'reject',
+          userId: ids.manager,
+          changes: {
+            result: { before: 'AC', after: 'RJ' },
+            points: { before: 100, after: 0 },
+          },
+        },
+      ]);
+      expect(await history(queued)).toEqual([]);
     });
 
     describe('while the moderator spectates an upcoming contest (no contest scope)', () => {
@@ -450,6 +502,16 @@ describe('submission actions', () => {
   describe('bulk rejudge', () => {
     const bulk = (who: string, body: object) =>
       post(who, `${SUBMISSIONS}/rejudge`, { problem: 'acts', ...body });
+    const insertGraded = (length: number) => {
+      const template = {
+        user: ids.owner,
+        problem: problemId,
+        language: catalog.languages.cpp,
+        status: 'D',
+        result: 'AC',
+      };
+      return api.submissions.insertMany(Array.from({ length }, () => template));
+    };
 
     it('needs judge.rejudge_submission_lot above 10 submissions and changes nothing without it', async () => {
       const seeded = await Promise.all(
@@ -485,16 +547,7 @@ describe('submission actions', () => {
     });
 
     it('resets and commands in chunks of at most 1000 ids', async () => {
-      const template = {
-        user: ids.owner,
-        problem: problemId,
-        language: catalog.languages.cpp,
-        status: 'D',
-        result: 'AC',
-      };
-      await api.submissions.insertMany(
-        Array.from({ length: 2100 }, () => template),
-      );
+      await insertGraded(2100);
       expect(dataOf(await bulk('lot', {}).expect(200))).toEqual({
         count: 2100,
         dryRun: false,
@@ -534,6 +587,70 @@ describe('submission actions', () => {
       expect(await counted({ results: ['WA'], force: true })).toBe(1);
       expect((await row(locked)).status).toBe('QU');
       expect((await row(running)).status).toBe('G');
+    });
+
+    it('shows an interrupted run among the recent batches with how many it reset', async () => {
+      await insertGraded(2100);
+      const repository = api.app.get(SubmissionsRepository);
+      const reset = repository.resetForJudging.bind(repository);
+      const interrupted = jest
+        .spyOn(repository, 'resetForJudging')
+        .mockImplementationOnce(reset)
+        .mockRejectedValueOnce(new Error('database gone'));
+      try {
+        await bulk('lot', {}).expect(500);
+      } finally {
+        interrupted.mockRestore();
+      }
+      const [latest] = dataOf<unknown[]>(
+        await authed(
+          api.http().get(`${SUBMISSIONS}/batches/recent`),
+          sessions.lot,
+        ).expect(200),
+      );
+      expect(latest).toMatchObject({
+        action: 'rejudge',
+        count: 1000,
+        filter: { problem: 'acts' },
+        user: { username: 'lot' },
+      });
+    });
+
+    it('leaves a submission made after the matches were counted', async () => {
+      await seed();
+      const repository = api.app.get(SubmissionsRepository);
+      const count = repository.count.bind(repository);
+      let late = '';
+      const counting = jest
+        .spyOn(repository, 'count')
+        .mockImplementationOnce(async (filter) => {
+          const matching = await count(filter);
+          late = await seed();
+          return matching;
+        });
+      try {
+        expect(
+          dataOf<{ count: number }>(await bulk('manager', {}).expect(200))
+            .count,
+        ).toBe(1);
+      } finally {
+        counting.mockRestore();
+      }
+      expect((await row(late)).status).toBe('D');
+    });
+
+    it('leaves queued submissions in their place and does not count them', async () => {
+      const waiting = { status: 'QU', result: null, priority: 0 } as const;
+      const queued = await seed(waiting);
+      const finished = await seed();
+      expect(
+        dataOf<{ count: number }>(await bulk('manager', {}).expect(200)).count,
+      ).toBe(1);
+      expect(await row(queued)).toMatchObject({
+        ...waiting,
+        rejudgedDate: null,
+      });
+      expect((await row(finished)).status).toBe('QU');
     });
 
     it('leaves pending final-submission rows to contest judging', async () => {

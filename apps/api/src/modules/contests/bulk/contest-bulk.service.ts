@@ -4,7 +4,7 @@ import type { Principal } from '@libs/auth';
 import { AppError, RateLimitService } from '@libs/common';
 import type { Contest } from '@libs/database';
 import type { ContestDocument } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import { ContestEditFieldsService } from '../editing/contest-edit-fields.service';
 import { ContestEditingService } from '../editing/contest-editing.service';
 import { MAX_TAGS_PER_CONTEST } from '../editing/dto/contest-edit.dto';
@@ -22,7 +22,10 @@ import type {
 const BULK_LIMIT = 20;
 const BULK_WINDOW_SECONDS = 60 * 60;
 
-/** One contest's edit: the PATCH body, null when the contest already is so; `guard` is the stored state the write still expects. */
+/**
+ * One contest's edit: the PATCH body, null when the contest already is so;
+ * `guard` is the stored state the write still expects.
+ */
 interface BulkEdit {
   patch: UpdateContestDto | null;
   guard?: FilterQuery<Contest>;
@@ -35,11 +38,14 @@ const tooManyTags = () =>
     `A contest carries at most ${MAX_TAGS_PER_CONTEST} tags`,
   );
 
-/** Legacy admin actions `make_visible` / `make_hidden`, and tagging from the tag screen: one PATCH per contest, so each keeps its gates, cache purge and follow-ups. */
+/**
+ * Changes visibility and tags one contest at a time, so that each change keeps
+ * its permission checks, cache purge and follow-ups.
+ */
 @Injectable()
 export class ContestBulkService {
   constructor(
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly editFields: ContestEditFieldsService,
     private readonly editing: ContestEditingService,
     private readonly rateLimit: RateLimitService,
@@ -105,10 +111,7 @@ export class ContestBulkService {
     editOf: (contest: ContestDocument) => BulkEdit,
   ): Promise<BulkContestResultResponse> {
     try {
-      const contest = await this.contestsService.editableContest(
-        principal,
-        key,
-      );
+      const contest = await this.viewers.editableContest(principal, key);
       const { patch, guard } = editOf(contest);
       if (!patch) return { key, outcome: 'unchanged' };
       const fields = await this.editFields.toFields(principal, patch, contest);

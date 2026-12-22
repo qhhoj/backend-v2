@@ -70,7 +70,7 @@ function textClauses(query: ProblemFilterQueryDto): FilterQuery<Problem>[] {
   ];
 }
 
-/** Pending suggestions: legacy `is_suggesting` (a suggester, not yet public). */
+/** A pending suggestion has a suggester and is not public yet. */
 const SUGGESTED_FILTER: FilterQuery<Problem> = {
   suggester: { $ne: null },
   isPublic: false,
@@ -331,7 +331,10 @@ export class ProblemsService {
     );
   }
 
-  /** Ignores the viewer's current contest (legacy `skip_contest_problem_check`; legacy edit views check `is_editable_by` only). */
+  /**
+   * Ignores the viewer's current contest, so a contest neither hides the
+   * problem nor opens it.
+   */
   visibleProblemOutsideContest(
     principal: Principal | null,
     code: string,
@@ -355,7 +358,10 @@ export class ProblemsService {
     return problem;
   }
 
-  /** The one editorial rule (page, detail flag, comments): legacy `ProblemSolution` is a 404 for anyone in a contest, and the problem itself must be visible. */
+  /**
+   * The one editorial rule, for the page, the detail flag and the comments.
+   * Anyone in a contest gets no editorial.
+   */
   editorialReadable(
     principal: Principal | null,
     problem: Problem,
@@ -412,7 +418,8 @@ export class ProblemsService {
     current: CurrentParticipation | null,
     hiding: ContestHiding,
   ): Promise<FilterQuery<Problem>> {
-    // An editor edits outside any contest (`editableProblem`), so the editable index ignores the current contest's scope.
+    // An editor edits outside any contest (`editableProblem`), so the editable
+    // index ignores the current contest's scope.
     const scope = query.editable
       ? null
       : this.currentContest.scopeFrom(current);

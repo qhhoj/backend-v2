@@ -119,6 +119,22 @@ describe('user activity staff API', () => {
     await get('/logs?days=91').expect(400);
   });
 
+  it('searches every user whose name holds the fragment, however many there are', async () => {
+    await api.users.insertMany(
+      Array.from({ length: 130 }, (_unused, index) => ({
+        username: `crowd${index}`,
+        email: `crowd${index}@example.com`,
+        password: 'x',
+      })),
+    );
+    const last = await api.users.findOne({ username: 'crowd129' });
+    ids.crowd129 = last!._id;
+    await row('crowd129');
+    expect((await pagesOf('?user=crowd')).map((log) => log.username)).toEqual([
+      'crowd129',
+    ]);
+  });
+
   it("shows one user's logs and a summary of their last days", async () => {
     await row('alice', { path: '/a', at: daysAgo(1), ip: '10.0.0.1' });
     await row('alice', { path: '/a', at: daysAgo(1), ip: '10.0.0.2' });

@@ -37,7 +37,7 @@ const loggedFilter = (
 ): SubmissionBatchFilterDto =>
   Object.fromEntries(Object.entries(dto).filter(([key]) => key !== 'dryRun'));
 
-/** Legacy changelist `judge` and `recalculate_score` actions over any filter; every run is logged. */
+/** Bulk rejudge and rescore over a filter. Every run is logged. */
 @Injectable()
 export class SubmissionBatchService {
   constructor(
@@ -53,7 +53,11 @@ export class SubmissionBatchService {
     private readonly contestRescores: JobProducer<ContestRescoreJob>,
   ) {}
 
-  /** Matches at batch priority; publishes no events (up to 100k `queued` would flood every feed; pages see `processing` from the bridge); above `BULK_REJUDGE_LIMIT` needs `judge.rejudge_submission_lot`. */
+  /**
+   * Matches at batch priority; publishes no events (up to 100k `queued` would
+   * flood every feed; pages see `processing` from the bridge); above
+   * `BULK_REJUDGE_LIMIT` needs `judge.rejudge_submission_lot`.
+   */
   async rejudge(
     principal: Principal,
     dto: BulkRejudgeDto,
@@ -62,7 +66,7 @@ export class SubmissionBatchService {
       await this.scopes.authorize(principal, dto),
       dto,
     );
-    const matching = await this.submissions.countMatching(filter);
+    const matching = await this.submissions.count(filter);
     const allowed =
       matching <= BULK_REJUDGE_LIMIT ||
       hasPermission(principal, 'judge.rejudge_submission_lot');
@@ -79,12 +83,15 @@ export class SubmissionBatchService {
         403,
         `Rejudging more than ${BULK_REJUDGE_LIMIT} submissions needs judge.rejudge_submission_lot`,
       );
-    const count = await this.rejudgeChunks(filter);
-    await this.record(principal, 'rejudge', count, dto);
+    const logId = await this.record(principal, 'rejudge', 0, dto);
+    const count = await this.rejudgeChunks(filter, logId);
     return { count, dryRun: false, allowed, sample: [] };
   }
 
-  /** A contest scope recomputes that contest's results; otherwise every matched problem is rescored (its submissions' points from their case totals, then its users, stats and contests), so the effect reaches all of a problem's submissions, which is what a points change needs. */
+  /**
+   * A contest scope recomputes only that contest. Otherwise each matched
+   * problem is rescored as a whole, which a change of its points needs.
+   */
   async rescore(
     principal: Principal,
     dto: BulkRescoreDto,
@@ -92,18 +99,22 @@ export class SubmissionBatchService {
     const refs = await this.scopes.authorize(principal, dto);
     const filter = rescoreFilter(refs, dto);
     const [count, problemIds] = await Promise.all([
-      this.submissions.countMatching(filter),
+      this.submissions.count(filter),
       refs.contestId ? [] : this.submissions.problemIdsOf(filter),
     ]);
     const contests = refs.contestId && count ? 1 : 0;
     const result = { count, problems: problemIds.length, contests };
     if (dto.dryRun) return { ...result, dryRun: true };
-    await this.queueRescores(refs, problemIds, count);
     await this.record(principal, 'rescore', count, dto);
+    await this.queueRescores(refs, problemIds, count);
     return { ...result, dryRun: false };
   }
 
-  /** The newest batch runs with who ran them. Their filters name contests, problems and users, so only `judge.edit_all_problem` sees everyone's runs; others see their own. */
+  /**
+   * The newest batch runs with who ran them. Their filters name contests,
+   * problems and users, so only `judge.edit_all_problem` sees everyone's runs;
+   * others see their own.
+   */
   async recent(principal: Principal): Promise<SubmissionBatchLogResponse[]> {
     const rows = await this.log.recent(
       LOG_SIZE,
@@ -149,9 +160,10 @@ export class SubmissionBatchService {
     );
   }
 
-  /** The command may carry ids that raced into P/G; the bridge only loads queued ones. */
+  /** The log's count follows every chunk, so a run that stops partway shows how far it got. */
   private async rejudgeChunks(
     filter: FilterQuery<Submission>,
+    logId: string,
   ): Promise<number> {
     let count = 0;
     for await (const ids of this.submissions.idChunks(filter)) {
@@ -159,6 +171,8 @@ export class SubmissionBatchService {
         ids,
         SUBMISSION_PRIORITY.batchRejudge,
       );
+      await this.log.setCount(logId, count);
+      // The bridge ignores ids that are not queued, so a row that raced past the reset is safe here.
       await this.commands.judge(ids);
     }
     return count;
@@ -169,7 +183,7 @@ export class SubmissionBatchService {
     action: BatchAction,
     count: number,
     dto: SubmissionBatchFilterDto,
-  ): Promise<void> {
+  ): Promise<string> {
     return this.log.append({
       action,
       userId: principal.userId,

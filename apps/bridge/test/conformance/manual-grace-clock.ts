@@ -1,5 +1,5 @@
 import type { AssignmentRef } from '@libs/judge-proto';
-import type { GraceClock } from '../../src/dispatch/grace-clock';
+import type { GraceClock } from '../../src/clock';
 
 interface Window {
   ref: AssignmentRef;
@@ -7,7 +7,10 @@ interface Window {
   fire: () => void;
 }
 
-/** The bridge's grace clock in conformance: virtual time that only the transcript's `wait` and `quiet` steps move, so a host stall cannot end a grace the transcript has not waited out, and a slow command cannot arrive after it. */
+/**
+ * Virtual time that moves only on `wait` and `quiet` steps, so a slow host
+ * cannot end a grace early.
+ */
 export class ManualGraceClock implements GraceClock {
   private now = 0;
   /** By submission id: one grace per run. */
@@ -31,7 +34,10 @@ export class ManualGraceClock implements GraceClock {
     for (const [submissionId] of due) this.expire(submissionId);
   }
 
-  /** Ends the grace of an earlier generation of `ref`'s submission, if one is armed: the transcript expects the run that follows it. */
+  /**
+   * Ends the grace of an earlier generation of `ref`'s submission, if one is
+   * armed: the transcript expects the run that follows it.
+   */
   expireBefore(ref: AssignmentRef): void {
     const window = this.armed.get(ref.submissionId);
     if (window && window.ref.generation < ref.generation)

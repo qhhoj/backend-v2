@@ -4,7 +4,6 @@ import { baseSchemaOptions, IdProp } from '../schema';
 
 const UUID = MongooseSchema.Types.UUID;
 
-/** Legacy page prefixes `p:`, `s:`, `c:`, `b:`, `t:`. */
 export const COMMENT_PAGE_TYPES = [
   'problem',
   'editorial',
@@ -24,7 +23,10 @@ export class CommentPageRef {
 export const CommentPageRefSchema =
   SchemaFactory.createForClass(CommentPageRef);
 
-/** Legacy MPTT `Comment` as a materialized path: `path` is the ancestors' ids and its own, joined by `/`; `threadId` is the root's id. */
+/**
+ * `path` is the ancestors' ids and the comment's own id, joined by `/`.
+ * `threadId` is the root's id.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'comments' })
 export class Comment {
   @IdProp() _id!: string;
@@ -39,11 +41,21 @@ export class Comment {
   /** Sum of the votes; moved only inside a vote's transaction. */
   @Prop({ default: 0 }) score!: number;
   @Prop({ default: false }) hidden!: boolean;
-  /** The comment whose hide hid this one (itself for a direct hide, an ancestor for a subtree hide); null while visible. Unhiding a comment clears only the rows it hid. Legacy hidden comments migrate with `hiddenBy` = their own id. */
+  /**
+   * The comment whose hide hid this one, itself or an ancestor, and null while
+   * visible. Unhiding a comment clears only the rows it hid.
+   */
   @Prop({ type: UUID, default: null }) hiddenBy!: string | null;
-  /** The moderator whose hide hid this row; null while visible and for hides migrated from the old site. */
+  /**
+   * The moderator who hid this row. Null while visible and for rows imported
+   * from the old site.
+   */
   @Prop({ type: UUID, default: null }) hiddenByUser!: string | null;
-  /** Soft delete: `body` becomes `COMMENT_DELETED_BODY` and `bodyHtml` empty, the row stays so replies keep their context. Null (or missing on older rows) while live. */
+  /**
+   * Soft delete: `body` becomes `COMMENT_DELETED_BODY` and `bodyHtml` empty,
+   * the row stays so replies keep their context. Null (or missing on older
+   * rows) while live.
+   */
   @Prop({ type: Date, default: null }) deletedAt!: Date | null;
   /** Who deleted it: the author or a moderator. */
   @Prop({ type: UUID, default: null }) deletedBy!: string | null;

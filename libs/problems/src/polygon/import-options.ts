@@ -4,7 +4,10 @@ import type {
 } from '@libs/database';
 import type { PolygonImportJob } from '../jobs';
 
-/** Every option one Import or Sync runs with, defaults applied. A job carries these fields flat; a Polygon link stores them as `options`. */
+/**
+ * Every option one Import or Sync runs with, defaults applied. A job carries
+ * these fields flat; a Polygon link stores them as `options`.
+ */
 export interface ImportOptions {
   /** Polygon statement language of the main statement; null = the only one. */
   mainStatementLanguage: string | null;
@@ -16,11 +19,17 @@ export interface ImportOptions {
   appendMainSolution: boolean;
   /** Whether the package statement's tutorial becomes the editorial. */
   importTutorial: boolean;
-  /** The testcase limit. Request paths: the requester's (an api permission rule, passed in). Sync and Autosync: the link's. Never PATCHed. */
+  /**
+   * The testcase limit. Request paths: the requester's (an api permission rule,
+   * passed in). Sync and Autosync: the link's. Never PATCHed.
+   */
   maxCases: number;
 }
 
-/** The stored form (a Mongoose class, since `libs/database` cannot import this module) must equal `ImportOptions`: drift is a compile error. */
+/**
+ * The stored form (a Mongoose class, since `libs/database` cannot import this
+ * module) must equal `ImportOptions`: drift is a compile error.
+ */
 type Equal<A, B> =
   (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
     ? true
@@ -40,7 +49,10 @@ export const IMPORT_OPTION_DEFAULTS: Readonly<Omit<ImportOptions, 'maxCases'>> =
     importTutorial: true,
   };
 
-/** `english=en`, `russian=skip`: a Polygon statement language and the site language its translation is stored under, or `skip` to leave that statement out. The import and the link options both take this form. */
+/**
+ * A Polygon statement language and the site language of its translation, or
+ * `skip` to leave the statement out.
+ */
 export const LANGUAGE_PAIR = /^[a-z]+=(en|vi|skip)$/;
 
 /** A stored or queued record that may predate a field: a missing field, or a null on a flag, reads as the default. */
@@ -48,7 +60,10 @@ type OptionsRecord = {
   [K in keyof ImportOptions]?: ImportOptions[K] | null;
 } & Pick<ImportOptions, 'maxCases'>;
 
-/** `['russian=skip']` → `{ russian: 'skip' }`, as the job and the link store it. Built with `Object.fromEntries`, so a pair named `__proto__` is an own key. */
+/**
+ * `['russian=skip']` → `{ russian: 'skip' }`, as the job and the link store it.
+ * Built with `Object.fromEntries`, so a pair named `__proto__` is an own key.
+ */
 export const languageMapOf = (
   pairs: string[],
 ): Record<string, StatementLanguageChoice> =>
@@ -64,7 +79,11 @@ export const languagePairsOf = (
     .map(([language, choice]) => `${language}=${choice}`)
     .sort();
 
-/** Options as a Polygon link stores them or a queued job carries them. A field the record predates (undefined, or a stored null on a flag) takes its default. Other fields of the record are ignored. */
+/**
+ * Options as a Polygon link stores them or a queued job carries them. A field
+ * the record predates (undefined, or a stored null on a flag) takes its
+ * default. Other fields of the record are ignored.
+ */
 export function importOptionsOf(record: OptionsRecord): ImportOptions {
   const defaults = IMPORT_OPTION_DEFAULTS;
   return {
@@ -85,10 +104,10 @@ export function importOptionsOf(record: OptionsRecord): ImportOptions {
   };
 }
 
-/** Which write a successful job makes to the Polygon link:
- *  - `link`: a link import writes the whole link, options included.
- *  - `sync`: the package and result fields only; the auto-sync switch and the options stay.
- *  - `none`: a zip Import or zip update, even of a linked problem. The link, its options and its `importedSettings` stay as they are. */
+/**
+ * What a successful job writes to the Polygon link: `link` writes all of it,
+ * `sync` only package and result fields, and `none` (a zip import) nothing.
+ */
 export type LinkWrite = 'link' | 'sync' | 'none';
 export function linkWriteOf(job: Pick<PolygonImportJob, 'polygon'>): LinkWrite {
   if (!job.polygon) return 'none';

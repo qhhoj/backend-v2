@@ -9,7 +9,6 @@ import { ActivityLiveService } from './staff/activity-live.service';
 import { ActivityLogsRepository } from './staff/activity-logs.repository';
 import { ActivityLogsService } from './staff/activity-logs.service';
 import { ActivitySummaryRepository } from './staff/activity-summary.repository';
-import { ActivitySummaryService } from './staff/activity-summary.service';
 import { UserActivityStaffController } from './staff/user-activity-staff.controller';
 
 @Module({
@@ -22,10 +21,8 @@ import { UserActivityStaffController } from './staff/user-activity-staff.control
     ActivityLogsRepository,
     ActivityLogsService,
     ActivitySummaryRepository,
-    ActivitySummaryService,
     ActivityExportService,
     ActivityLiveService,
   ],
-  exports: [ActiveUsersStore],
 })
 export class UserActivityModule {}

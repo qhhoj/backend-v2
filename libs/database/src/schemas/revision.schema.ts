@@ -1,6 +1,7 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { Schema as MongooseSchema } from 'mongoose';
 import { baseSchemaOptions, IdProp } from '../schema';
+import type { SyncedSetting } from './polygon-link.schema';
 
 const UUID = MongooseSchema.Types.UUID;
 
@@ -28,6 +29,15 @@ export const REVISION_ENTITIES = [
 ] as const;
 export type RevisionEntity = (typeof REVISION_ENTITIES)[number];
 
+/** What a Polygon import committed, so the same job, delivered again, can finish its file writes. */
+export interface ImportRunRecord {
+  jobId: string;
+  dataVersion: number;
+  /** Data files the replaced configuration named. */
+  previousFiles: string[];
+  localEdits: { kept: SyncedSetting[]; updated: SyncedSetting[] } | null;
+}
+
 @Schema({ ...baseSchemaOptions, collection: 'revisions' })
 export class Revision {
   @IdProp() _id!: string;
@@ -40,6 +50,8 @@ export class Revision {
     { before: unknown; after: unknown }
   >;
   @Prop({ default: '' }) comment!: string;
+  /** On `import` revisions only. */
+  @Prop({ type: Object }) importRun?: ImportRunRecord;
   createdAt!: Date;
 }
 

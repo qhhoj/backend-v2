@@ -1,293 +1,257 @@
 # Production runbook
 
-Files: `nginx/qhhoj.conf`, `nginx/qhhoj-staging.conf`, `nginx/security-headers.conf`, `nginx/qhhoj-gate.conf`, `quadlet/*`, `qhhoj-deploy`, `ci/*`, `env.production.example`, `backup/*`. The judge host files (`config.example.toml`, `qhhoj-judge.service`, `check-host.sh`, `nftables-judge.conf`) ship in every judge-v2 release under `/opt/qhhoj-judge/current/packaging/`.
-Layout: image `ghcr.io/qhhoj/backend-v2` run by rootful podman quadlets (`/etc/containers/systemd/`, host network, uid/gid 987); frontend under `/var/www/qhhoj/releases/<version>` with `current`; data `/srv/qhhoj`; env `/etc/qhhoj/env`; nginx, MongoDB native; Redis is v2's own instance (`redis-qhhoj.service`, loopback port 6380), not the shared host Redis.
-This host is shared with other services; v2 runs there, and so does the production judge (judge-v2, 4 slots). Never stop, restart or reconfigure anything on it that is not QHHOJ's.
+One Ubuntu 24.04 host runs the site. It is shared with other services: never stop, restart or reconfigure anything on it
+that is not QHHOJ's.
 
-## How a change reaches production
+| Part | Where |
+| --- | --- |
+| api, worker, bridge | image `ghcr.io/qhhoj/backend-v2`, rootful podman quadlets in `/etc/containers/systemd/`, host network, uid/gid 987 |
+| Frontend | `/var/www/qhhoj/releases/<version>`, live through the `current` link |
+| Data | `/srv/qhhoj`; only `media` is public |
+| Settings and secrets | `/etc/qhhoj/env` (mode 600, unquoted `KEY=value`) |
+| MongoDB 8, Redis, nginx | native services; Redis is QHHOJ's own `redis-qhhoj.service` on 127.0.0.1:6380 |
+| Judge hosts | judge-v2 `DEPLOY.md` |
 
-1. A PR with a changeset (`.changeset/*.md`, `npm run changeset`; empty for CI or docs) is squash-merged to `main`.
-2. `.github/workflows/release.yml` opens or updates the "chore: version packages" PR (bumps `package.json`, writes `CHANGELOG.md`). Merging it makes the next run tag `vX.Y.Z` (`scripts/release/tag-release.mjs`, `npm run release:tag`) and call `deploy.yml`.
-3. `.github/workflows/deploy.yml` resolves the ref (`deploy/ci/resolve-ref.sh`, `code-changed.sh`), waits for CI (`deploy/ci/ci-gate.sh`: a version-packages commit, which changes only changesets, the changelog and version lines, gates on its parent's CI; any other commit waits for its own run via `wait-for-ci.sh`), then builds the image from `Containerfile` (entrypoint `deploy/container/entrypoint.sh`) and pushes `ghcr.io/qhhoj/backend-v2:vX.Y.Z`.
-4. `deploy/ci/remote-deploy.sh` runs `sudo qhhoj-deploy backend vX.Y.Z` over ssh as `deploy`; exit 75 means deferred (a contest is ending) and is retried: just after the contest end the helper names (30 s slack, at most every 600 s), else every 600 s.
-5. `deploy/qhhoj-deploy` (installed to `/usr/local/sbin`) moves the `:current` tag and restarts the quadlet units (`deploy/quadlet/qhhoj-{api,worker,bridge}.container`, `qhhoj.target`); `qhhoj-deploy status` shows the live versions, `qhhoj-deploy rollback backend` goes back.
+## First look when something is wrong
 
-A release swaps only the image. Quadlets, nginx files and `/etc/qhhoj/env` do not travel with it: see "Common changes". The frontend deploys by its own workflow (`qhhoj-deploy frontend <version>`).
+```sh
+qhhoj-deploy status                          # live versions and history
+systemctl status 'qhhoj-*' redis-qhhoj.service
+journalctl -u qhhoj-api -u qhhoj-worker -u qhhoj-bridge -n 100 --no-pager
+curl -fsS https://qhhoj.com/api/internal/site
+```
+
+A bad release: `qhhoj-deploy rollback backend` or `rollback frontend` takes seconds. Only one earlier version is kept, so a
+second rollback in a row refuses. Then fix forward through a normal release.
+
+## Release flow
+
+1. A pull request with a changeset is squash-merged to `main`. This deploys nothing.
+2. `release.yml` opens or updates the "chore: version packages" pull request. Merging that one tags `vX.Y.Z` and calls
+   `deploy.yml`.
+3. `deploy.yml` waits for CI, builds and pushes the image, then runs `sudo qhhoj-deploy backend vX.Y.Z` over SSH.
+4. `qhhoj-deploy` builds the indexes, runs the pending migrations, restarts the units and checks their health for 30 s. A
+   failure before the restart leaves the old version live; a failed health check rolls back.
+
+- **Exit 75 means deferred:** a contest that ends within 24 h is running, or another deploy holds the lock. The workflow
+  retries. `--force` deploys during a contest; nothing deploys without CI.
+- **By hand:** Actions, `deploy`, Run workflow (a release tag or a commit on `main`). On the host, `qhhoj-deploy backend <tag>`
+  needs `podman login ghcr.io --authfile /etc/qhhoj/ghcr-auth.json` with a classic token that has only `read:packages`.
+- **"Approve workflows to run"** on the version pull request means that the `qhhoj-release` GitHub App lost its permission to
+  write pull requests, so `GITHUB_TOKEN` opened it. Click the button, or give the App the permission back.
+
+**A release swaps only the image.** Quadlets, nginx files, `/etc/qhhoj/env` and the helper scripts change only by hand.
 
 ## Common changes
 
-- **Memory cap of an app:** edit `MemoryHigh=` and `MemoryMax=` in `deploy/quadlet/qhhoj-<app>.container` (worker 4G/5G, api 1536M/2G, bridge 384M/512M; `deploy/quadlet/quadlet.test.sh` pins the worker value). Merge it, then on the host copy `deploy/` over and run `bash install-host.sh` (idempotent, never starts services), `systemctl daemon-reload` and `systemctl restart qhhoj-<app>`. Plan about 2 GB per PDF job of concurrency.
-- **A new or changed env variable:** add it in `libs/common/src/env/` and `.env.example`; document it in `deploy/env.production.example`; set it in `/etc/qhhoj/env` on the host (mode 600, unquoted `KEY=value`); restart the units that read it. Each app validates env at boot and refuses to start on a bad value. Anything an operator changes at runtime is an admin setting instead, not env.
-- **An nginx change:** edit `deploy/nginx/qhhoj.conf` (or the snippets), install it as in "First install" step 5, then `nginx -t && systemctl reload nginx`. The Cloudflare ranges: "Cloudflare origin gate".
-- **The judge host files:** they live in judge-v2 `packaging/` and ship with each judge release (`/opt/qhhoj-judge/current/packaging/`); a judge release is installed on the judge machine ("Judge hosts", "Judge connection").
-- **A hot fix of a bad release:** `qhhoj-deploy rollback backend` (seconds), then fix forward through the chain above.
+- **Quadlets and helper scripts:** copy `deploy/` to the host, run `bash install-host.sh` (it is safe to repeat and never
+  starts a service), then `systemctl daemon-reload` and restart the unit. Memory caps are `MemoryHigh=` and `MemoryMax=`.
+- **Environment:** set the value in `/etc/qhhoj/env` and restart the units that read it. A bad value stops the app at boot.
+- **nginx:** copy the site file by hand, then `nginx -t && systemctl reload nginx`. After a change to `qhhoj.conf`, run
+  `bash deploy/nginx/make-staging.sh > deploy/nginx/qhhoj-staging.conf`.
+- **Migrations or indexes by hand**, for example after a restore:
 
-## Prerequisites
+  ```sh
+  RUN='podman run --rm --network=host --user 987:987 --read-only --cap-drop=all --security-opt=no-new-privileges --memory=5g --env-file /etc/qhhoj/env -e LOG_LEVEL=debug -e APP=worker -e NODE_ENV=production -v /srv/qhhoj:/srv/qhhoj ghcr.io/qhhoj/backend-v2:<tag>'
+  $RUN indexes
+  $RUN migrate
+  ```
 
-- podman >= 4.9 (Ubuntu 24.04 package; installed beside Docker, host network only), nginx >= 1.25.1 (older: `listen 443 ssl http2;`), MongoDB 8 as a replica set `rs0` with auth, Redis >= 7, `mongosh`, `mongodb-database-tools`, `rsync`, `openssl`, `restic` (Backups). The worker toolchain (Node, pandoc, Chromium) is in the image; about 2 GB per PDF job plus 2 GiB for similarity.
-- Disk: `MEDIA_ROOT`, `PROBLEM_DATA_ROOT`, `PDF_CACHE_ROOT`, `CONTEST_DATA_ROOT`, `USER_DATA_ROOT` as separate directories under `/srv/qhhoj` owned by uid/gid 987 (none under `MEDIA_ROOT`).
-- TLS certificate for the site host; firewall: 80/443 public; `PORT` (3000) closed to everything but loopback (the api also binds 127.0.0.1 via `LISTEN_HOST`); `JUDGE_BRIDGE_PORT` from judge hosts only.
-
-## Cloudflare origin gate
-
-The qhhoj server blocks answer 444 (close, no reply) to any TCP peer that is not Cloudflare or loopback, so knowing the origin address does not bypass Cloudflare. It is per server block: other sites on the shared host (e.g. `kd.tiepluatrithuc.com`, served directly) are untouched; do not use a firewall rule for this.
-- Needs `/etc/nginx/conf.d/00-cloudflare-real-ip.conf` (`set_real_ip_from` per Cloudflare range plus `real_ip_header CF-Connecting-IP`): the gate tests `$realip_remote_addr`, the TCP peer.
-- Apply: install `deploy/nginx/cloudflare-origin.conf` as `/etc/nginx/conf.d/qhhoj-cloudflare-origin.conf` (`install-host.sh`), put the new `qhhoj.conf` blocks in place (each has an `if ($qhhoj_refuse_origin) { return 444; }`), then `nginx -t && systemctl reload nginx`. Check: `curl -sI https://qhhoj.com/` works; from outside Cloudflare `curl -sk --resolve qhhoj.com:443:<origin-ip> https://qhhoj.com/` gets an empty reply; from the host `curl -sk --resolve qhhoj.com:443:127.0.0.1 https://qhhoj.com/` works (qhhoj-deploy's frontend check uses it).
-- Rollback: delete the two `if ($qhhoj_refuse_origin)` blocks (or the `return 444;` lines), `nginx -t && systemctl reload nginx`.
-- Refresh the ranges (Cloudflare adds some rarely; also refresh `00-cloudflare-real-ip.conf`): fetch `https://www.cloudflare.com/ips-v4` and `/ips-v6`, rewrite the `geo` entries (`<range> 1;`) and the date in the file header, install, `nginx -t && systemctl reload nginx`. A stale list answers 444 for a new Cloudflare range, so refresh every few months.
-- ACME http-01 (`/.well-known/acme-challenge/`) passes the gate on port 80, but the port-80 block only redirects to https: renew with a method that works through that (DNS-01, or certbot's nginx plugin) as before.
-
-## First install
-
-1. Install the packages above (this host: see "History: 2026-10 cutover", In-place on the shared host).
-2. Copy `deploy/` to the host (`scp -r deploy root@host:/root/qhhoj-deploy`) and run `bash /root/qhhoj-deploy/install-host.sh`. It is idempotent: creates the users `qhhoj` (uid/gid 987) and `deploy`, the directories (`/srv/qhhoj/*`, `/etc/qhhoj`, `/var/lib/qhhoj-deploy`), and installs the helper scripts, quadlets and sudoers; it never starts services. It refuses if uid/gid 987 is taken by another account (then rebuild the image with `--build-arg QHHOJ_UID=<free id>` and change `ID` in the script). Let nginx read the data group: `usermod -aG qhhoj www-data` (`nginx` on nginx.org packages), then restart nginx; the image entrypoint (`deploy/container/entrypoint.sh`, `umask 0027`) keeps new files group-readable and setgid keeps the group, nginx reads `/media/` through that group (without it every `/media/` request is 403). Only `media` and `/srv/qhhoj` itself are group-readable (2750); `problem-data`, `pdf-cache`, `contest-data` and `user-data` are owner-only (2700), so nginx (in the group) cannot read hidden test data. The local judge `qhhoj-judge` reads `problem-data` through its own read ACL, which `install-host.sh` sets once that user exists: re-run it after creating `qhhoj-judge` ("Judge hosts" step 4), and after any restore or rsync into `problem-data` (it re-applies the ACLs); remote judges read `PROBLEM_DATA_ROOT` through the NFS read export (step "Problem data over NFS"). Never serve `problem-data` from an nginx location. For legacy rsync use `--chown=987:987 --chmod=D2700,F600`, then re-run `install-host.sh`. The CD user `deploy` gets `/usr/local/sbin/qhhoj-deploy-serve` as its login shell (step 6).
-3. `/etc/qhhoj/env` from `env.production.example` (mode 600; unquoted `KEY=value`, podman `--env-file` format); `ENCRYPTION_KEY`, `TOKEN_SECRET`, `SESSION_SECRET` by `openssl rand -hex 32` (the api refuses to boot without `SESSION_SECRET` of at least 32 bytes); `MONGO_URL` with the `qhhoj` user from `/root/qhhoj-secrets/mongo.env`; `REDIS_URL=redis://qhhoj:<password>@127.0.0.1:6380/0` (the `qhhoj` ACL user; the password is in the root-only secrets file on the host, never in this repo), `JUDGE_BRIDGE_PORT=9990`. Bridge TLS: `chown root:987 /etc/qhhoj/bridge-tls/key.pem && chmod 640` it ("Judge hosts" step 6 makes the pair).
-4. GHCR: CD logs in per deploy with the workflow's `GITHUB_TOKEN` (`qhhoj-deploy backend <tag> --token-stdin`), no token on the host. For a manual `qhhoj-deploy backend <tag>` without it: `podman login ghcr.io --authfile /etc/qhhoj/ghcr-auth.json` with a classic token limited to `read:packages` (fine-grained tokens cannot read GHCR), then `chmod 600` it.
-5. nginx: `deploy/nginx/qhhoj.conf` to `conf.d/` (on the shared host: the in-place block replacement in "History: 2026-10 cutover") with the `CHANGE` lines, `security-headers.conf` to `snippets/qhhoj-security-headers.conf`, `qhhoj-gate.conf` to `snippets/qhhoj-gate.conf`, `maintenance.html` to `/var/www/qhhoj-maintenance/` (`install-host.sh` does these); `cloudflare-origin.conf` to `conf.d/qhhoj-cloudflare-origin.conf` (`install-host.sh` does that too; see "Cloudflare origin gate"); `login-limit.conf` to `conf.d/10-qhhoj-login-limit.conf` (`install-host.sh`; the `qhhoj_login` zone that `qhhoj.conf`'s login location needs); `api-cache.conf` to `conf.d/20-qhhoj-api-cache.conf` (`install-host.sh`; the `$qhhoj_api_cache_control` map that `security-headers.conf` reads, so install it before reloading with the new snippet); `nginx -t && systemctl reload nginx`. TLS: reuse the site certificate (copy it from the old host if the host is new until DNS points here), then `certbot` on this host.
-6. CD access: `ssh-keygen -t ed25519 -N '' -f /root/deploy_key`, append the public key, forced to the dispatcher, to `/home/deploy/.ssh/authorized_keys`: `printf 'restrict,command="/usr/local/sbin/qhhoj-deploy-serve" %s\n' "$(cat /root/deploy_key.pub)" >> /home/deploy/.ssh/authorized_keys` (owner `deploy`, mode 600; `qhhoj-deploy-serve` allows only `sudo qhhoj-deploy ...` and a write-only rsync into `incoming/`, needs `/usr/bin/rrsync` from the `rsync` package, and logs refusals with tag `qhhoj-deploy-serve`; `/var/lib/qhhoj-deploy` is root-owned, only its `incoming/` is the deploy user's); in both GitHub repos create environment `production` with secrets `DEPLOY_HOST`, `DEPLOY_SSH_KEY` (the private key; then delete it from the host), `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan <host>`).
-7. First deploy: run the backend and frontend `deploy` workflows by hand (empty ref); until the nginx block swap the frontend deploy does a file check only (nginx does not serve v2 yet); `qhhoj-deploy status` shows both.
-8. Indexes: every backend deploy builds them with the new image before the restart (`.hint()` queries throw without them); a failed build (a unique index over duplicates, or an index whose options changed) fails the deploy and the previous version stays live. By hand: `MONGO_URL=... podman run --rm --network=host -e MONGO_URL -e APP=worker ghcr.io/qhhoj/backend-v2:<tag> indexes`.
-9. Migrations: after the indexes, every backend deploy runs the new image's pending one-off data migrations (`worker migrate`, recorded in the `migrations` collection, so each runs once) with the worker's env file and volume; a failure fails the deploy and the previous version stays live, and the next deploy resumes at the failed one. The worker refuses to start while any migration of its image is pending (it exits 1, and systemd gives up after 5 restarts). Both one-shot steps run as confined as the worker unit (read-only root, no capabilities, 5 GB) and under a 30-minute timeout (a timeout fails the deploy, previous version live). The helper runs `migrate` only on an image whose `org.qhhoj.deploy-steps` label lists it; an older image, which still runs its fixes at boot, skips it. The first deploy that runs it scans every problem's data directory and uploaded files once (the size backfill) before the restart, so it takes longer; an interrupted run records nothing and the next deploy runs it again. The deploy log shows a failure only by its error code or class; for the whole error run it by hand (`LOG_LEVEL=debug`): `podman run --rm --network=host --user 987:987 --read-only --cap-drop=all --security-opt=no-new-privileges --memory=5g --env-file /etc/qhhoj/env -e LOG_LEVEL=debug -e APP=worker -e NODE_ENV=production -v /srv/qhhoj:/srv/qhhoj ghcr.io/qhhoj/backend-v2:<tag> migrate`. Run that by hand too after a database restore older than a migration, before `systemctl start qhhoj.target`. Migrations recorded on production are deleted from the code: a restore older than 2026-11-15 needs `migrate` of an image released before 2026-11-19 first, then the current one. The step came with `qhhoj-deploy` of the release that added it: re-run `install-host.sh` (see the CD note) before deploying that release. This is mandatory: the helper of earlier releases skips the step, and its health check sees only the api, so the release would deploy "successfully" with the worker down.
+  The worker does not start while a migration is pending. A dump older than 2026-11-15 first needs `migrate` from an image
+  released before 2026-11-19.
+- **Session secret:** a new `SESSION_SECRET` ends every session. A new `ENCRYPTION_KEY` makes stored keys and 2FA secrets
+  unreadable.
 
 ## Smoke checks
 
-- `curl -fsS https://HOST/api/internal/site` returns JSON; `curl -I https://HOST/some/spa/route` returns 200 with the HTML shell.
-- `curl -N https://HOST/api/internal/events/...` as a logged-in user prints a heartbeat within 15 s without delay (proves unbuffered).
-- Log in, open a problem, submit a solution; a judge grades it; the verdict appears live (during the cutover review only once a judge was switched).
-- A statement PDF renders (worker + Chromium + pandoc); an uploaded image shows from `/media/`.
-- `ss -ltn | grep 9990` is open locally but unreachable from outside the judge machine (ufw); `systemctl status qhhoj-* redis-qhhoj.service` all active.
-- `curl -sI https://HOST/s/nonexistent` is 404 (not the SPA shell: proves the `/s/` location); an integration key from outside its `allowedCidrs` is refused on `/api/sync/v1/...`.
-- Registration works only after `mail.smtpUrl` is set (admin settings, `judge.change_settings`).
+- `curl -fsS https://qhhoj.com/api/internal/site` returns JSON, and any page address returns 200 with the HTML shell.
+- `curl -sI https://qhhoj.com/s/nonexistent` returns 404.
+- Submit a solution: the verdict appears without a reload. A statement PDF opens. An uploaded image shows.
+- `ss -ltn | grep 9990` shows the bridge, and the port is closed to every address that is not a judge.
 
-## Integration clients (sync API)
+## Cloudflare origin gate
 
-- `TRUST_PROXY` must be set behind nginx: each client's CIDR check and the failed-key lockout (20 bad `qhi_` keys in 10 minutes from one address answer 429 for every key from it) use `request.ip`; without it all clients share the proxy's address (the api logs a boot warning when active clients exist).
-- Staff reach the integration-client admin through `judge.manage_integration`; superusers bypass it.
-- A client's acting user must not be a superuser and must hold `judge.add_contest` and `judge.create_private_contest`; it may hold more than the key's creator, so use a dedicated account. Keys may carry `expiresAt`; each client gets 60 requests per minute.
-- nginx needs the `/s/` and `/api/sync/` locations from `deploy/nginx/qhhoj.conf`, plus its `robots.txt`, sitemap, legacy PDF/`/url/` redirects and the preview-bot `map`/`if` (the two `map` blocks sit in the http context above `server`).
+The site's server blocks close a connection (nginx status 444) that comes from neither Cloudflare nor loopback.
 
-## Polygon account
-
-- Create (or reuse) one Polygon account for QHHOJ; in Polygon, Settings -> API keys, create a key. In QHHOJ admin settings (`judge.change_settings`) set `polygon.apiKey` and `polygon.apiSecret` (both stored encrypted, never shown again; a key saved before 2026-10-11 stays readable and is sealed on the next save; after an `ENCRYPTION_KEY` change re-enter `polygon.apiKey`, until then Polygon answers `polygon_unauthorized`) and `polygon.accountName` (its login), then "test connection" (`POST /api/internal/polygon/test`). `polygon_clock_skew` means the server clock is off: check `timedatectl` / NTP.
-- Setters add `polygon.accountName` as a READ co-author of their problem, build a full package (with Linux tests) and paste the problem page link (`https://polygon.codeforces.com/p…/owner/name`) under "Import from Polygon" (anyone who may create the problem; syncing it later needs `judge.sync_polygon_problem`). The `p…` part is the permission: QHHOJ compares it with the `url` recorded in the newest package's problem.xml, so treat the link like a password. `polygon_link_refused` means not shared with the account or a wrong link; `polygon_no_package` means no READY package to check against.
-- The worker downloads packages from `https://polygon.codeforces.com/api/` (outbound HTTPS from the worker host) and checks auto-sync problems every 10 minutes, skipping problems of a running contest. Emptying the key or secret disconnects; linked problems keep their content. Every finished import and sync (manual or automatic, ok or failed with the step it stopped at) is listed under `GET /api/internal/polygon/syncs` and per problem under `GET /api/internal/problems/{code}/polygon/syncs`.
+- **Symptom of an old address list:** some visitors get an empty reply. Fetch `https://www.cloudflare.com/ips-v4` and
+  `/ips-v6`, then update both `/etc/nginx/conf.d/qhhoj-cloudflare-origin.conf` (and its source,
+  `nginx/cloudflare-origin.conf`) and `/etc/nginx/conf.d/00-cloudflare-real-ip.conf`.
+- **Turn it off:** remove the `if ($qhhoj_refuse_origin)` blocks from the site file, then `nginx -t && systemctl reload nginx`.
+- **Test from the host:** `curl -sk --resolve qhhoj.com:443:127.0.0.1 https://qhhoj.com/`.
 
 ## Security headers
 
-`security-headers.conf` (HSTS one year, no `includeSubDomains`, no preload) and the SPA's CSP in `qhhoj.conf`, which stays `Content-Security-Policy-Report-Only` and reports to `POST /api/internal/csp-report` (`report-uri` and `report-to`/`Reporting-Endpoints`; the api logs one `csp-violation` line per report, nothing is stored; read them with `journalctl -u <api unit> | grep csp-violation`). Its `script-src` hash is `index.html`'s inline pre-paint script; frontend-v2 CI fails while that hash is missing from `qhhoj.conf` on backend main, so a changed script lands its new hash here first (keep the old one until the frontend has deployed), then the block goes onto the host (`nginx -t && systemctl reload nginx`).
-- Before renaming it to an enforcing `Content-Security-Policy`: Cloudflare injects its own inline script into the page per request (`/cdn-cgi/challenge-platform/...`, JavaScript detections), which no static hash can cover. Check in a browser console whether an enforcing header blocks it; if it does, either turn JavaScript detections off for the zone or serve a per-request nonce, and check what that costs bot detection. Until then enforcing would only break Cloudflare's script, not the SPA.
+The page's Content-Security-Policy is `Report-Only`; `journalctl -u qhhoj-api | grep csp-violation` shows the reports. Its
+`script-src` hash belongs to the inline script in the frontend's `index.html`. A changed script needs its new hash here and
+on the host first; keep the old hash until the frontend is deployed.
 
-## Deploy notes
-
-- Stream caps per api process (fixed defaults, no env override): public submission feed 900 (was 1000), contest event-feed streams 100 (`contestFeedTotal`, new), contest streams 1500, notification streams 2000, total 5000. The caps add up to 4500, which leaves 500 slots for submission and ticket streams. Beyond a cap the api answers 429; with several api processes behind nginx each process counts on its own. A load balancer or monitoring that assumed 1000 feed streams per process needs the new numbers.
-- Release flow: every PR carries a changeset (`npm run changeset`; a pure CI/docs PR uses `npx changeset --empty`). A merge to `main` deploys nothing: `release.yml` opens or updates the "chore: version packages" PR (GitHub-signed, so Verified) with a token of the `qhhoj-release` App, so the PR's `pull_request` runs of `ci` and `changeset` start by themselves and report the required checks. The App needs the Pull requests (read and write) permission for this. Without it, `release.yml` uses `GITHUB_TOKEN` and dispatches `ci` and `changeset` on `changeset-release/main`; the PR's own `pull_request` runs then wait in the approval-required state and the merge queue refuses the PR ("3 of 3 required status checks are expected") until someone with write access clicks "Approve workflows to run" in the PR's merge box. Merging that PR (a version bump) makes `release.yml` tag `vX.Y.Z`, create the GitHub Release from the changelog and call `deploy.yml` for the tag. The image is pushed as `ghcr.io/qhhoj/backend-v2:vX.Y.Z` and `:sha-<12>`; its `org.opencontainers.image.source` label links the package to the repo.
-- CD: a release tag builds the image, pushes it to GHCR and deploys after CI passes (SSH as `deploy`, `sudo qhhoj-deploy`); Actions -> deploy -> Run workflow (from `main` only) deploys a release tag or a commit on `main`; anything else is refused (`force` deploys during a running contest, never without CI). Exit 75 = deferred (a contest ending within 24 h is running, or another deploy holds the lock; a long-running practice contest does not block): retry later; `qhhoj-deploy backend <tag> [--force]`, `qhhoj-deploy frontend <version>`, `qhhoj-deploy frontend-staging <version>` ("Staging frontend"), `qhhoj-deploy rollback backend|frontend|frontend-staging` (previous history entry), `qhhoj-deploy status` (live versions and history). A good deploy keeps two backend images and two frontend releases, the live one and the one `rollback` returns to (an image is about 2.3 GB; only `ghcr.io/qhhoj/backend-v2` tags are removed, other projects' images never), so a second rollback in a row finds its target gone and refuses with history unchanged. `frontend` copies the assets of the kept releases that are younger than 14 days into the new release without overwriting (open tabs on the previous build still fetch their old hashed chunks); a rollback switches to the older release as it was. This helper changes only after `install-host.sh` is re-run on the server. A failed health check rolls back by itself: after the restart the api must answer and `qhhoj-api`, `qhhoj-bridge` and `qhhoj-worker` must each be active, then stay active with no automatic restart for 30 s (a crash-looping unit is active for a few seconds at a time). A unit that dies more than about 30 s after it starts is not caught. Helpers before the migrations runner checked only the api. The helper scripts themselves (`qhhoj-deploy`, quadlets, sudoers) update only by re-running `install-host.sh` from a fresh copy of `deploy/`.
-- `SESSION_SECRET` (at least 32 bytes, `openssl rand -hex 32`) is required by the api; changing it ends every session. `SESSION_KEY_MIGRATION` is no longer read (production rebound its sessions on 2026-10-24); remove it from `/etc/qhhoj/env`.
-- Request bodies over a route's limit answer 413 with error code `payload_too_large` (it was `http_error`).
-
-### Polygon link index (once, before the deploy that adds `polygon_link_problem_unique`)
-
-Purged tombstones keep their old `polygonLink`; clear them so the unique index is not blocked by them: `db.problems.updateMany({ purgedAt: { $exists: true }, 'polygonLink.problemId': { $exists: true } }, { $set: { polygonLink: null } })`. The deploy's index build fails (and the deploy with it) if two live problems share a `polygonLink.problemId`: find them with an aggregation on that field and unlink one. After the new index exists, drop the old one: `db.problems.dropIndex('polygonLink.problemId_1')`.
-
-### Manual content jobs (`rehost-hackmd-images`, `rerender-content`)
-
-Run by hand, never by the deploy. The default is a dry run: it writes nothing and prints how many rows change, how many differ by more than whitespace, and the first 10 of them. The dry run of `rehost-hackmd-images` downloads images from hackmd.io (outbound requests), but stores nothing. `--apply` needs `--backup <file>` under `/srv/qhhoj` (the only writable path); the file holds `{collection, id, before, after}` per row, owner-readable only. A restore may put `before` back only on a row that still holds `after`. `rehost-hackmd-images` rewrites only the image URL, in the Markdown and in the stored HTML; it never re-renders. Add `--include-imgur` to take imgur images too.
-
-```
-RUN='podman run --rm --network=host --user 987:987 --read-only --cap-drop=all --security-opt=no-new-privileges --memory=5g --env-file /etc/qhhoj/env -e APP=worker -e NODE_ENV=production -v /srv/qhhoj:/srv/qhhoj ghcr.io/qhhoj/backend-v2:<tag>'
-$RUN rehost-hackmd-images                  # dry run
-$RUN rehost-hackmd-images --apply --backup /srv/qhhoj/backups/rehost-$(date +%F).jsonl
-$RUN rerender-content                      # dry run
-$RUN rerender-content --apply --backup /srv/qhhoj/backups/rerender-$(date +%F).jsonl
-```
-
-## Backups
-
-`backup/`: `qhhoj-backup` (installed to `/usr/local/sbin` with `qhhoj-backup-lib.sh`, which it sources), run nightly at 03:30 Asia/Ho_Chi_Minh by `qhhoj-backup.timer`; `restore-test.sh` (installed as `qhhoj-backup-restore-test`); `backup.env.example`. restic: encrypted, deduplicated, incremental, zstd-compressed (repository format 2). No daemon: a oneshot unit capped at one CPU and 2 GiB, at idle priority, because the site and the local judge share the host.
-
-- LOCAL repository (`LOCAL_REPO`, `/backup/restic`): the database only. The disk cannot hold a second copy of `problem-data`; a run is refused (and fails) when its filesystem has less than `LOCAL_MIN_FREE_GB` (3) free.
-- OFFSITE repository (`OFFSITE_REPO`, any restic backend: `s3:`, `b2:`, `sftp:`, `rclone:`): the database and `DATA_PATHS` (`problem-data`, `media`, `contest-data`, `user-data`). Unset, the files have no backup and every run says so in the journal.
-- PULL copy ("Pull copy (owner laptop)" below): the owner's laptop pulls the database and the same four trees into its own restic repository at 04:30; the host holds no credential that reaches it.
-- The database is one `mongodump --archive --oplog` (point in time, uncompressed so restic deduplicates night to night) streamed into `restic backup --stdin`, tagged `qhhoj-db` (+ `oplog`); a failed dump fails the run and its partial snapshot is forgotten. Files are tagged `qhhoj-files`. `pdf-cache` is a cache; Redis holds no durable state (queue truth is Mongo).
-- Retention per repository and tag: 7 daily, 4 weekly, 6 monthly, pruned nightly. A failed night's partial snapshot that cannot be forgotten is listed in `/var/lib/qhhoj-backup/stranded-snapshots` (the unit's `StateDirectory`); every run retries the forget first, and retention stays off that repository (the run fails) until it is gone. About weekly (6.5 days after the last one) `restic check --read-data-subset 5%` (offsite: about 1 GB downloaded a week, mind the backend's egress price).
-- Failure: the unit ends `failed` (`systemctl --failed`, `journalctl -u qhhoj-backup`), a run still going after 12 h (`TimeoutStartSec`, a stalled backend) too; with `HEALTHCHECK_URL` set (healthchecks.io or alike) it is pinged at start, success and `/fail`, and a missed night alerts too.
-- Env in a subshell: the commands below load `/etc/qhhoj/backup.env` inside `( ... )` or a child shell, so `RESTIC_PASSWORD`, `MONGO_BACKUP_PASSWORD` and the backend keys do not stay exported in the root session.
-- Secrets: keep `/etc/qhhoj/env` (at least `ENCRYPTION_KEY`, `TOKEN_SECRET`) and `RESTIC_PASSWORD` in an offline secret store, separate from the backups: encrypted settings and 2FA secrets in a dump are useless without the same `ENCRYPTION_KEY`, and no snapshot opens without `RESTIC_PASSWORD`.
-
-### Install (once, as root)
-
-1. `apt install restic` (Ubuntu 24.04: 0.16.4); `mongodump --version` must be 100.3 or newer (`--config` with `uri` and `password`).
-2. A read-only backup user. The built-in role `backup` reads every database and the oplog, which `--oplog` needs (the app user `qhhoj` cannot): `mongosh "mongodb://admin@127.0.0.1:27017/?authSource=admin&replicaSet=rs0"` (password in `/root/qhhoj-secrets/mongo.env`), then `db.getSiblingDB('admin').createUser({ user: 'qhhoj-backup', pwd: passwordPrompt(), roles: [{ role: 'backup', db: 'admin' }] })`; add its password to `/root/qhhoj-secrets/mongo.env`.
-3. Files: re-run `install-host.sh` from a fresh copy of `deploy/`, or only `install -m 755 backup/qhhoj-backup /usr/local/sbin/qhhoj-backup && install -m 644 backup/qhhoj-backup-lib.sh /usr/local/sbin/qhhoj-backup-lib.sh && install -m 755 backup/restore-test.sh /usr/local/sbin/qhhoj-backup-restore-test && install -m 644 backup/qhhoj-backup.service backup/qhhoj-backup.timer /etc/systemd/system/ && systemctl daemon-reload`.
-4. `install -m 600 -o root -g root backup/backup.env.example /etc/qhhoj/backup.env` and fill it: `RESTIC_PASSWORD` (`openssl rand -base64 32`), `MONGO_BACKUP_PASSWORD`, `OFFSITE_REPO` and its backend credentials. An `sftp:` repository: `ssh` once as root to the target to accept its host key (the unit sees `/root` read-only and cannot write `known_hosts`).
-5. `( set -a; . /etc/qhhoj/backup.env; set +a; case "$RESTIC_PASSWORD" in '' | CHANGE) echo 'set RESTIC_PASSWORD first' >&2; exit 64 ;; esac; restic init -r "$LOCAL_REPO" && if [ -n "$OFFSITE_REPO" ]; then restic init -r "$OFFSITE_REPO"; fi )`: it refuses to encrypt a repository with the example's published `CHANGE` (both scripts refuse it too).
-6. First run by hand: `systemctl start qhhoj-backup.service` (it blocks until done; the first offsite run uploads all of `problem-data`), then `journalctl -u qhhoj-backup -n 50` ends with `qhhoj-backup: done`.
-7. `qhhoj-backup-restore-test` (and `qhhoj-backup-restore-test offsite`) ends with `restore-test: ok`.
-8. `systemctl enable --now qhhoj-backup.timer`; `systemctl list-timers qhhoj-backup.timer` shows the next 03:30 run.
-
-### Check and list
-
-- Monthly, right after a night's run: `qhhoj-backup-restore-test [local|offsite]` restores the newest database snapshot into a throwaway `mongod` (unix sockets only, under `RESTORE_TEST_DIR`, 0.25 GiB cache, removed afterwards; refused unless the archive's size plus `RESTORE_TEST_MIN_FREE_GB` (1) is free) and compares each collection's count with the live database (`RESTORE_TEST_TOLERANCE_PCT`, at least 10 documents; a missing collection fails).
-- Snapshots: `( set -a; . /etc/qhhoj/backup.env; set +a; restic -r "$LOCAL_REPO" snapshots --tag qhhoj-db )` (offsite: `-r "$OFFSITE_REPO"`, `--tag qhhoj-files` for files); `restic -r ... ls <id>` lists a files snapshot.
-- The throwaway `mongod` (here and in Restore) runs without auth with a full copy of the database, `admin.system.users` included, so it opens no TCP port: it listens only on unix sockets inside its 0700 scratch directory, which only root can reach. Keep those runs short and attended anyway.
-
-### Restore the database
-
-Always into a scratch `mongod` first, then copy only the `qhhoj` database into the live one (the archive is the whole instance, admin users included, and `mongorestore` refuses namespace filters with `--oplogReplay`). Run the steps in a child shell that holds the env and `exit` it after step 5: `bash -c 'set -a; . /etc/qhhoj/backup.env; set +a; exec bash -i'`.
-
-1. Scratch, on unix sockets only (no TCP port: the copy has no auth): `install -d -m 700 /backup/restore/db && mongod --dbpath /backup/restore/db --bind_ip /backup/restore/mongod.sock --unixSocketPrefix /backup/restore --wiredTigerCacheSizeGB 0.5 --fork --logpath /backup/restore/mongod.log`, then `S=mongodb://%2Fbackup%2Frestore%2Fmongod.sock/`.
-2. `restic -r "$LOCAL_REPO" dump --tag qhhoj-db latest /qhhoj-mongo.archive | mongorestore --uri "$S" --archive --drop --oplogReplay` (a snapshot id instead of `--tag qhhoj-db latest` for an older night; no `--oplogReplay` for a snapshot without the `oplog` tag).
-3. Check it in `mongosh "${S}qhhoj"` (counts, the newest submission).
-4. `systemctl stop qhhoj.target`, then `mongodump --uri "$S" --db qhhoj --archive | mongorestore --config <(printf "uri: '%s'\n" "$(sed -n 's/^MONGO_URL=//p' /etc/qhhoj/env)") --archive --drop --nsInclude 'qhhoj.*'` (the app user; the URL stays out of argv, but a failed connection prints it, password included, to the terminal), then `worker migrate` by hand (step 9 of the install; the worker refuses to start while the restored database lacks a migration of the live image), `systemctl start qhhoj.target`.
-5. `mongod --dbpath /backup/restore/db --shutdown && rm -rf /backup/restore`.
-
-### Restore files (offsite)
-
-In the env child shell from Restore the database (`exit` it when done).
-
-- Part of a tree, e.g. one problem: `restic -r "$OFFSITE_REPO" restore latest --tag qhhoj-files --target /backup/restore-files --include /srv/qhhoj/problem-data/<code>`, check it, then `rsync -a --chown=987:987 /backup/restore-files/srv/qhhoj/problem-data/<code>/ /srv/qhhoj/problem-data/<code>/` and remove `/backup/restore-files`.
-- A whole tree goes back in place (the disk has no room for a second copy of `problem-data`): `restic -r "$OFFSITE_REPO" restore latest --tag qhhoj-files --target / --include /srv/qhhoj/problem-data`. It overwrites the files the snapshot has and leaves newer ones; owners and modes come back as saved (987, 2700); then re-run `install-host.sh` to re-apply the read ACLs.
-
-### Pull copy (owner laptop)
-
-`backup/pull/`: the owner's Ubuntu laptop pulls a copy nightly at 04:30 Asia/Ho_Chi_Minh (after the host's 03:30 run) into `~/qhhoj-backups/restic`: the database (`ssh qhhoj-pull@host dump | restic backup --stdin`, tags `qhhoj-db`, `oplog`) and `problem-data`, `media`, `contest-data`, `user-data` (rsync `--delete` into `~/qhhoj-backups/mirror`, then `restic backup` of it, tag `qhhoj-files`; restic history keeps what a later night deleted). Retention 14 daily, 8 weekly, 12 monthly, prune, an about weekly sampled `restic check`; a failed dump forgets its partial snapshot as on the host.
-
-Security model:
-- The laptop connects out; the host holds no key, password or token for the laptop, so a compromised host cannot reach, change or delete the laptop's copies.
-- The laptop's key logs in as `qhhoj-pull` and can only run `qhhoj-pull-serve`: a dump as the read-only `qhhoj-backup` user, `rrsync -ro` of the four trees, or `ping` (a no-op reachability probe); anything else is refused (exit 1) and logged (`journalctl -t qhhoj-pull-serve`).
-- A stolen laptop key reads what the backup reads and nothing more, and writes nothing; revoke it by deleting its `authorized_keys` line. The repository is encrypted with a password that exists only on the laptop and offline.
-
-The pull user gets its own root-owned copy of the two `MONGO_BACKUP_*` lines (`/etc/qhhoj-pull/mongo.env`, `root:qhhoj-pull` 640) instead of a sudo helper that reads `backup.env`: it already receives the whole database through `dump`, so the copy grants nothing more, while a sudo rule would add a root entry point and expose `RESTIC_PASSWORD`. A rotated `qhhoj-backup` password goes into both files.
-
-Laptop, as the owner, in a checkout of this repository (key first: the host step needs the public key):
-
-1. `sudo apt install restic rsync` (restic >= 0.16) and `ssh-keygen -t ed25519 -N '' -C "qhhoj-pull@$(hostname)" -f ~/.ssh/qhhoj-pull`; copy `~/.ssh/qhhoj-pull.pub` to the host.
-
-Host, as root (files from a fresh copy of `deploy/`: `install-host.sh` installs `qhhoj-pull-serve` and `qhhoj-backup-lib.sh` to `/usr/local/sbin`):
-
-2. `test -x /usr/bin/rrsync && python3 --version` (Ubuntu 24.04's `rsync` ships `rrsync`).
-3. The user, with a root-owned home and `.ssh` so it cannot add itself another key: `useradd --system --no-create-home --home-dir /var/lib/qhhoj-pull --shell /bin/sh --groups qhhoj qhhoj-pull` (sshd runs a forced command through the login shell, so not `nologin`; the locked password only blocks password logins), `install -d -m 755 -o root -g root /var/lib/qhhoj-pull /var/lib/qhhoj-pull/.ssh`.
-4. The key, forced to the dispatcher: `printf 'restrict,command="/usr/local/sbin/qhhoj-pull-serve" %s\n' "$(cat /root/qhhoj-pull.pub)" > /var/lib/qhhoj-pull/.ssh/authorized_keys && chmod 644 /var/lib/qhhoj-pull/.ssh/authorized_keys`. With a fixed laptop address add `from="<ip>",` after `restrict,`. If `sshd -T | grep -Ei '^allow(users|groups)'` prints a list, add `qhhoj-pull` to it and `systemctl reload ssh`.
-5. Credentials: `install -d -m 750 -o root -g qhhoj-pull /etc/qhhoj-pull && grep -E '^MONGO_BACKUP_(URL|PASSWORD)=' /etc/qhhoj/backup.env > /etc/qhhoj-pull/mongo.env && chown root:qhhoj-pull /etc/qhhoj-pull/mongo.env && chmod 640 /etc/qhhoj-pull/mongo.env`.
-6. Read access: `media` is 2750 and read through the group; `problem-data`, `contest-data` and `user-data` are owner-only (2700, kept closed to nginx), so give the pull user alone a read ACL: `apt install acl`, then `setfacl -R -m u:qhhoj-pull:rX -m d:u:qhhoj-pull:rX /srv/qhhoj/problem-data /srv/qhhoj/contest-data /srv/qhhoj/user-data`. Every later `install-host.sh` run re-applies it (its `install -d -m 2700` resets the mode, which masks the ACL entry) and stops if `setfacl` is missing. Check: `sudo -u qhhoj-pull find /srv/qhhoj/problem-data /srv/qhhoj/media /srv/qhhoj/contest-data /srv/qhhoj/user-data ! -readable | head` prints nothing.
-
-Laptop again:
-
-7. `install -d -m 700 ~/.config/qhhoj-backup ~/qhhoj-backups && install -m 600 deploy/backup/pull/pull.env.example ~/.config/qhhoj-backup/pull.env` (edit `SERVER` if needed); `( umask 077; openssl rand -base64 32 > ~/.config/qhhoj-backup/restic-password )` and keep a copy offline; `restic init -r ~/qhhoj-backups/restic --password-file ~/.config/qhhoj-backup/restic-password`.
-8. `install -D -m 755 deploy/backup/pull/qhhoj-pull ~/.local/bin/qhhoj-pull && install -m 644 deploy/backup/qhhoj-backup-lib.sh ~/.local/bin/qhhoj-backup-lib.sh && install -D -m 644 -t ~/.config/systemd/user deploy/backup/pull/qhhoj-pull.service deploy/backup/pull/qhhoj-pull.timer && systemctl --user daemon-reload`.
-9. Host key: `ssh-keyscan -t ed25519 <host> >> ~/.ssh/known_hosts` and compare its fingerprint (`ssh-keygen -lf`) with the host's `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` (the run uses `BatchMode` and never asks).
-10. First run by hand (copies all of `problem-data`): `systemctl --user start qhhoj-pull.service`, then `journalctl --user -u qhhoj-pull -n 30` ends with `qhhoj-pull: done`; on the host `journalctl -t qhhoj-pull-serve` shows `dump` and `rsync ...`.
-11. `systemctl --user enable --now qhhoj-pull.timer` and `sudo loginctl enable-linger "$USER"` (the user manager, and so the timer, runs without a login session); `systemctl --user list-timers qhhoj-pull.timer`.
-
-Failure shows as `systemctl --user --failed` and in `journalctl --user -u qhhoj-pull`, with a desktop notification (`notify-send`) when a session is open. Asleep or offline at 04:30: the timer runs at the next wake (`Persistent`); a host the first `ping` cannot reach (or log in to: the journal keeps ssh's reason) exits 75, changes nothing, and the unit retries every 10 min, 4 starts in 2 h, then stays failed; it notifies only when the last good pull (`~/.local/state/qhhoj-pull/last-success`) is over 36 h old. A link lost after that is a failed step (exit 1). Below `MIN_FREE_GB` (20) free the run is refused.
-
-Restore from the laptop (`export RESTIC_REPOSITORY=~/qhhoj-backups/restic RESTIC_PASSWORD_FILE=~/.config/qhhoj-backup/restic-password`):
-
-- Database: `restic snapshots --tag qhhoj-db`; check the archive in a scratch `mongod` on the laptop (the `mongodb-org` package, or a `mongod` binary such as `~/.cache/mongodb-binaries/mongod-x64-ubuntu-8.0.4` plus `mongodb-database-tools`): `mkdir -p ~/qhhoj-restore/db && mongod --dbpath ~/qhhoj-restore/db --port 27999 --bind_ip 127.0.0.1 --fork --logpath ~/qhhoj-restore/mongod.log`, `restic dump --tag qhhoj-db latest /qhhoj-mongo.archive | mongorestore --port 27999 --archive --drop --oplogReplay`, look in `mongosh --port 27999 qhhoj`, then `mongod --dbpath ~/qhhoj-restore/db --shutdown`. To put it back: `restic dump --tag qhhoj-db latest /qhhoj-mongo.archive > qhhoj-mongo.archive`, follow "Restore the database" on the host, `scp` the file into `/backup/restore/` after its step 1, and in step 2 pipe `cat /backup/restore/qhhoj-mongo.archive |` in place of `restic ... dump ... |`.
-- Files: snapshot paths are the laptop's mirror (`$HOME/qhhoj-backups/mirror/<tree>`), and owners are the laptop user's. One problem: `restic restore latest --tag qhhoj-files --target ~/qhhoj-restore --include "$HOME/qhhoj-backups/mirror/problem-data/<code>"`, then `rsync -a --chown=987:987 --chmod=D2700,F600 ~/qhhoj-restore$HOME/qhhoj-backups/mirror/problem-data/<code>/ root@<host>:/srv/qhhoj/problem-data/<code>/` (`contest-data`, `user-data` the same), then re-run `install-host.sh` on the host (read ACLs). The newest night needs no restic: the mirror itself is that copy.
-
-## Staging frontend
-
-`https://staging.qhhoj.com` serves the frontend-v2 `staging` branch against the production api and the production data. Anything done there (a submission, an edit, a rejudge) is real. It is public, but every response has `X-Robots-Tag: noindex, nofollow` and `/robots.txt` is `Disallow: /`. Files: `nginx/qhhoj-staging.conf` (generated from `qhhoj.conf` by `nginx/make-staging.sh`: regenerate it after every `qhhoj.conf` change), `nginx/staging-headers.conf`, `qhhoj-deploy frontend-staging`. Each push to `staging` deploys it (frontend-v2 `deploy.yml`, target `frontend-staging`); `main` still deploys qhhoj.com.
-
-Install (once; step 1 and step 6 need the owner):
-1. **Owner, Cloudflare DNS:** add an `A` record `staging` with the production host's address (the same as `qhhoj.com`), **proxied** (orange cloud). The origin gate refuses anything that does not come through Cloudflare.
-2. Certificate in `/etc/letsencrypt/live/staging.qhhoj.com/`: issue it the way the `qhhoj.com` one renews (`grep authenticator /etc/letsencrypt/renewal/qhhoj.com.conf`), e.g. `certbot certonly --nginx -d staging.qhhoj.com`. If Cloudflare's "Always Use HTTPS" stops the http-01 check, use DNS-01: `certbot certonly --manual --preferred-challenges dns -d staging.qhhoj.com` (the owner adds the TXT record), and plan its renewal.
-3. First check the production key: `grep qhhoj-deploy-serve /home/deploy/.ssh/authorized_keys` must show its forced command as exactly `command="/usr/local/sbin/qhhoj-deploy-serve"`. Fix the line before you go on: the new dispatcher refuses every command for a key with any other forced-command text, and backend and frontend CD would stop. Then copy the new `deploy/` to the host and run `bash install-host.sh`: it installs the `qhhoj-deploy` that knows `frontend-staging`, the `qhhoj-deploy-serve` that knows `--staging-only`, `/etc/nginx/snippets/qhhoj-staging-headers.conf` and `/var/www/qhhoj-staging/releases`.
-4. nginx: `install -m 644 deploy/nginx/qhhoj-staging.conf /etc/nginx/conf.d/zz-qhhoj-staging.conf`, then `nginx -t && systemctl reload nginx`. With no `default_server`, nginx uses the first server loaded on an address as the default for a Host that matches no `server_name`. The `zz-` name loads it after `qhhoj.conf` in `conf.d`, but `sites-enabled/*` loads after `conf.d/*`, so staging stays out of the default only on an address that `qhhoj.conf` (or an earlier `conf.d` file) also listens on. Check before and after the install: `curl -sk --resolve x.invalid:443:127.0.0.1 https://x.invalid/ | head -c 300` and `curl -sk --resolve 'x.invalid:443:[::1]' https://x.invalid/ | head -c 300` must each return the same page both times (`nginx -T` does not show a default that nginx picks without the keyword). The file holds server blocks only: it uses the `qhhoj_api` upstream and the `$qhhoj_media_csp` and `$qhhoj_preview_path` maps of the live `qhhoj.conf`. If `nginx -t` says one is unknown, the live file names it differently: fix the staging copy, never define a second one.
-5. `/etc/qhhoj/env`: add `EXTRA_ORIGINS=https://staging.qhhoj.com` (the api accepts cookie requests and WebAuthn from that exact origin; needs a backend release with `EXTRA_ORIGINS`, an older api ignores it and refuses staging writes with `csrf_failed`) and `STAGING_SITE_URL=https://staging.qhhoj.com` (only `qhhoj-deploy` reads it, for the staging health check). Then `systemctl restart qhhoj-api` (only the api reads `EXTRA_ORIGINS`; a bad value stops the api at boot, so check `systemctl status qhhoj-api` right after).
-6. Staging deploy key, only after step 3 (an older `qhhoj-deploy-serve` ignores `--staging-only` and would give this key full rights; never the production key: a workflow on the `staging` branch must not deploy qhhoj.com or the backend). `ssh-keygen -t ed25519 -N '' -C qhhoj-deploy-staging -f /root/deploy_staging_key`, then `printf 'restrict,command="/usr/local/sbin/qhhoj-deploy-serve --staging-only" %s\n' "$(cat /root/deploy_staging_key.pub)" >> /home/deploy/.ssh/authorized_keys`. With `--staging-only` the dispatcher allows only `sudo qhhoj-deploy frontend-staging <version>`, `sudo qhhoj-deploy rollback frontend-staging` and an upload of `frontend-staging-dist-<version>.tar.gz[.sha256]` (received in a private directory, at most 256 MiB per file, moved into `incoming/` by name and logged; any other name refuses the whole upload). Staging deploys take their own lock (`/run/qhhoj-deploy-staging.lock`), so they never delay a production deploy or rollback, and a frontend tarball that unpacks to more than 512 MiB is refused. **Owner, GitHub:** in frontend-v2 create the environment `staging` (deployment branches: `staging` only) with secrets `DEPLOY_HOST`, `DEPLOY_KNOWN_HOSTS` (as `production`) and `DEPLOY_SSH_KEY` = `/root/deploy_staging_key` (then delete it from the host). Check: `ssh -i /root/deploy_staging_key deploy@localhost sudo /usr/local/sbin/qhhoj-deploy status` prints `qhhoj-deploy-serve: refused`. Revoke: delete that `authorized_keys` line. Review bar: the staging build runs on real accounts and is trusted by passkeys (WebAuthn accepts its origin), so a PR to `staging` gets the same review as one to `main`.
-7. First deploy: Actions -> deploy -> Run workflow with target `staging` (or push to `staging`). Check: `curl -sI https://staging.qhhoj.com/ | grep -i x-robots-tag`, `curl -s https://staging.qhhoj.com/robots.txt`, log in on staging (a session cookie is per host, so a qhhoj.com login does not carry over), `qhhoj-deploy status` shows `frontend-staging`.
-
-Limits: OAuth (Google, GitHub, ...) login always returns to `qhhoj.com`, because the providers know only the `SITE_URL` callback; use a password or a passkey on staging. Links in mails (activation, password reset), feeds, PDFs, sitemaps and link previews point to `qhhoj.com`. Passkeys work on both hosts (the WebAuthn rpID stays `qhhoj.com`, a parent of the staging host).
-Rollback: `qhhoj-deploy rollback frontend-staging`. Remove staging: delete `/etc/nginx/conf.d/zz-qhhoj-staging.conf` and reload nginx, delete the staging key's `authorized_keys` line, remove `EXTRA_ORIGINS` and restart `qhhoj-api`, then delete the DNS record.
-
-## Rollback
-
-A bad release is undone at the deploy level; the old-site rollback of the cutover is in "History: 2026-10 cutover".
-
-- Deploy level (any time): `qhhoj-deploy rollback backend` or `rollback frontend`; `qhhoj-deploy status` shows the live versions. Releases are re-tagged images, so this is seconds.
-- A bad judge-v2 release alone is not a site rollback: point `/opt/qhhoj-judge/current` at the previous release and restart (Judge connection).
-
-## Judge hosts
-
-The step-by-step guide for whoever deploys a judge machine is judge-v2 `DEPLOY.md` (shipped in the release tarball; remote judges reach this host over WireGuard, `10.77.0.0/24`). This section is the reference it follows. Dedicated Ubuntu 24.04 hosts, nothing else on them. Per host, as root:
-
-1. Kernel and boot: cgroups v2 is the default on 24.04 (`/sys/fs/cgroup/cgroup.controllers` exists). Turn SMT off (`echo off > /sys/devices/system/cpu/smt/control` and `nosmt` in `GRUB_CMDLINE_LINUX`, `update-grub`), swap off (`swapoff -a`, remove the swap line from `/etc/fstab`), `sysctl -w kernel.randomize_va_space=2`, `kernel.apparmor_restrict_unprivileged_userns=1` and `kernel.core_pattern=core` (persist all three in `/etc/sysctl.d/90-qhhoj-judge.conf`), `apt install unattended-upgrades chrony linux-tools-common linux-tools-$(uname -r)`. Timing stability, persisted by a oneshot unit:
-   ```ini
-   # /etc/systemd/system/qhhoj-judge-tuning.service
-   [Unit]
-   Description=Judge host CPU and memory tuning (THP off, performance governor, boost off)
-   Before=qhhoj-judge.service isolate.service
-   [Service]
-   Type=oneshot
-   RemainAfterExit=yes
-   ExecStart=/bin/sh -c 'echo never > /sys/kernel/mm/transparent_hugepage/enabled; echo never > /sys/kernel/mm/transparent_hugepage/defrag; echo 0 > /sys/kernel/mm/transparent_hugepage/khugepaged/defrag'
-   ExecStart=/usr/bin/cpupower frequency-set -g performance
-   ExecStart=/bin/sh -c 'if [ -w /sys/devices/system/cpu/cpufreq/boost ]; then echo 0 > /sys/devices/system/cpu/cpufreq/boost; fi; if [ -w /sys/devices/system/cpu/intel_pstate/no_turbo ]; then echo 1 > /sys/devices/system/cpu/intel_pstate/no_turbo; fi'
-   [Install]
-   WantedBy=multi-user.target
-   ```
-   `systemctl daemon-reload && systemctl enable --now qhhoj-judge-tuning.service`.
-   **Accepted waiver:** `isolate-check-environment` reports ASLR (`kernel.randomize_va_space=2`) as a problem; the spec (§6) requires ASLR = 2, so that one check is waived. Every other check it reports as `FAIL`, `CAUTION` or `WARNING` (THP and khugepaged defrag, governor, boost, `core_pattern`, swap, SMT) must be fixed; `check-host.sh` enforces exactly this.
-2. isolate 2.6: `apt install build-essential libcap-dev libseccomp-dev libsystemd-dev pkg-config git`; `git clone --depth 1 --branch v2.6 https://github.com/ioi/isolate /usr/local/src/isolate && cd /usr/local/src/isolate && make isolate isolate-cg-keeper && make install`; `cp systemd/isolate.service systemd/isolate.slice /etc/systemd/system/ && systemctl daemon-reload && systemctl enable --now isolate.service`. In `/usr/local/etc/isolate` keep `box_root = /var/local/lib/isolate` (local disk, never NFS) and `cg_root = auto:/run/isolate/cgroup`. The box count must be at least `box_base + 2 × slots`: with the shipped `subid_user = isolate` it is the smaller of that user's `/etc/subuid` and `/etc/subgid` blocks (`useradd --system isolate` and `usermod --add-subuids 200000-265535 --add-subgids 200000-265535 isolate`), otherwise `num_boxes`. `isolate-check-environment` must be clean except the ASLR check (step 1's waiver). `/usr/local/bin/isolate` must stay `root`-owned and setuid (`4755`).
-3. Compilers: `apt install gcc g++ clang fp-compiler python3 pypy3 default-jdk-headless ruby gdc lua5.4 gnat binutils`; Kotlin 2.1.21 from its GitHub release unzipped into `/usr/local/lib` (the judge runs `/usr/local/lib/kotlinc/bin/kotlinc`; judge-v2 `DEPLOY.md` step 3 has the pinned checksum); SCRATCH: `packaging/install-scratch-run.sh` from the judge-v2 release (only if the Scratch conformance gate passed). GAS32 is not offered: isolate 2.6's seccomp filter kills 32-bit binaries.
-4. User and directories: `useradd --system --no-create-home --shell /usr/sbin/nologin qhhoj-judge`; `install -d -m 0755 /opt/qhhoj-judge/releases /etc/qhhoj-judge /srv/qhhoj/problem-data`.
-5. Problem data over NFS (read-only). On the site host: `apt install nfs-kernel-server`; `/etc/exports`: `/srv/qhhoj/problem-data <judge-ip>(ro,all_squash,anonuid=987,anongid=987,no_subtree_check,sec=sys)` (one line per judge host), `exportfs -ra`; allow TCP 2049 from judge hosts only. On the judge host: `apt install nfs-common`; `/etc/fstab`: `<site-private-ip>:/srv/qhhoj/problem-data /srv/qhhoj/problem-data nfs4 ro,nosuid,nodev,noexec,hard,vers=4.2,actimeo=1,_netdev 0 0`; `mount -a`. `actimeo=1` keeps `.data-version` fresh (the judge waits only 10 s for a newer stamp). `sec=sys` trusts the client's IP and uid: use it only on the private LAN between the site host and judge hosts; a judge outside that LAN needs a WireGuard tunnel (export to its tunnel address) or `sec=krb5p`.
-6. TLS (once, on an offline machine or the site host, files kept with the env secrets):
-   `openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 -subj "/CN=QHHOJ judge CA" -keyout judge-ca.key -out judge-ca.pem`;
-   `openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=bridge.qhhoj.internal" -keyout bridge.key -out bridge.csr`;
-   `openssl x509 -req -in bridge.csr -CA judge-ca.pem -CAkey judge-ca.key -CAcreateserial -days 825 -extfile <(printf "subjectAltName=DNS:bridge.qhhoj.internal,IP:<bridge-private-ip>\nextendedKeyUsage=serverAuth") -out bridge.pem`.
-   Site host: `install -d -m 0750 -o root -g 987 /etc/qhhoj/bridge-tls`, `install -m 0644 -o root -g root bridge.pem /etc/qhhoj/bridge-tls/cert.pem` and `install -m 0640 -o root -g 987 bridge.key /etc/qhhoj/bridge-tls/key.pem` (the bridge container runs as uid/gid 987, `deploy/quadlet/qhhoj-bridge.container`); `JUDGE_BRIDGE_TLS_CERT` and `JUDGE_BRIDGE_TLS_KEY` in `/etc/qhhoj/env` point at them (`deploy/env.production.example`). Judge hosts: `install -m 0644 judge-ca.pem /etc/qhhoj-judge/bridge-ca.pem` and resolve `bridge.qhhoj.internal` to the bridge's private address (`/etc/hosts`). `judge-ca.key` never leaves the offline store. Renew the bridge certificate before its 825 days end (same CA, no judge change): install the new pair as above, then `systemctl restart qhhoj-bridge` (the bridge reads the certificate only at boot; judges reconnect and resume their runs within the 30 s grace).
-7. Judge key: in the admin UI create the judge; the key is shown once. `install -m 0400 -o root -g root /dev/stdin /etc/qhhoj-judge/key` and paste it. Rotation later: rotate in the UI (the judge is disconnected), replace the file, `systemctl restart qhhoj-judge`.
-8. Install the release: `tar -xzf qhhoj-judge-<ver>.tar.gz -C /opt/qhhoj-judge/releases/ && mv /opt/qhhoj-judge/releases/qhhoj-judge-<ver> /opt/qhhoj-judge/releases/<ver>`; `(cd /opt/qhhoj-judge/releases/<ver> && sha256sum -c SHA256SUMS)`; `ln -sfn releases/<ver> /opt/qhhoj-judge/current`. Config: copy `/opt/qhhoj-judge/current/packaging/config.example.toml` to `/etc/qhhoj-judge/config.toml`, set `name` (the admin UI name), `bridge_url = "https://bridge.qhhoj.internal:9990"`, `[tls] server_name`, and leave `slots`/`cores` unset unless the host shares cores. Unit: `cp /opt/qhhoj-judge/current/packaging/qhhoj-judge.service /etc/systemd/system/ && systemctl daemon-reload`; enable it in step 10, once the host checks pass.
-9. Firewall: `cp /opt/qhhoj-judge/current/packaging/nftables-judge.conf /etc/nftables.conf`, fill the addresses, `nft -c -f /etc/nftables.conf && nft -f /etc/nftables.conf && systemctl enable nftables` (load it explicitly: `enable --now` does not reload a running `nftables.service`), then `nft list chain inet filter output | grep 'policy drop'`. Egress only to the bridge port, NFS (2049) on the site host, DNS, NTP and the apt mirror; ingress only SSH from the admin network.
-10. Verify: `sudo -u qhhoj-judge /opt/qhhoj-judge/current/qhhoj-judge selftest --config /etc/qhhoj-judge/config.toml` → every line `ok`. The selftest requires every language of `languages.toml` that has conformance rows, except those marked `selftest_optional = true` (BF: Ubuntu 24.04 ships no `bf` interpreter). A missing runtime fails the selftest by name. Every host runs the same list: a language missing on one host is fixed, or disabled in the admin for every host. `/opt/qhhoj-judge/current/packaging/check-host.sh --bridge bridge.qhhoj.internal:9990` → all `ok`; `systemctl show qhhoj-judge -p NoNewPrivileges` must print `NoNewPrivileges=no` (on systemd 255 a `RestrictAddressFamilies=` or similar line must not have implied it; if it prints `yes`, isolate cannot gain its setuid root and every run fails); then `systemctl enable --now qhhoj-judge`, `journalctl -u qhhoj-judge -n 20` shows `bridge session started`, the admin judge list shows the judge online with its slots, and an AC submission is graded. `curl -s 127.0.0.1:9464/metrics | grep judge_slots_busy` answers on the host.
+Do not enforce the policy yet: Cloudflare injects an inline script of its own into each page, and no fixed hash covers it.
 
 ## Judge connection
 
-- Judges run judge-v2 (`qhhoj-judge`, repo `judge-v2`) and open a gRPC `qhhoj.judge.v1` link to `JUDGE_BRIDGE_HOST:JUDGE_BRIDGE_PORT` (default 9999; production uses 9990), sending the judge name and key as `x-judge-name`/`x-judge-key` metadata. Runs survive a reconnect within 30 s (resume).
-- TLS: set `JUDGE_BRIDGE_TLS_CERT` and `JUDGE_BRIDGE_TLS_KEY` (both or neither); a non-loopback host without them refuses to start. Judges pin the private CA (`/etc/qhhoj-judge/bridge-ca.pem`) and check the server name ("Judge hosts" step 6). The pair is read once at start: after renewing it, restart the bridge (`systemctl restart qhhoj-bridge`); judges reconnect and resume. Plaintext is accepted only when the bridge binds loopback (local stacks).
-- Create or rotate the judge and its key in the admin UI (the key is shown once; a rotate or block ends every session of the judge and closes its connections at once). Judges are not migrated; register them fresh and issue new keys. On the host the key lives in `/etc/qhhoj-judge/key` (0400 root) and reaches the daemon through `LoadCredential=`; it is re-read on every reconnect.
-- Limits: one connection per judge (a newer session replaces the older one); a connection with no session is closed after 15 s; 8 such connections per address; an address with 20 failed key checks in a minute is refused for the rest of that minute (logged as `Judge key check failed from <address>`).
-- Only one bridge instance may run. Bind `JUDGE_BRIDGE_HOST` to the private interface and firewall the port to judge hosts; nginx never proxies it. Remote judges connect only over a private network or WireGuard. `/api/internal/openapi.json` is public and lists admin routes (all permission-guarded); deny it in nginx if unwanted.
-- Judges need no HTTP access to the site: file-only submissions come over `FetchSource`. Problem data is the read-only NFS mount of `PROBLEM_DATA_ROOT` ("Judge hosts" step 5).
-- Update a host: unpack the release into `/opt/qhhoj-judge/releases/<ver>`, `sha256sum -c SHA256SUMS`, `sudo -u qhhoj-judge .../qhhoj-judge selftest --config /etc/qhhoj-judge/config.toml`, `ln -sfn releases/<ver> /opt/qhhoj-judge/current`, `systemctl restart qhhoj-judge` (SIGTERM drains: no new work, running submissions finish for up to 120 s). Roll hosts one at a time, waiting for each to show online. Roll back a release by pointing `current` at the previous one and restarting.
-- Local development: `STACK_JUDGE=none npm run stack:up && npm run judge:v2:up` (CONTRIBUTING "Local judge").
+- Run exactly one bridge. It listens on `JUDGE_BRIDGE_PORT` 9990, on a private address, open to judge hosts only.
+- Create a judge or rotate its key in the admin UI. The key is shown once, and a rotation disconnects the judge.
+- An address with 20 failed key checks in a minute is refused for the rest of that minute.
+- For a new judge, add its line to `/etc/exports`, run `exportfs -ra`, and allow TCP 2049 and 9990 from it on the tunnel.
+- **Certificate:** the pair in `/etc/qhhoj/bridge-tls/` is valid for 825 days. The CA key stays offline.
 
-## History: 2026-10 cutover
+  ```sh
+  openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -subj "/CN=bridge.qhhoj.internal" -keyout bridge.key -out bridge.csr
+  openssl x509 -req -in bridge.csr -CA judge-ca.pem -CAkey judge-ca.key -CAcreateserial -days 825 -out bridge.pem \
+    -extfile <(printf "subjectAltName=DNS:bridge.qhhoj.internal,IP:<bridge address>\nextendedKeyUsage=serverAuth")
+  install -m 0644 -o root -g root bridge.pem /etc/qhhoj/bridge-tls/cert.pem
+  install -m 0640 -o root -g 987 bridge.key /etc/qhhoj/bridge-tls/key.pem
+  systemctl restart qhhoj-bridge               # judges reconnect and resume
+  ```
 
-The old Django site was replaced on 2026-10-10. This is the one-time record; none of it is part of a normal release. Parts of it are still the way to rebuild the host.
+## Backups
 
-### In-place on the shared host
+`qhhoj-backup.timer` runs at 03:30 (Asia/Ho_Chi_Minh). Settings: `/etc/qhhoj/backup.env`.
 
-One-time steps, already performed on the production host; repeat them on a rebuild.
+| Copy | Holds | Kept |
+| --- | --- | --- |
+| Local, `LOCAL_REPO` | the database | 7 daily, 4 weekly, 6 monthly |
+| Offsite, `OFFSITE_REPO` | the database and `problem-data`, `media`, `contest-data`, `user-data` | the same |
+| The owner's laptop | the same as offsite | 14 daily, 8 weekly, 12 monthly |
 
-1. Minecraft server stopped for good (2026-10-10): graceful `stop` in its `screen` session `minecraft-apio`; it had no autostart; files kept in `/root/minecraft-apio`. Also disabled as unused on this VM: `qhhoj.service` (the old failed `/root/start_qhhoj.sh`), ModemManager, udisks2, upower, multipathd, open-iscsi, thermald, gpu-manager, open-vm-tools, vgauth.
-2. podman 4.9.3 from the Ubuntu 24.04 packages, next to Docker. v2 containers use `--network host` only; Docker and its apps are untouched.
-3. MongoDB 8.0.32 (`mongodb-org`) from the mongodb.org noble repo. `/etc/mongod.conf`: `replSetName: rs0`, `bindIp: 127.0.0.1`, `storage.wiredTiger.engineConfig.cacheSizeGB: 2`, `keyFile: /etc/mongod.keyfile`, `authorization: enabled`. Users `admin` (root) and `qhhoj` (`readWrite` + `dbAdmin` on `qhhoj`, `clusterMonitor`); passwords in `/root/qhhoj-secrets/mongo.env` (mode 600), never in this repo.
-4. Redis: v2 runs its own instance, `redis-qhhoj.service` on 127.0.0.1:6380, not the host's shared Redis (6379, used by the old site). Its ACL user `qhhoj` uses db 0; `REDIS_URL=redis://qhhoj:<password>@127.0.0.1:6380/0`, with the password from the root-only secrets file.
-5. Judge bridge: `JUDGE_BRIDGE_PORT=9990`. For an external judge machine: `ufw allow from <judge-machine-ip> to any port 9990 proto tcp`; no other rule opens it. The judge machine's `config.toml` `bridge_url` and `nftables-judge.conf` `BRIDGE_PORT` use 9990 too.
-6. nginx: the old `qhhoj.com` server block lives in `/etc/nginx/sites-enabled/default` next to other domains' blocks. At the freeze back the file up (`cp -a /etc/nginx/sites-enabled/default /root/qhhoj-rollback/nginx-default`) and replace only that block with `deploy/nginx/qhhoj.conf` (the existing qhhoj.com certificate paths); leave every other block untouched; `nginx -t && systemctl reload nginx`. Cloudflare stays in front, so go-live needs no DNS change.
-7. Freeze of the old site: `supervisorctl stop` its programs (site, celery, celerybeat, bridged, wsevent) and `docker stop pcd` (the DMOJ judge). Other supervisor programs and containers stay running.
+Without `OFFSITE_REPO`, the laptop holds the only copy of the files.
 
-8. Hosts: v2 serves only `qhhoj.com` (API at `https://qhhoj.com/api/`). The pre-cutover `v2.qhhoj.com` demo and `api-v2.qhhoj.com` API-only hosts were removed in 2026-10 (nginx blocks, certificates and DNS records).
+**Keep offline, apart from the backups:** `ENCRYPTION_KEY`, `TOKEN_SECRET`, `RESTIC_PASSWORD` and the judge CA key. A dump is
+useless without the first, and no snapshot opens without the third.
 
-### Judge switch
+- **Did it run?** `systemctl --failed`, `journalctl -u qhhoj-backup -n 50` (the last line is `qhhoj-backup: done`).
+- **Does it restore?** Once a month: `qhhoj-backup-restore-test` and `qhhoj-backup-restore-test offsite`.
+- **Snapshots:** `( set -a; . /etc/qhhoj/backup.env; set +a; restic -r "$LOCAL_REPO" snapshots )`.
+- **A partial snapshot that cannot be deleted** is listed in `/var/lib/qhhoj-backup/stranded-snapshots`. Old snapshots stay
+  until it is gone; each run tries again.
 
-Per judge machine, against the review stack (`qhhoj.target` running, bridge on 9990). The shared host's old judge is the container `pcd`, already stopped at the freeze; the judge-v2 machine is separate and has no old judge, so steps 1 and 2 apply only to a host that still runs a DMOJ judge.
+### Set up the backups
 
-1. Old-DMOJ hosts only: save the running firewall for the rollback: `install -d -m 0700 /root/qhhoj-rollback && nft list ruleset > /root/qhhoj-rollback/ruleset.nft && { systemctl is-enabled nftables > /root/qhhoj-rollback/nftables-enabled 2>&1 || true; }`; it must exit 0, else stop: the Cutover rollback needs the saved ruleset (also note any other firewall unit, e.g. `systemctl is-active ufw`).
-2. Old-DMOJ hosts only: `systemctl disable --now <old DMOJ judge unit>`.
-3. Install and load the judge firewall ("Judge hosts" step 9; `nft -f` loads it even when `nftables.service` was already running), and check it is the live one: `nft list chain inet filter output | grep -q 'policy drop' && nft list chain inet filter output | grep -q 'dport { 2049, 9990 }' && echo firewall-ok` (if the bridge listens on another port, grep for that port instead of 9990).
-4. `systemctl enable --now qhhoj-judge`; `journalctl -u qhhoj-judge -n 20` shows `bridge session started` and the admin judge list shows the host online with its slots.
-5. Re-check the host: `deploy/judge/check-host.sh --bridge bridge.qhhoj.internal:9990` → every line `ok`, the egress check included (it was the one expected FAIL before the switch).
-6. Submit one AC, one WA and one CE on a known problem through the site and see the verdicts arrive live.
+1. `apt install restic`. `mongodump --version` must be 100.3 or newer.
+2. In `mongosh` as admin, create the read-only user:
+   `db.getSiblingDB('admin').createUser({ user: 'qhhoj-backup', pwd: passwordPrompt(), roles: [{ role: 'backup', db: 'admin' }] })`.
+3. `install -m 600 backup/backup.env.example /etc/qhhoj/backup.env` and fill it. For an `sftp:` repository, connect once as
+   root to accept its host key.
+4. Load the file as in "Snapshots" and run `restic init -r "$LOCAL_REPO"`, then the same for `$OFFSITE_REPO`.
+5. `systemctl start qhhoj-backup.service`, then `qhhoj-backup-restore-test`, then `systemctl enable --now qhhoj-backup.timer`.
 
-### Cutover rollback
+### Restore the database
 
-The rollback target was the old site with its DMOJ judge; there was no mixed state (new site with DMOJ judges, or old site with judge-v2).
+Restore into a scratch `mongod` first. The archive holds the whole server, its admin users included. Work in a shell that has
+the settings, and leave it when you finish: `bash -c 'set -a; . /etc/qhhoj/backup.env; set +a; exec bash -i'`.
 
-- Before go-live (no write has reached v2): `systemctl stop qhhoj.target`, restore the backed-up nginx file (`cp -a /root/qhhoj-rollback/nginx-default /etc/nginx/sites-enabled/default && nginx -t && systemctl reload nginx`), `supervisorctl start` the old programs (site, celery, celerybeat, bridged, wsevent), `docker start pcd`. Nothing was lost. Judge machine: `systemctl disable --now qhhoj-judge` first. A host that ran the old DMOJ judge before: restore the firewall saved in Judge switch step 1 (`nft flush ruleset && nft -f /root/qhhoj-rollback/ruleset.nft`; an empty saved file leaves no rules); if `/root/qhhoj-rollback/nftables-enabled` does not say `enabled`, `systemctl disable --now nftables`, else put the saved ruleset back as `/etc/nftables.conf`; re-enable any other firewall unit that was active; check `nft list ruleset | grep -c 'policy drop'` against `grep -c 'policy drop' /root/qhhoj-rollback/ruleset.nft`; then `systemctl enable --now <old DMOJ judge unit>`. Confirm the DMOJ judge shows online in the old site's judge list before reopening it.
-- After go-live: new-site writes exist only in Mongo. Decide quickly: either accept the loss and do the steps above (the old database is frozen, so it misses everything since the freeze), or fix forward. There is no reverse migration; submissions made on the new site are not replayed to the old one. On a different host the DNS switches back as well.
-- Keep the old database, uploads, supervisor programs, the `pcd` container and the nginx backup unmodified until the rollback period (suggest 2 weeks, and at least one clean week of judge-v2) ends; then remove the old judge.
+```sh
+# 1. A scratch server on a unix socket, because it has no password
+install -d -m 700 /backup/restore/db
+mongod --dbpath /backup/restore/db --bind_ip /backup/restore/mongod.sock --unixSocketPrefix /backup/restore \
+  --wiredTigerCacheSizeGB 0.5 --fork --logpath /backup/restore/mongod.log
+S=mongodb://%2Fbackup%2Frestore%2Fmongod.sock/
+
+# 2. The newest night (or a snapshot id). Leave out --oplogReplay for a snapshot without the oplog tag
+restic -r "$LOCAL_REPO" dump --tag qhhoj-db latest /qhhoj-mongo.archive | mongorestore --uri "$S" --archive --drop --oplogReplay
+
+# 3. Look at it: counts, the newest submission
+mongosh "${S}qhhoj"
+
+# 4. Replace the live database. A failed connection prints the URL with its password
+systemctl stop qhhoj.target
+mongodump --uri "$S" --db qhhoj --archive | mongorestore \
+  --config <(printf "uri: '%s'\n" "$(sed -n 's/^MONGO_URL=//p' /etc/qhhoj/env)") --archive --drop --nsInclude 'qhhoj.*'
+# run "migrate" by hand (Common changes), then:
+systemctl start qhhoj.target
+
+# 5. Clean up
+mongod --dbpath /backup/restore/db --shutdown && rm -rf /backup/restore
+```
+
+### Restore files
+
+In the same kind of shell. Run `install-host.sh` afterwards, because it sets the read rights again.
+
+```sh
+# One problem
+restic -r "$OFFSITE_REPO" restore latest --tag qhhoj-files --target /backup/restore-files --include /srv/qhhoj/problem-data/<code>
+rsync -a --chown=987:987 /backup/restore-files/srv/qhhoj/problem-data/<code>/ /srv/qhhoj/problem-data/<code>/
+rm -rf /backup/restore-files
+
+# A whole tree, in place: it overwrites the files that the snapshot has and leaves newer ones
+restic -r "$OFFSITE_REPO" restore latest --tag qhhoj-files --target / --include /srv/qhhoj/problem-data
+```
+
+### Pull copy (owner laptop)
+
+The laptop connects out at 04:30 and the host holds no credential for it. Its key can only run `qhhoj-pull-serve`: a database
+dump, a read-only copy of the four folders, or a ping. To revoke it, delete its line in
+`/var/lib/qhhoj-pull/.ssh/authorized_keys`.
+
+**Check on the laptop:** `systemctl --user --failed` and `journalctl --user -u qhhoj-pull -n 30`.
+
+**Set up the host**, as root, with the laptop's public key in `/root/qhhoj-pull.pub`:
+
+```sh
+apt install -y acl rsync
+useradd --system --no-create-home --home-dir /var/lib/qhhoj-pull --shell /bin/sh --groups qhhoj qhhoj-pull
+install -d -m 755 -o root -g root /var/lib/qhhoj-pull /var/lib/qhhoj-pull/.ssh
+printf 'restrict,command="/usr/local/sbin/qhhoj-pull-serve" %s\n' "$(cat /root/qhhoj-pull.pub)" > /var/lib/qhhoj-pull/.ssh/authorized_keys
+install -d -m 750 -o root -g qhhoj-pull /etc/qhhoj-pull
+grep -E '^MONGO_BACKUP_(URL|PASSWORD)=' /etc/qhhoj/backup.env > /etc/qhhoj-pull/mongo.env
+chown root:qhhoj-pull /etc/qhhoj-pull/mongo.env && chmod 640 /etc/qhhoj-pull/mongo.env
+bash install-host.sh                           # gives the user read rights on the folders
+```
+
+A new password for `qhhoj-backup` goes into both `backup.env` and `/etc/qhhoj-pull/mongo.env`.
+
+**Set up the laptop**, in a checkout of this repository:
+
+```sh
+ssh-keygen -t ed25519 -N '' -f ~/.ssh/qhhoj-pull                       # before the host part
+install -d -m 700 ~/.config/qhhoj-backup ~/qhhoj-backups
+install -m 600 deploy/backup/pull/pull.env.example ~/.config/qhhoj-backup/pull.env    # set SERVER
+( umask 077; openssl rand -base64 32 > ~/.config/qhhoj-backup/restic-password )       # keep a copy offline
+restic init -r ~/qhhoj-backups/restic --password-file ~/.config/qhhoj-backup/restic-password
+install -D -m 755 deploy/backup/pull/qhhoj-pull ~/.local/bin/qhhoj-pull
+install -m 644 deploy/backup/qhhoj-backup-lib.sh ~/.local/bin/qhhoj-backup-lib.sh
+install -D -m 644 -t ~/.config/systemd/user deploy/backup/pull/qhhoj-pull.service deploy/backup/pull/qhhoj-pull.timer
+ssh-keyscan -t ed25519 <host> >> ~/.ssh/known_hosts                    # compare the fingerprint with the host's
+systemctl --user daemon-reload && systemctl --user start qhhoj-pull.service
+systemctl --user enable --now qhhoj-pull.timer && sudo loginctl enable-linger "$USER"
+```
+
+**Restore from the laptop:** `export RESTIC_REPOSITORY=~/qhhoj-backups/restic RESTIC_PASSWORD_FILE=~/.config/qhhoj-backup/restic-password`.
+
+- Database: `restic dump --tag qhhoj-db latest /qhhoj-mongo.archive > qhhoj-mongo.archive`, copy it to the host's
+  `/backup/restore/` after step 1 of "Restore the database", and in step 2 read that file instead of `restic dump`.
+- Files: the newest night is `~/qhhoj-backups/mirror/<folder>` as plain files. Copy with
+  `rsync -a --chown=987:987 --chmod=D2700,F600`, then run `install-host.sh` on the host.
+
+## Staging frontend
+
+`https://staging.qhhoj.com` serves the frontend's `staging` branch **on the production api and data**, so every action there is
+real. Each push to `staging` deploys it. Sign in with a password or a passkey, because OAuth always returns to `qhhoj.com`.
+
+- **Roll back:** `qhhoj-deploy rollback frontend-staging`.
+- **Set up:** a proxied DNS record, a certificate, `install-host.sh`, and `nginx/qhhoj-staging.conf` as
+  `/etc/nginx/conf.d/zz-qhhoj-staging.conf` (the `zz-` keeps it from becoming nginx's default server). In `/etc/qhhoj/env` set
+  `EXTRA_ORIGINS` and `STAGING_SITE_URL` to its address and restart `qhhoj-api`.
+- **Deploy key:** a key of its own, forced to `qhhoj-deploy-serve --staging-only`, in the GitHub environment `staging`. Never use
+  the production key there: a workflow on `staging` must not deploy the site.
+- **Remove:** delete the nginx file, the key's `authorized_keys` line, `EXTRA_ORIGINS` and the DNS record.
+
+## First install
+
+1. **Packages:** podman 4.9 or newer, nginx 1.25.1 or newer, MongoDB 8, Redis 7 or newer, `mongosh`, `mongodb-database-tools`,
+   `rsync`, `acl`, `restic`.
+2. **MongoDB:** replica set `rs0`, bound to 127.0.0.1, with `authorization: enabled`, a `keyFile` and a 2 GB cache. Users: `admin`
+   (root) and `qhhoj` (`readWrite` and `dbAdmin` on `qhhoj`, `clusterMonitor`).
+3. **Redis:** a separate `redis-qhhoj.service` on 127.0.0.1:6380 with an ACL user `qhhoj`, database 0.
+4. **Host files:** copy `deploy/` over and run `bash install-host.sh`. It creates the users `qhhoj` (987) and `deploy`, the
+   folders, the helper scripts, the quadlets and most nginx files.
+5. **Environment:** `/etc/qhhoj/env` from `env.production.example`. Create each secret with `openssl rand -hex 32`.
+6. **Deploy key:** put its public half, forced to the dispatcher, into `/home/deploy/.ssh/authorized_keys` (owner `deploy`, mode 600):
+   `printf 'restrict,command="/usr/local/sbin/qhhoj-deploy-serve" %s\n' "$(cat deploy_key.pub)"`. In both GitHub repositories, the
+   environment `production` needs `DEPLOY_HOST`, `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`.
+7. **nginx:** `qhhoj.conf` with its `CHANGE` lines, the certificate, and `/etc/nginx/conf.d/00-cloudflare-real-ip.conf`
+   (`set_real_ip_from` for each Cloudflare range and `real_ip_header CF-Connecting-IP`).
+8. **Judge certificate:** create the CA once, offline, then the pair as in "Judge connection":
+   `openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 3650 -subj "/CN=QHHOJ judge CA" -keyout judge-ca.key -out judge-ca.pem`.
+9. **First deploy:** run both `deploy` workflows by hand, then the smoke checks and "Set up the backups".

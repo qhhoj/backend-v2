@@ -57,13 +57,15 @@ describe('mayRunBatch', () => {
 });
 
 describe('rejudgeFilter', () => {
-  it('never resets rows a judge holds or pending final rows, and skips locked rows unless forced', () => {
+  it('resets only rows judging has finished, and skips locked rows unless forced', () => {
     expect(rejudgeFilter({}, {}, NOW)).toEqual({
-      status: { $nin: ['P', 'G', 'PD'] },
+      date: { $lt: NOW },
+      status: { $nin: ['QU', 'P', 'G', 'PD'] },
       $or: [{ lockedAfter: null }, { lockedAfter: { $gte: NOW } }],
     });
     expect(rejudgeFilter({}, { force: true }, NOW)).toEqual({
-      status: { $nin: ['P', 'G', 'PD'] },
+      date: { $lt: NOW },
+      status: { $nin: ['QU', 'P', 'G', 'PD'] },
     });
   });
 
@@ -80,6 +82,12 @@ describe('rejudgeFilter', () => {
     expect(
       rejudgeFilter({ deletedProblemIds: ['gone'] }, { force: true }, NOW),
     ).toMatchObject({ problem: { $nin: ['gone'] } });
+  });
+
+  it('never reaches past the moment of the run, whatever end date is asked for', () => {
+    expect(
+      rejudgeFilter({}, { dateTo: '2026-12-01T00:00:00Z' }, NOW).date,
+    ).toEqual({ $lt: NOW });
   });
 
   it('turns the date range into a half-open range on the submit time', () => {

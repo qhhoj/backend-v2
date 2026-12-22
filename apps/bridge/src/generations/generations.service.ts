@@ -2,12 +2,16 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { BRIDGE_TIMINGS } from '../bridge-timings';
 import type { BridgeTimings } from '../bridge-timings';
 import type { DispatchTarget } from '../dispatch/slots';
+import { retryWrite } from '../write-retry';
 import { failureOf, generateOf, jobFailure } from './generation-messages';
 import type { GenerationDone } from '@libs/judge-proto';
 import type { GenerationFeature } from '@libs/judging';
 import { GenerationsRepository } from './generations.repository';
 
-/** The oldest queued generation a judge with `features` can run; a compile check never goes to a judge that only generates tests. */
+/**
+ * The oldest queued generation a judge with `features` can run; a compile check
+ * never goes to a judge that only generates tests.
+ */
 export function pickGeneration(
   queue: ReadonlyMap<string, GenerationFeature>,
   features: ReadonlySet<string>,
@@ -16,11 +20,17 @@ export function pickGeneration(
   return undefined;
 }
 
-/** The in-memory generation queue and the life of a generation on a judge: claim (queued -> running), send, deadline, done or failed. Judge admission is the dispatcher's call (`mayStartGeneration`); Mongo stays the truth. */
+/**
+ * The in-memory queue of test generations. Mongo stays the truth, and the
+ * dispatcher decides which judge may take one.
+ */
 @Injectable()
 export class GenerationsService {
   private readonly logger = new Logger(GenerationsService.name);
-  /** Queued generation ids with the feature each needs, oldest first (a Map keeps insertion order and drops duplicates). */
+  /**
+   * Queued generation ids with the feature each needs, oldest first (a Map
+   * keeps insertion order and drops duplicates).
+   */
   private readonly queue = new Map<string, GenerationFeature>();
   private readonly deadlines = new Map<string, NodeJS.Timeout>();
 
@@ -49,7 +59,10 @@ export class GenerationsService {
     return new Set([...judges].flatMap((judge) => [...judge.generations]));
   }
 
-  /** Takes the oldest queued id the judge can run: reserves the slot, claims the row, sends it. A row no longer queued frees the slot; a session that ended during the claim gives the row back. */
+  /**
+   * Reserves the slot before the claim. A session that ends during the claim
+   * gives the row back.
+   */
   async startFor(judge: DispatchTarget): Promise<void> {
     const id = pickGeneration(this.queue, judge.features);
     if (!id) return;
@@ -64,13 +77,21 @@ export class GenerationsService {
     }
   }
 
-  /** The judge's GenerationDone: the row is marked, then the slot is free. A message for a generation the session does not hold is ignored. */
+  /**
+   * The judge's GenerationDone: the row is marked, then the slot is free. A
+   * message for a generation the session does not hold is ignored.
+   */
   async done(judge: DispatchTarget, message: GenerationDone): Promise<void> {
     const id = message.generationId;
     if (!judge.generations.has(id)) return;
     this.clearDeadline(id);
     try {
-      await this.record(judge, message);
+      await retryWrite(() => this.record(judge, message), {
+        firstWaitMs: this.timings.writeRetryMs,
+        mayRetry: () => !judge.isClosed,
+        onRetry: (reason) =>
+          this.logger.warn(`Storing the end of generation ${id} ${reason}`),
+      });
     } finally {
       judge.generations.delete(id);
     }
@@ -89,15 +110,23 @@ export class GenerationsService {
     }
   }
 
-  /** Resync: running rows no live session holds (the bridge restarted, a write was lost) can never finish and fail; rows past retention are removed. */
-  async resync(held: ReadonlySet<string>): Promise<void> {
-    await this.failStranded(held);
+  /**
+   * Resync: running rows no live session holds (the bridge restarted, a write
+   * was lost) can never finish and fail; rows past retention are removed.
+   */
+  async resync(heldIds: () => ReadonlySet<string>): Promise<void> {
+    await this.failStranded(heldIds);
     await this.rows.deleteExpired();
   }
 
   /** A running row no live session holds (the bridge restarted, a write was lost) can never finish. */
-  private async failStranded(held: ReadonlySet<string>): Promise<void> {
-    for (const id of await this.rows.runningIds()) {
+  private async failStranded(
+    heldIds: () => ReadonlySet<string>,
+  ): Promise<void> {
+    const running = await this.rows.runningIds();
+    // read after the rows: a generation claimed during that read is held
+    const held = heldIds();
+    for (const id of running) {
       if (held.has(id)) continue;
       const failure = jobFailure('INTERNAL', 'no judge holds the generation');
       if (await this.rows.failStranded(id, failure))
@@ -156,7 +185,11 @@ export class GenerationsService {
     await this.rows.fail(id, judge.id, failureOf(message.failure));
   }
 
-  /** The judge keeps answering pings but never finishes: it is told to stop and the row fails; its slot stays taken until its GenerationDone or its disconnect. */
+  /**
+   * The judge keeps answering pings but never finishes: it is told to stop and
+   * the row fails; its slot stays taken until its GenerationDone or its
+   * disconnect.
+   */
   private armDeadline(
     judge: DispatchTarget,
     id: string,

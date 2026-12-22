@@ -24,10 +24,11 @@ import { expiresAtOf } from '../core/share-expiry';
 import { shareNotFound } from '../core/share-hidden-reason';
 import { shareRevision } from '../core/share-revision';
 import { cleanTitle } from '../core/share-title';
+import { mutedError } from '../core/share-writer.service';
 import { activeFilter, SharesRepository } from '../core/shares.repository';
 import type { EditShareDto, ShareListQueryDto } from './dto/my-shares.dto';
 
-/** The owner may not edit or remove what staff took down: it stays for their review (a short expiry would delete it). */
+/** The owner may not edit or remove what staff took down: it stays for their review. */
 const takenDownError = () =>
   new AppError(
     'conflict',
@@ -80,7 +81,10 @@ export class MySharesService {
     );
   }
 
-  /** The owner's title and expiry (the new expiry counts from now), unless taken down; someone else's code is a 404, as an unknown one. */
+  /**
+   * The owner's title and expiry (the new expiry counts from now), unless taken
+   * down; someone else's code is a 404, as an unknown one.
+   */
   async edit(
     principal: Principal,
     code: string,
@@ -89,7 +93,9 @@ export class MySharesService {
     const now = new Date();
     const share = await this.managed(principal, code, now);
     if (uuidStr(share.createdBy) !== principal.userId) throw shareNotFound();
-    if (share.takenDown && !canManageShares(principal)) throw takenDownError();
+    if (share.takenDown) throw takenDownError();
+    if (title !== undefined && (await this.users.signedIn(principal)).mute)
+      throw mutedError();
     const fields = {
       ...(title !== undefined ? { title: cleanTitle(title) } : {}),
       ...(expiry !== undefined ? { expiresAt: expiresAtOf(expiry, now) } : {}),
@@ -100,7 +106,10 @@ export class MySharesService {
     return ShareSummaryResponse.from(updated);
   }
 
-  /** Hard delete by the owner unless taken down, or by staff (audit-logged); someone else's code is a 404 to non-staff. */
+  /**
+   * Hard delete by the owner unless taken down, or by staff (audit-logged);
+   * someone else's code is a 404 to non-staff.
+   */
   async remove(principal: Principal, code: string): Promise<void> {
     const share = await this.managed(principal, code, new Date());
     const isOwner = uuidStr(share.createdBy) === principal.userId;
@@ -118,7 +127,10 @@ export class MySharesService {
       );
   }
 
-  /** Counts against the user's edit-and-delete budget before the lookup, so probing codes costs as much as using them. */
+  /**
+   * Counts against the user's edit-and-delete budget before the lookup, so
+   * probing codes costs as much as using them.
+   */
   private async managed(principal: Principal, code: string, now: Date) {
     await this.rateLimit.reserve(
       [manageKey(principal.userId)],

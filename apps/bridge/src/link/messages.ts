@@ -45,7 +45,10 @@ export const decodeJudgeMessage = (buffer: Buffer): DecodedJudgeMessage => ({
 /** Longest judge-sent text (a build, a RETRY reason) quoted in a log line. */
 const MAX_LOGGED_CHARS = 200;
 
-/** Judge-sent text fit for one log line: control characters (newlines included) become spaces, clipped to `MAX_LOGGED_CHARS`. */
+/**
+ * Judge-sent text fit for one log line: control characters (newlines included)
+ * become spaces, clipped to `MAX_LOGGED_CHARS`.
+ */
 export function loggableText(text: string): string {
   // eslint-disable-next-line no-control-regex
   const flat = text.replace(/[\u0000-\u001f\u007f]+/g, ' ').trim();
@@ -176,7 +179,10 @@ export const overScoredPositions = (cases: Case[]): number[] =>
     .filter((reported) => measured(reported.points) > measured(reported.total))
     .map((reported) => reported.position);
 
-/** Stored case rows; texts are clipped by UTF-8 bytes, a batch number 0 means "no batch", points are clamped to the case's total. */
+/**
+ * Stored case rows; texts are clipped by UTF-8 bytes, a batch number 0 means
+ * "no batch", points are clamped to the case's total.
+ */
 export function caseRowsOf(cases: Case[]): SubmissionCase[] {
   if (cases.length > MAX_CASES_PER_MESSAGE)
     throw tooLarge(
@@ -185,7 +191,11 @@ export function caseRowsOf(cases: Case[]): SubmissionCase[] {
   return cases.map(caseRowOf);
 }
 
-/** `refused`: a RETRY with reason UNSUPPORTED, the judge cannot grade this kind of submission (a refusal, not a failure; the feature it lacks is not on the wire). `deferred`: a RETRY with a transient reason (`deferralReasonOf`); the row waits and retries. `retry`: any other RETRY, a failure that counts toward the RETRY cap. */
+/**
+ * `refused` means the judge cannot grade this kind of submission. `deferred`
+ * means a transient reason, so the row waits. Only `retry` counts toward the
+ * RETRY cap.
+ */
 export type FinalKind =
   | 'graded'
   | 'compile-error'
@@ -211,7 +221,11 @@ export const isRequeuedByJudge = (report: FinalReport): boolean =>
   report.kind === 'refused' ||
   report.kind === 'deferred';
 
-/** A Final the run's row takes as it stands; a refusal also names the refusing judge build (`RunsService.refused`), a deferral its reason (`RunsService.deferred`). */
+/**
+ * A Final the run's row takes as it stands; a refusal also names the refusing
+ * judge build (`RunsService.refused`), a deferral its reason
+ * (`RunsService.deferred`).
+ */
 export type RunFinalReport = FinalFields & {
   kind: Exclude<FinalKind, 'refused' | 'deferred'>;
 };

@@ -8,7 +8,7 @@ import { sha256 } from '@libs/auth';
 
 import { REDIS } from '@libs/common';
 
-import { rankingCacheKeys } from '@libs/contests';
+import { purgeRankingCache, rankingCacheKeys } from '@libs/contests';
 
 import type { Contest, ContestParticipation, User } from '@libs/database';
 
@@ -17,6 +17,8 @@ import { profileQueries } from '@libs/database/testing';
 import type { CurrentParticipationResponse } from '../src/modules/contests/participation/dto/participation.response';
 
 import type { ContestDetailResponse } from '../src/modules/contests/core/dto/contest-detail.response';
+
+import { ParticipationsRepository } from '../src/modules/contests/core/participations.repository';
 
 import type { RankingResponse } from '../src/modules/contests/ranking/dto/ranking.response';
 
@@ -581,6 +583,68 @@ describe('contest ranking', () => {
     const ttlSeconds = await redis.ttl(rankingCacheKeys(contest._id)[0]);
     expect(ttlSeconds).toBeGreaterThan(0);
     expect(ttlSeconds).toBeLessThanOrEqual(5);
+  });
+
+  it('never keeps a board or solver count read before a purge that ran during its build', async () => {
+    const contest = await createContest(api, {
+      scoreboardCacheTimeout: 600,
+      problems: [contestProblem(problems[0]._id, 0)],
+    });
+    const row = await joinParticipation(
+      api,
+      contest._id,
+      users.alice._id,
+      results(0),
+    );
+    const participations = api.app.get(ParticipationsRepository);
+    // Each read returns the rows of before the new result, which lands and purges before the build stores them.
+    const pausedAfterRead = (method: 'rankingRows' | 'solverCountsOf') => {
+      const read = participations[method].bind(participations) as (
+        ...args: unknown[]
+      ) => Promise<unknown>;
+      let release!: () => void;
+      const released = new Promise<void>((resolve) => (release = resolve));
+      const hasRead = new Promise<void>((resolve) => {
+        jest.spyOn(participations, method).mockImplementationOnce((async (
+          ...args: unknown[]
+        ) => {
+          const rows = await read(...args);
+          resolve();
+          await released;
+          return rows;
+        }) as never);
+      });
+      return { hasRead, release };
+    };
+    const solvers = async () =>
+      dataOf<ContestDetailResponse>(
+        await authed(
+          api.http().get(contestUrl(contest.key)),
+          sessions.alice,
+        ).expect(200),
+      ).problems![0].solverCount;
+    await makeCurrent(api, users.alice._id, row._id);
+    const board = pausedAfterRead('rankingRows');
+    const counts = pausedAfterRead('solverCountsOf');
+    const early = Promise.all([ranking(contest.key), solvers()]);
+    await Promise.all([board.hasRead, counts.hasRead]);
+    const cells = { [problems[0]._id]: { time: 60, points: 100 } };
+    await api.participations.updateOne(
+      { _id: row._id },
+      results(100, { formatData: cells, frozenFormatData: cells }),
+    );
+    await purgeRankingCache(redis, contest._id);
+    // A reader that arrives after the purge does not join the build that began before it.
+    expect((await ranking(contest.key)).rows[0].score).toBe(100);
+    expect(await solvers()).toBe(1);
+    await redis.del(...rankingCacheKeys(contest._id));
+    board.release();
+    counts.release();
+    await early;
+    expect((await ranking(contest.key)).rows[0].score).toBe(100);
+    expect(await solvers()).toBe(1);
+    await makeCurrent(api, users.alice._id, null);
+    jest.restoreAllMocks();
   });
 
   it('orders tied rows by participation id whatever the insertion order', async () => {

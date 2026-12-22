@@ -26,16 +26,11 @@ export class OrganizationsController {
    * List organizations
    *
    * @remarks
-   * Returns one page of organizations the viewer may list. Unlisted
-   * organizations appear only to their members, their admins and holders of
-   * `judge.edit_all_organization`. `search` narrows by a case-insensitive
-   * substring of name, short name or slug; `open` and `unlisted` (true or
-   * false) keep only organizations in that state; `administered=true` keeps
-   * only the organizations the viewer may administer (the admin screen's
-   * list), `false` the others. `canCreate=problem` or `contest` keeps only the
-   * organizations the viewer may create that for (what the create routes
-   * accept), 401 when anonymous. Paged with `page` and `pageSize` (default
-   * 100, at most 100). Anonymous callers may use it without `canCreate`.
+   * Public. Unlisted organizations appear only to members, admins and
+   * `judge.edit_all_organization` holders. `search` matches name, short name or
+   * slug. `open`, `unlisted` and `administered` filter by state.
+   * `canCreate=problem` or `contest` keeps those where you may create one (401
+   * when anonymous). `page` and `pageSize` (default and maximum 100).
    */
   @ApiPaginatedResponse(OrganizationListItemResponse)
   @Get()

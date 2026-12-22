@@ -17,7 +17,6 @@ import type { RecentCommentResponse } from './dto/recent-comment.response';
 
 /** A scan never reads more than this many batches; the caller continues from `nextBefore`. */
 export const RECENT_SCAN_BATCHES = 10;
-/** Legacy `UserCommentPage.paginate_by`. */
 export const USER_COMMENTS_PAGE_SIZE = 10;
 
 @Injectable()
@@ -31,7 +30,10 @@ export class RecentCommentsService {
     private readonly users: UsersRepository,
   ) {}
 
-  /** Legacy `get_newest_visible_comments`: newest first, only pages the viewer may read (a contestant's locked problem threads stay hidden), scanned in batches of 2 × limit with one access pass per batch and the viewer's contest scope computed once. `nextBefore` is null once nothing older is left. */
+  /**
+   * Returns only comments on pages the viewer may read, scanning a limited
+   * number of batches. `nextBefore` is null when nothing older is left.
+   */
   async newest(
     principal: Principal | null,
     {
@@ -97,7 +99,7 @@ export class RecentCommentsService {
     };
   }
 
-  /** Legacy `UserCommentPage` (`judge.view_all_user_comment`), keyset-paged by comment id. */
+  /** Needs `judge.view_all_user_comment`. Pages by comment id. */
   async userComments(
     principal: Principal | null,
     username: string,

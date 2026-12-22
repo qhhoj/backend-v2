@@ -9,5 +9,8 @@ export const DEFAULT_CONTEST_EXPORT_LIMITS: ContestExportLimits = {
 export interface ContestExportTuning {
   contestExportLimits: ContestExportLimits;
 }
-/** A failed job is dropped, so the status returns to `none`; the message reaches only the worker log and never holds a source. */
+/**
+ * A failed job is dropped, so the status returns to `none`; the message reaches
+ * only the worker log and never holds a source.
+ */
 export class ContestExportError extends Error {}

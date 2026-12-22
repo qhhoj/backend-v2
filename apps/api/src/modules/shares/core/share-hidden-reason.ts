@@ -1,10 +1,8 @@
 import { AppError, issueError } from '@libs/common';
 
 /**
- * Why a share is withheld from everyone but its owner and staff: a staff takedown, an author who was banned,
- * deactivated or deleted, a problem a signed-out visitor cannot see (hidden, private to an organization, deleted),
- * a contest that still keeps the problem's submissions closed, or a setter who keeps sources to owner and testers.
- * The owner and staff read the share with the reason as a notice.
+ * Why a share is withheld. Staff still read it, with the reason as a notice. So
+ * does the owner, except after a takedown or the loss of the account.
  */
 export const SHARE_HIDDEN_REASONS = [
   'taken_down',
@@ -35,7 +33,10 @@ const REFUSAL_MESSAGES: Record<CopyRefusal, string> = {
     "The problem's setter keeps submission sources to their owners and testers",
 };
 
-/** The existing submission-source codes, so the SPA reads them as it does on the submission page. `hidden` covers two rules, so the first issue's code (`problem_hidden`, `contest_running` or `source_hidden`) names the rule; the SPA never matches the message. */
+/**
+ * Uses the codes of the submission page, so the SPA handles both alike.
+ * `hidden` covers two rules, and the first issue's code names which one.
+ */
 export const copyRefusalError = (refusal: CopyRefusal): AppError =>
   issueError(
     refusal === 'contest_running' ? 'contest_running' : 'hidden',

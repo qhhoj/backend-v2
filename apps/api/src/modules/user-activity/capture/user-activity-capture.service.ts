@@ -30,7 +30,10 @@ const describe = (error: unknown): string => {
 /** A hung database must not stall the single in-flight flush forever. */
 const FLUSH_TIMEOUT_MS = 10_000;
 
-/** Legacy `BatchUserActivityMiddleware` as a Fastify `onResponse` hook: runs after the response is sent and only pushes into the buffer (no awaits), so it cannot change or slow an answer. Registered from a module (not `configureApp`) because only the api records activity. */
+/**
+ * Runs after the response is sent and never awaits, so it cannot slow or change
+ * an answer. Only the api imports it.
+ */
 @Injectable()
 export class UserActivityCaptureService implements OnModuleInit {
   private readonly logger = new Logger(UserActivityCaptureService.name);
@@ -48,7 +51,10 @@ export class UserActivityCaptureService implements OnModuleInit {
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  /** Fastify takes hooks until the server is ready, and `onModuleInit` runs before that. The last flush is an `onClose` hook, which Fastify runs after in-flight requests finished, so their rows are not lost (Nest's `onModuleDestroy` runs before the server drains). */
+  /**
+   * The last flush is an `onClose` hook, which runs after in-flight requests
+   * finish. Nest's `onModuleDestroy` runs before the server drains.
+   */
   onModuleInit(): void {
     const server = this.adapterHost.httpAdapter.getInstance<FastifyInstance>();
     server.addHook('onResponse', (request, reply, done) => {
@@ -113,7 +119,11 @@ export class UserActivityCaptureService implements OnModuleInit {
         );
   }
 
-  /** `users.lastAccess` and `users.ip` at most once per `ACCESS_WRITE_SECONDS` per user: `SET NX EX` says who is due. The slot is claimed before the write, so a failed write leaves them stale for up to that long. */
+  /**
+   * Writes `lastAccess` and `ip` at most once per `ACCESS_WRITE_SECONDS` per
+   * user. The slot is claimed before the write, so a failed write leaves them
+   * stale.
+   */
   private async touchUsers(rows: ActivityRow[]): Promise<void> {
     const latest = new Map<string, ActivityRow>();
     for (const row of rows) if (row.userId) latest.set(row.userId, row);

@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { v5 } from 'uuid';
 import type { Principal } from '@libs/auth';
 import { AppError } from '@libs/common';
 import type { Paginated } from '@libs/common';
@@ -6,18 +7,25 @@ import { RevisionsRepository } from '../../shared/revisions.repository';
 import { MiscConfigQuerier } from '../public/misc-config.querier';
 import type { FlatpageRevisionResponse } from './dto/flatpage-revision.response';
 import { MiscConfigResponse } from './dto/misc-config.response';
-import { FlatpageHistoryService } from './flatpage-history.service';
-import { configEntityId } from './misc-config-history';
+import { RevisionHistoryService } from './revision-history.service';
 import { MiscConfigRepository } from './misc-config.repository';
 
-/** Staff writes for misc config, which `GET /site` serves to everyone: never a secret. Each write that changes a value records a revision (legacy `MiscConfig` had reversion history). */
+/** Fixed namespace of the config keys' revision ids. */
+const MISC_CONFIG_NAMESPACE = '0f0c7a3e-5b8a-4c1e-9d2f-6a7b8c9d0e1f';
+
+/** Derived from the key: a deleted and recreated key gets a new row id but keeps its history. */
+const configEntityId = (key: string): string => v5(key, MISC_CONFIG_NAMESPACE);
+
+/**
+ * `GET /site` serves this config to everyone, so never store a secret in it.
+ */
 @Injectable()
 export class MiscConfigAdminService {
   constructor(
     private readonly config: MiscConfigRepository,
     private readonly querier: MiscConfigQuerier,
     private readonly revisions: RevisionsRepository,
-    private readonly history: FlatpageHistoryService,
+    private readonly history: RevisionHistoryService,
   ) {}
 
   async put(

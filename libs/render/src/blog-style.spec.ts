@@ -1,8 +1,9 @@
-import { renderMarkdown, renderMath } from './markdown';
+import { renderMarkdown } from './markdown';
 import {
   createMathBudget,
   formulaRefusal,
   MAX_USER_MATH_MILLISECONDS,
+  renderMath,
 } from './math';
 
 const blog = (text: string) => renderMarkdown(text, 'blog');
@@ -234,7 +235,6 @@ describe('KaTeX in user-authored styles', () => {
     (style) => {
       for (const tex of [WIDE_DEF, OVER_CAP]) {
         const html = renderMarkdown(tex, style);
-        // `user` text has a per-render parse budget smaller than one such formula (user-limits.spec.ts).
         expect(html).toMatch(
           style === 'user' ? 'Formula limit exceeded' : 'Formula too large',
         );
@@ -247,7 +247,6 @@ describe('KaTeX in user-authored styles', () => {
         nearCapDef,
         `$${'x^{y_{z}}'.repeat(110)}$`,
       ]) {
-        // nearCapDef renders to ~400 KB, past the user style's output budget (markdown.spec.ts).
         const rendered = renderMarkdown(
           tex,
           tex === nearCapDef ? 'blog' : style,
@@ -305,7 +304,9 @@ describe('KaTeX in user-authored styles', () => {
     );
   });
 
-  // Normal run ~1s; with the formula limits removed the same input runs for minutes. The bound sits between, so a slow shared runner passes and a lost limit fails.
+  // Normal run ~1s; with the formula limits removed the same input runs for
+  // minutes. The bound sits between, so a slow shared runner passes and a lost
+  // limit fails.
   const CATASTROPHIC_MS = 20_000;
   it('renders a 200k-character field of worst-case formulas in bounded time', () => {
     const worst = [

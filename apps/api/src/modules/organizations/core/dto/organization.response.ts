@@ -62,9 +62,17 @@ export class OrganizationViewerResponse {
   isMember!: boolean;
   /** The viewer is an admin or holds judge.edit_all_organization. */
   canAdminister!: boolean;
-  /** The viewer may create problems for the organization (`POST /organizations/{slug}/problems`): an administrator holding `judge.create_organization_problem`. */
+  /**
+   * The viewer may create problems for the organization
+   * (`POST /organizations/{slug}/problems`): an administrator holding
+   * `judge.create_organization_problem`.
+   */
   canCreateProblem!: boolean;
-  /** The viewer may create contests for the organization (`POST /organizations/{slug}/contests`): an administrator holding `judge.create_private_contest`. */
+  /**
+   * The viewer may create contests for the organization
+   * (`POST /organizations/{slug}/contests`): an administrator holding
+   * `judge.create_private_contest`.
+   */
   canCreateContest!: boolean;
   /** The viewer's pending join request, else null. */
   pendingRequestId!: string | null;

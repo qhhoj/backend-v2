@@ -16,7 +16,10 @@ const forBridge = scenarios.filter((scenario) =>
   scenario.applies_to.includes('bridge'),
 );
 
-/** judge-v2's conformance scenarios (vendored in libs/judge-proto) played by a scripted judge against the real bridge, Mongo and Redis: one Mongo and Redis for the file; before each scenario the old bridge stops (its timers die), Mongo and Redis are emptied and one bridge with the scenario's timings starts. The accept, grace and handshake clocks are the runner's (`ScenarioClocks`). */
+/**
+ * Runs judge-v2's conformance scenarios against the real bridge. Each scenario
+ * starts with a new bridge and empty Mongo and Redis.
+ */
 describe('protocol conformance (judge-v2 proto/conformance)', () => {
   let bridge: BridgeTest;
   const redis = new Redis(TEST_REDIS_URL);

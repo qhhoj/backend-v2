@@ -326,6 +326,23 @@ describe('disqualification', () => {
     ).toEqual([contest._id]);
   });
 
+  it('repairs a lost rescore when the same bulk run is sent again', async () => {
+    const user = await createUserWith(api, 'dq_repeat');
+    const contest = await createContest(api, { authors: [editorId] });
+    const row = await joinParticipation(api, contest._id, user._id);
+    const run = () =>
+      authed(
+        api.http().post(contestUrl(contest.key, '/participations/disqualify')),
+        editor,
+      ).send({ ids: [row._id], disqualified: true });
+    await run().expect(200);
+    await rescores.obliterate({ force: true });
+    await run().expect(200);
+    expect(
+      (await rescores.getJobs(['waiting'])).map((job) => job.data.contestId),
+    ).toEqual([contest._id]);
+  });
+
   it('searches participants by part of the username, for editors only', async () => {
     const contest = await createContest(api, { authors: [editorId] });
     for (const name of ['search_Alice', 'search_malin', 'search_bob'])

@@ -26,8 +26,8 @@ interface ObjectLabel {
 }
 
 /**
- * Where a kind's name lives: the model and the one field shown (`null`: no name, only whether it still exists).
- * Soft-deleted problems keep their code but read as deleted. Kinds not listed (comment, submission_batch) are never looked up.
+ * The model and field that name each kind. `null` shows only whether the record
+ * still exists. Kinds that are not listed are never looked up.
  */
 const LABEL_FIELDS: Record<string, { model: string; field: string | null }> = {
   problem: { model: Problem.name, field: 'code' },

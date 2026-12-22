@@ -1,4 +1,7 @@
-import { CONTEST_CHEATING_BAN_REASON } from '../src/modules/users/moderation/account-bans.service';
+import {
+  AccountBans,
+  CONTEST_CHEATING_BAN_REASON,
+} from '../src/modules/users/moderation/account-bans.service';
 
 import { authed, createUserWith, loginAs } from './problem-fixtures';
 
@@ -61,7 +64,19 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from user-ban.e2e-spec.ts
+/** Runs `change` right after the next request has read the user it is about to write. */
+const afterTargetRead = (change: () => PromiseLike<unknown>) => {
+  const users = api.app.get(UsersRepository);
+  const read = users.findByUsername.bind(users);
+  return jest
+    .spyOn(users, 'findByUsername')
+    .mockImplementationOnce(async (...args) => {
+      const user = await read(...args);
+      await change();
+      return user;
+    });
+};
+
 {
   describe('ban and unban', () => {
     beforeAll(() => api.reset());
@@ -166,6 +181,39 @@ afterAll(() => api.teardown());
         ['ban', 'spam'],
         ['unban', 'spam'],
       ]);
+    });
+
+    it('unban restores the active flag the account had when the ban was saved', async () => {
+      const moderator = await loginAs(
+        api,
+        (
+          await createUserWith(api, 'moderator4', {
+            permissions: ['judge.ban_user'],
+          })
+        )._id,
+      );
+      const signup = await createUserWith(api, 'signup', { isActive: false });
+      const target = afterTargetRead(() =>
+        api.users.updateOne({ _id: signup._id }, { isActive: true }),
+      );
+      try {
+        await authed(
+          api.http().post('/api/internal/users/signup/ban'),
+          moderator,
+        )
+          .send({ reason: 'spam' })
+          .expect(204);
+      } finally {
+        target.mockRestore();
+      }
+      await authed(
+        api.http().post('/api/internal/users/signup/unban'),
+        moderator,
+      ).expect(204);
+      expect(await api.users.findById(signup._id).lean()).toMatchObject({
+        banReason: null,
+        isActive: true,
+      });
     });
 
     it('never bans yourself, a superuser, or without ban_user', async () => {
@@ -309,7 +357,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from user-admin.e2e-spec.ts
 {
   const BASE = '/api/internal/admin/users';
   const STAFF_KEYS = [
@@ -393,7 +440,8 @@ afterAll(() => api.teardown());
       new RegExp(`(IXSCAN|COUNT_SCAN) \\{ ${key}: 1 \\}`);
 
     it('serves each filter and order from its index', async () => {
-      // The auth guard reads the session's user by _id (an EXPRESS plan) on every request; the list's own reads are not express.
+      // The auth guard reads the session's user by `_id`, an `EXPRESS` plan, on
+      // every request. The list's own reads are not express.
       const cases: Array<{
         query: string;
         find: RegExp;
@@ -432,7 +480,8 @@ afterAll(() => api.teardown());
           count: onIndex('banReason'),
         },
         {
-          // Not banned has no index of its own: the find walks _id, and the count is the whole collection's, as the unfiltered list's is.
+          // Not banned has no index of its own: the find walks _id, and the
+          // count is the whole collection's, as the unfiltered list's is.
           query: '?banned=false',
           find: /IXSCAN \{ _id: 1 \}/,
           mayUseSort: false,
@@ -545,7 +594,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from judges.e2e-spec.ts
 {
   const JUDGES = '/api/internal/judges';
   describe('/api/internal/judges', () => {
@@ -783,7 +831,8 @@ afterAll(() => api.teardown());
         row('QU', { pinnedJudge: 'judge-ren' }),
         row('G', { judgedOn: 'judge-ren' }),
       ]);
-      // a run handed out before the judge dropped may still resume under the old name
+      // A run handed out before the judge dropped may still resume under the
+      // earlier name.
       await rename('judge-ren', 'judge-new')
         .expect(409)
         .expect(issueCodes(['judge_busy']));
@@ -830,7 +879,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from integration-clients.e2e-spec.ts
 {
   interface Client {
     id: string;
@@ -1346,6 +1394,117 @@ afterAll(() => api.teardown());
         .expect(issueCodes(['user_banned']));
     });
 
+    it.each([
+      ['activation', { isActive: true }],
+      ['rank', { displayRank: 'teacher' }],
+      ['listing', { isUnlisted: false }],
+    ])(
+      'lifts a ban only by the unban action: a profile edit of the %s leaves a banned account as it is',
+      async (field, body) => {
+        const name = `banned_${field}`;
+        const user = await createUserWith(api, name, {
+          isActive: false,
+          deactivatedAt: new Date(),
+          isUnlisted: true,
+        });
+        const target = afterTargetRead(() =>
+          api.app.get(AccountBans).ban(user, 'spam'),
+        );
+        try {
+          await authed(api.http().patch(`${USER(name)}/profile`), admin)
+            .send(body)
+            .expect(409);
+        } finally {
+          target.mockRestore();
+        }
+        expect(await api.users.findById(user._id).lean()).toMatchObject({
+          banReason: 'spam',
+          displayRank: 'banned',
+          isUnlisted: true,
+          isActive: false,
+        });
+      },
+    );
+
+    it.each([
+      ['ban', 'post', '/api/internal/users/NAME/ban', { reason: 'spam' }],
+      [
+        'reset_two_factor',
+        'post',
+        '/api/internal/users/NAME/reset-two-factor',
+        {},
+      ],
+      [
+        'staff_set_password',
+        'post',
+        `${USER('NAME')}/password`,
+        { currentPassword: OLD, newPassword: 'fresh passphrase 1' },
+      ],
+      [
+        'staff_remove_social_links',
+        'delete',
+        `${USER('NAME')}/social-links`,
+        {},
+      ],
+      [
+        'staff_edit',
+        'patch',
+        `${USER('NAME')}/profile`,
+        { currentPassword: OLD, email: 'moved@example.com' },
+      ],
+      ['staff_edit', 'patch', `${USER('NAME')}/profile`, { isActive: false }],
+    ] as const)(
+      'keeps the audit row of a saved %s (%s %s) when the session clean-up fails',
+      async (action, method, path, body) => {
+        const name = `audited_${newId().slice(-8)}`;
+        const user = await createUserWith(api, name);
+        const staff = await loginAs(
+          api,
+          (
+            await createUserWith(api, `staff_${newId().slice(-8)}`, {
+              permissions: [
+                'judge.change_profile',
+                'auth.change_user',
+                'judge.ban_user',
+              ],
+            })
+          )._id,
+        );
+        const cleanUp = jest
+          .spyOn(api.sessions, 'destroyAllForUser')
+          .mockRejectedValueOnce(new Error('Redis is down'));
+        try {
+          await authed(api.http()[method](path.replace('NAME', name)), staff)
+            .send(body)
+            .expect(500);
+        } finally {
+          cleanUp.mockRestore();
+        }
+        const rows = await api.revisions
+          .find({ entity: 'user', entityId: user._id })
+          .lean();
+        expect(rows.map((row) => row.action)).toEqual([action]);
+      },
+    );
+
+    it('keeps every former name when two renames follow each other at once', async () => {
+      const users = api.app.get(UsersRepository);
+      const { _id } = await createUserWith(api, 'first');
+      await users.rename(_id, 'first', 'second');
+      for (let round = 0; round < 30; round++) {
+        const next = `third${round}`;
+        const followUp = async () => {
+          while (!(await users.rename(_id, 'first', next)));
+        };
+        await Promise.all([users.rename(_id, 'second', 'first'), followUp()]);
+        const row = (await api.users.findById(_id).lean())!;
+        expect(row.previousUsernames).toEqual(
+          expect.arrayContaining(['first', 'second']),
+        );
+        await users.rename(_id, next, 'second');
+      }
+    });
+
     it('renames, keeping the old name pointing at the profile, and refuses a taken name', async () => {
       await createUserWith(api, 'kim');
       await createUserWith(api, 'lee');
@@ -1856,6 +2015,31 @@ afterAll(() => api.teardown());
         actor: null,
         object: { label: null, deleted: true },
       });
+    });
+
+    it('names a site config key in its entries, not its value', async () => {
+      const editor = await loginAs(
+        api,
+        (
+          await createUserWith(api, 'configeditor', {
+            permissions: ['judge.change_miscconfig'],
+          })
+        )._id,
+      );
+      await authed(
+        api.http().put('/api/internal/admin/site/config/home_banner'),
+        editor,
+      )
+        .send({ value: 'Welcome back' })
+        .expect(200);
+      const { body } = await feed({ type: 'miscConfig' });
+      expect(body.items).toHaveLength(1);
+      expect(body.items[0]).toMatchObject({
+        object: { label: 'home_banner', deleted: false },
+        changedFields: ['value'],
+      });
+      expect(JSON.stringify(body)).not.toContain('Welcome back');
+      await api.revisions.deleteMany({ entity: 'miscConfig' });
     });
 
     it('names an organization only to a viewer who may edit every organization', async () => {

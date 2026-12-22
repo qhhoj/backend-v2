@@ -66,7 +66,10 @@ export class ContestReplayService {
     private readonly repository: ContestReplayRepository,
   ) {}
 
-  /** Chunks under a new build id, then the head (unless a later-started build already wrote one), then older builds' chunks go: an api read always sees one complete build. Before `endTime + REPLAY_SETTLE_MS` (the judge is still working, or the contest runs), for `final_submission` (its scores exist only after the final judge) and for a vanished contest there is no replay and any head is removed; a delayed job that runs a hair early (clock skew) removes nothing useful, and the next reader's poll queues it again. */
+  /**
+   * Writes the chunks, then the head, then removes old chunks, so a read always
+   * sees one complete build. Removes the head when there is no replay to show.
+   */
   async build(
     contestId: string,
     { now = new Date(), maxEvents = REPLAY_MAX_EVENTS }: BuildOptions = {},

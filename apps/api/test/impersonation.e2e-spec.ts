@@ -118,6 +118,26 @@ describe('impersonation', () => {
     expect(sessionOf(restored).impersonatorId).toBeNull();
   });
 
+  it('records who acted as whom, from start to end, in the audit log', async () => {
+    await api.revisions.deleteMany({});
+    await post(`${IMPERSONATE}/stop`, await impersonate(aliceId)).expect(200);
+    await post(`${AUTH}/logout`, await impersonate(aliceId)).expect(204);
+    await post(`${AUTH}/logout`, await login('bob')).expect(204);
+    const rows = await api.revisions
+      .find({ entity: 'user' })
+      .sort({ _id: 1 })
+      .lean();
+    expect(
+      rows.map((row) => [row.action, String(row.userId), String(row.entityId)]),
+    ).toEqual(
+      ['start', 'stop', 'start', 'stop'].map((step) => [
+        `impersonate_${step}`,
+        adminId,
+        aliceId,
+      ]),
+    );
+  });
+
   it('refuses non-superusers', async () => {
     await post(`${IMPERSONATE}/${aliceId}`, await login('bob'))
       .expect(403)

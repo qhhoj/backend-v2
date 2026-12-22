@@ -15,6 +15,7 @@ import {
   SubmissionEventsService,
 } from '@libs/judging';
 import type { SubmissionGradedJob } from '@libs/judging';
+import { ContestsRepository } from '../../contests/core/contests.repository';
 import { ProblemAccess } from '../../problems/core/problem-access';
 import { ProblemsService } from '../../problems/core/problems.service';
 import { RevisionsRepository } from '../../shared/revisions.repository';
@@ -37,7 +38,11 @@ import type { OverriddenScore } from './score-override';
 const editsProblem = (principal: Principal, problem: Problem): boolean =>
   ProblemAccess.canEdit(principal, ProblemAccess.accessView(problem));
 
-/** What a score override writes and logs. The row will read as graded, so `shownError` would show an internal error's message to everyone: the message moves off the row into the revision, which only staff read. A run that did not grade every case (IE, AB) loses its cases, or batch scoring (ioi16) would credit a batch it stopped inside. */
+/**
+ * An internal error's message moves to the staff-only revision, or everyone
+ * would see it. A run that did not finish loses its cases, so no batch is
+ * scored.
+ */
 const overrideWrites = (
   submission: Submission,
   score: OverriddenScore,
@@ -71,7 +76,11 @@ const cannotManageProblem = (): AppError =>
     'You cannot manage submissions of this problem',
   );
 
-/** A deleted or tombstoned problem's submissions are history: a rejudge or reject would overwrite their stored result and cases while the problem's data is gone or about to be purged. */
+/**
+ * A deleted or tombstoned problem's submissions are history: a rejudge or
+ * reject would overwrite their stored result and cases while the problem's data
+ * is gone or about to be purged.
+ */
 function assertProblemLive(problem: { deletedAt?: Date | null }): void {
   if (!problem.deletedAt) return;
   const message = 'The problem is deleted; restore it first';
@@ -88,6 +97,7 @@ export class SubmissionActionsService {
     private readonly submissions: SubmissionsRepository,
     private readonly problems: ProblemsService,
     private readonly visibility: SubmissionsService,
+    private readonly contests: ContestsRepository,
     private readonly commands: BridgeCommandsService,
     private readonly events: SubmissionEventsService,
     private readonly revisions: RevisionsRepository,
@@ -95,7 +105,11 @@ export class SubmissionActionsService {
     private readonly graded: JobProducer<SubmissionGradedJob>,
   ) {}
 
-  /** Legacy `abort_submission`: the owner (unless an admin rejudged it) or `judge.abort_any_submission`. Queued → AB here; running → the bridge terminates it; finished → nothing. */
+  /**
+   * For the owner until an admin rejudges, or with
+   * `judge.abort_any_submission`. A queued run becomes AB and a finished one is
+   * left alone.
+   */
   async abort(principal: Principal, id: string): Promise<void> {
     const { submission } = await this.visibility.visible(
       principal,
@@ -120,7 +134,9 @@ export class SubmissionActionsService {
     await this.commands.publish({ type: 'abort', submissionId: id });
   }
 
-  /** `judge.rejudge_submission` on an editable problem, with no contest scope (legacy checks none); a locked submission or one a judge holds is a conflict. */
+  /**
+   * Ignores the contest scope. A locked or unjudged submission is a conflict.
+   */
   async rejudge(principal: Principal, id: string): Promise<void> {
     const { submission, problem } = await this.visibility.visible(
       principal,
@@ -132,6 +148,8 @@ export class SubmissionActionsService {
     assertProblemLive(problem);
     if (isSubmissionLocked(submission.lockedAfter))
       throw new AppError('conflict', 409, 'The submission is locked');
+    if (submission.status === 'PD' && submission.result === 'RJ')
+      return this.rejudgeRejectedPending(submission);
     if (submission.status === 'PD')
       throw new AppError(
         'conflict',
@@ -144,14 +162,40 @@ export class SubmissionActionsService {
         SUBMISSION_PRIORITY.rejudge,
       ))
     )
-      throw new AppError('conflict', 409, 'The submission is being judged');
+      throw new AppError(
+        'conflict',
+        409,
+        'The submission is still queued or being judged',
+      );
     await this.events.publish(
       submissionEvent(gradedJobOf(submission), 'queued', 'QU'),
     );
     await this.commands.judge([id]);
   }
 
-  /** `judge.reject_submission` on an editable problem, with no contest scope, once judging is over. */
+  /**
+   * Returns to pending for the contest's final judging, or is queued now when
+   * the contest has none.
+   */
+  private async rejudgeRejectedPending(submission: Submission): Promise<void> {
+    const id = uuidStr(submission._id);
+    await this.submissions.restorePending(id);
+    const contest =
+      submission.contest &&
+      (await this.contests.findById(uuidStr(submission.contest)));
+    if (contest && contest.formatName === 'final_submission') return;
+    if (!(await this.submissions.queuePending(id, SUBMISSION_PRIORITY.rejudge)))
+      return;
+    await this.events.publish(
+      submissionEvent(gradedJobOf(submission), 'queued', 'QU'),
+    );
+    await this.commands.judge([id]);
+  }
+
+  /**
+   * `judge.reject_submission` on an editable problem, with no contest scope,
+   * once judging is over. Logged as a `submission` revision.
+   */
   async reject(principal: Principal, id: string): Promise<void> {
     const { submission, problem } = await this.visibility.visible(
       principal,
@@ -167,13 +211,27 @@ export class SubmissionActionsService {
         409,
         'The submission is still being judged',
       );
+    await this.revisions.append({
+      entity: 'submission',
+      entityId: id,
+      action: 'reject',
+      userId: principal.userId,
+      changes: {
+        result: { before: submission.result, after: 'RJ' },
+        points: { before: submission.points, after: 0 },
+      },
+      comment: '',
+    });
     await this.notifyGraded(submission);
     await this.events.publish(
       submissionEvent(gradedJobOf(submission), 'done', submission.status),
     );
   }
 
-  /** Legacy submission admin's score fields (`judge.change_submission` on an editable problem), once judging is over. The row reads as graded with the given verdict and points; the case results stay as judged, except a run's that stopped partway (IE, AB), which are cleared. `lock` also locks it so a rejudge cannot discard the override. Logged as a `submission` revision with the comment. */
+  /**
+   * Sets a manual verdict and score after judging. `lock` also locks the row,
+   * so a rejudge cannot discard the override.
+   */
   async overrideScore(
     principal: Principal,
     id: string,
@@ -229,7 +287,10 @@ export class SubmissionActionsService {
     );
   }
 
-  /** Legacy `locked_after` on the submission form: `judge.lock_submission` and edit rights on the problem. A locked submission is skipped by bulk rejudges (unless forced) and refused by a single rejudge. Logged as a `submission` revision. */
+  /**
+   * A bulk rejudge skips a locked submission unless forced, and a single
+   * rejudge refuses it.
+   */
   async setLock(
     principal: Principal,
     id: string,

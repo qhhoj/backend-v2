@@ -14,15 +14,25 @@ const refIn = (message: Json, kind: string): AssignmentRef | null => {
   return inner?.ref ? AssignmentRef.fromJSON(inner.ref) : null;
 };
 
-/** The bridge clocks the runner owns (every bridge it boots uses them), and the transcript steps that move each one: a host stall never decides an Assign's accept window, a lost judge's grace or a session's Hello deadline. */
+/**
+ * Clocks that only transcript steps move, so a slow host never decides the
+ * accept window, the grace or the Hello deadline.
+ */
 export class ScenarioClocks {
   readonly accept = new ManualAcceptClock();
   readonly grace = new ManualGraceClock();
   readonly handshake = new ManualHandshakeClock();
-  /** The flood cap's clock (`messageRateClock.now` while a scenario runs): it moves only with `pass`, so a `repeat` burst is one instant on any host. */
+  /**
+   * The flood cap's clock (`messageRateClock.now` while a scenario runs): it
+   * moves only with `pass`, so a `repeat` burst is one instant on any host.
+   */
   private scriptedNow = Date.now();
 
-  /** Before an expected bridge message (expanded): an Abort of a run whose accept window is armed is that window's timeout; an Assign of a later generation of a run in grace follows that grace's expiry. */
+  /**
+   * Before an expected bridge message (expanded): an Abort of a run whose
+   * accept window is armed is that window's timeout; an Assign of a later
+   * generation of a run in grace follows that grace's expiry.
+   */
   beforeExpect(message: Json): void {
     const aborted = refIn(message, 'abort');
     if (aborted) this.accept.fire(aborted);
@@ -30,7 +40,10 @@ export class ScenarioClocks {
     if (assigned) this.grace.expireBefore(assigned);
   }
 
-  /** Before an expected end of `judge`'s session: DEADLINE_EXCEEDED of a session waiting for its Hello is that deadline. The bridge arms it once the key check passed, so it is waited for until the stream ends some other way (an idle timeout). */
+  /**
+   * DEADLINE_EXCEEDED is the Hello deadline, which the bridge arms only after
+   * the key check, so this waits for it.
+   */
   async beforeClosed(
     judge: string,
     status: string,

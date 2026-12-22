@@ -16,7 +16,10 @@ const PLAIN_FIELDS = {
   notes: 'notes',
 } as const satisfies Partial<Record<keyof UpdateUserByStaffDto, keyof User>>;
 
-/** The plain profile fields that differ from the stored user: the write and its audit entry. `about` is logged by length, never its text. Pure. */
+/**
+ * The plain profile fields that differ from the stored user: the write and its
+ * audit entry. `about` is logged by length, never its text. Pure.
+ */
 export function fieldChanges(
   user: UserDocument,
   dto: UpdateUserByStaffDto,

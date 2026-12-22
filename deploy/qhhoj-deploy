@@ -77,6 +77,13 @@ running_contest() { # the end time of a running contest that ends within 24 h; l
     if (c) print(c.endTime.toISOString());'
 }
 
+defer_during_contest() { # a restart interrupts live judging; --force skips the check
+  local contest
+  [ "$FORCE" = 0 ] || return 0
+  contest="$(running_contest)"
+  [ -z "$contest" ] || defer "a contest is running; retry after $contest"
+}
+
 BACKEND_UNITS="qhhoj-api qhhoj-bridge qhhoj-worker"
 units_active() { # each unit on its own: `systemctl is-active a b c` succeeds when any one of them is active
   local unit
@@ -175,15 +182,13 @@ deploy_backend() { # <tag> [--force] [--token-stdin]
   FORCE=0 TOKEN_STDIN=0
   parse_backend_flags "${@:2}"
   valid_tag "$tag"
-  if [ "$FORCE" = 0 ]; then
-    local contest; contest="$(running_contest)"
-    [ -z "$contest" ] || defer "a contest is running; retry after $contest"
-  fi
+  defer_during_contest
   if [ "$TOKEN_STDIN" = 1 ]; then login_registry; authfile="$TMP/auth.json"; fi
   podman pull --authfile "$authfile" "$IMAGE:$tag"
   previous="$(live backend)"
   build_indexes "$tag" || die "index build of $tag failed; ${previous:-nothing} stays live"
   run_migrations "$tag" || die "migrations of $tag failed; ${previous:-nothing} stays live"
+  defer_during_contest # the index build and the migrations can take long enough for a contest to start
   if switch_backend "$tag" && backend_healthy; then
     record backend "$tag"; prune_images; say "deployed backend $tag"; return
   fi

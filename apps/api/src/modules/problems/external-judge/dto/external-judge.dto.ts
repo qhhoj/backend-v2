@@ -18,7 +18,10 @@ import {
 
 export const MAX_MAPPED_LANGUAGES = 200;
 const MAX_TEXT = 100;
-/** The OJ and problem id are URL path segments on the external judge: a dot segment would resolve to another API path. */
+/**
+ * The OJ and problem id are URL path segments on the external judge: a dot
+ * segment would resolve to another API path.
+ */
 const DOT_SEGMENTS = ['.', '..'];
 const NOT_DOT_SEGMENT = { message: 'Must not be "." or "..".' };
 

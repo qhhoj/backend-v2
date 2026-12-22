@@ -1,5 +1,4 @@
 import { SaxesParser } from 'saxes';
-import type { SaxesTagPlain } from 'saxes';
 
 export interface XmlElement {
   name: string;
@@ -21,13 +20,17 @@ export class XmlError extends Error {
   }
 }
 
-/** Streaming SAX parse into a plain tree: no DTD (so no entity expansion or XXE), hard caps on size, element count and depth, fed in chunks so the first failure stops the work. */
+/**
+ * Streaming SAX parse into a plain tree: no DTD (so no entity expansion or
+ * XXE), hard caps on size, element count and depth, fed in chunks so the first
+ * failure stops the work.
+ */
 export function parseXml(xml: string): XmlElement {
   if (Buffer.byteLength(xml) > XML_LIMITS.maxBytes)
     throw new XmlError(
       `problem.xml is larger than ${XML_LIMITS.maxBytes} bytes`,
     );
-  const parser = new SaxesParser({ position: false });
+  const parser = new SaxesParser({ position: false, xmlns: false });
   const stack: XmlElement[] = [];
   let root = null as XmlElement | null;
   let elements = 0;
@@ -39,7 +42,7 @@ export function parseXml(xml: string): XmlElement {
     fail(`problem.xml is not well-formed: ${error.message}`),
   );
   parser.on('doctype', () => fail('problem.xml must not declare a DOCTYPE'));
-  parser.on('opentag', (tag: SaxesTagPlain) => {
+  parser.on('opentag', (tag) => {
     if (++elements > XML_LIMITS.maxElements)
       return fail('problem.xml has too many elements');
     if (stack.length >= XML_LIMITS.maxDepth)

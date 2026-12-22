@@ -38,7 +38,6 @@ beforeAll(async () => {
 });
 afterAll(() => worker.teardown());
 
-// from notification-trim.e2e-spec.ts
 {
   const MINUTE = 60_000;
   const DAY = 24 * 60 * MINUTE;
@@ -173,7 +172,6 @@ afterAll(() => worker.teardown());
   });
 }
 
-// from notification-fanout.e2e-spec.ts
 {
   const minutesFromNow = (offset: number) =>
     new Date(Date.now() + offset * 60_000);
@@ -483,7 +481,6 @@ afterAll(() => worker.teardown());
   });
 }
 
-// from deleted-problem-readers.e2e-spec.ts
 {
   describe('deleted problems in the worker readers', () => {
     beforeAll(() => worker.reset());

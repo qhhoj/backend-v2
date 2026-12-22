@@ -28,7 +28,8 @@ export class ExternalJudgeConnectionController {
    * saved base URL and token and answers the OJ ids it serves. Errors: 409
    * `external_judge_not_configured`, 502 `external_judge_unauthorized`, 404
    * `external_judge_not_found`, 502 `external_judge_rejected`, 503
-   * `external_judge_unavailable`, 429 `rate_limited` (10 tests per user per minute). Messages never carry the URL or the token.
+   * `external_judge_unavailable`, 429 `rate_limited` (10 tests per user per
+   * minute). Messages never carry the URL or the token.
    */
   @Post('test')
   @HttpCode(200)

@@ -14,7 +14,11 @@ export interface IoiConfig {
   lastScoreAltering: boolean;
 }
 
-/** Legacy `LegacyIOIContestFormat` ("IOI (pre-2016)", key `ioi`): best points per problem timed at the first submission reaching them; without `cumtime`, cumtime is the last score-altering time. */
+/**
+ * Best points per problem, timed at the first submission that reaches them.
+ * Without `cumtime`, the cumtime is the last score-altering time, or 0 without
+ * `lastScoreAltering`.
+ */
 export const ioiFormat: ContestFormat<IoiConfig> = {
   parseConfig: (raw) =>
     parseKnownConfig<IoiConfig>(raw, {

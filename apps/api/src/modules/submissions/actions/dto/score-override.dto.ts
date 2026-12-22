@@ -27,7 +27,10 @@ export class ScoreOverrideDto {
   @ApiProperty({ enum: OVERRIDE_RESULTS, enumName: 'OverrideResult' })
   @IsIn(OVERRIDE_RESULTS)
   result!: OverrideResult;
-  /** Points on the problem's scale, 0 to the problem's points (3 decimals); a problem without partial points takes only 0 or full. */
+  /**
+   * Points on the problem's scale, 0 to the problem's points (3 decimals); a
+   * problem without partial points takes only 0 or full.
+   */
   @IsNumber({ allowNaN: false, allowInfinity: false, maxDecimalPlaces: 3 })
   @Min(0)
   points!: number;

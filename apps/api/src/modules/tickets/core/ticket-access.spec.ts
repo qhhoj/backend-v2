@@ -71,7 +71,7 @@ describe('TicketAccess', () => {
     expect(
       TicketAccess.canSee(principalWith(['judge.edit_own_problem']), linked),
     ).toBe(true);
-    // listed as an author but without the edit permission: legacy `is_editable_by` is false
+    // An author without the edit permission cannot edit the problem.
     expect(TicketAccess.canSee(principalWith([]), linked)).toBe(false);
     expect(
       TicketAccess.canSee(

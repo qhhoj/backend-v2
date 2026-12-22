@@ -9,22 +9,24 @@ import { ProblemsRepository } from '../../problems/core/problems.repository';
 import type { BulkRejudgeResponse } from '../../submissions/batch/dto/submission-batch.dto';
 import { SubmissionBatchService } from '../../submissions/batch/submission-batch.service';
 import type { ContestDocument } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import type { QueuedResponse } from '../core/dto/queued.response';
 import type { ContestProblemRejudgeDto } from './dto/contest-problem-ops.dto';
 
-/** Legacy contest admin per-problem `rejudge_view` and `rescore_view`, for contest editors. */
 @Injectable()
 export class ContestProblemOpsService {
   constructor(
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly problems: ProblemsRepository,
     private readonly batches: SubmissionBatchService,
     @InjectJob(contestJobs.rescore)
     private readonly rescores: JobProducer<ContestRescoreJob>,
   ) {}
 
-  /** The bulk-rejudge rules (limit, locked, in-flight, dry run) over the problem's submissions in this contest only; logged like every batch. */
+  /**
+   * The bulk-rejudge rules (limit, locked, in-flight, dry run) over the
+   * problem's submissions in this contest only; logged like every batch.
+   */
   async rejudge(
     principal: Principal,
     key: string,
@@ -61,7 +63,7 @@ export class ContestProblemOpsService {
     key: string,
     code: string,
   ): Promise<{ contest: ContestDocument; problemId: string }> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     const problem = await this.problems.findByCode(code);
     const isListed =
       problem !== null &&

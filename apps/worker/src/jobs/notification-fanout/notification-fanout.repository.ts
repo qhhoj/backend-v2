@@ -44,7 +44,10 @@ const textFields = (draft: NotificationDraft) => ({
   priority: draft.priority,
 });
 
-/** One announcement as written to inboxes: `at` orders rows and text (the announcement's creation), `now` is the processing time that rows expire from. */
+/**
+ * One announcement as written to inboxes: `at` orders rows and text (the
+ * announcement's creation), `now` is the processing time that rows expire from.
+ */
 export interface AnnouncementStamp {
   ref: string;
   at: Date;
@@ -98,7 +101,10 @@ export class NotificationFanoutRepository {
       .cursor();
   }
 
-  /** The users of `userIds` that already took announcement `ref`, in an unread or a read row: found by `{user, refs}`. */
+  /**
+   * The users of `userIds` that already took announcement `ref`, in an unread
+   * or a read row: found by `{user, refs}`.
+   */
   async appliedUsers(
     userIds: readonly string[],
     ref: string,
@@ -110,7 +116,10 @@ export class NotificationFanoutRepository {
     return new Set(rows.map((row) => uuidStr(row.user)));
   }
 
-  /** Per user: merge into the unread row of the group, else insert (the filter names `unread: true`, the partial unique index). A user whose insert lost to a concurrent writer is merged again, up to `MERGE_ROUNDS`. Then the texts follow the newest announcement only: `lastActivityAt` moves forward with `$max`, so a reordered run puts nothing older on top. Users who already took the announcement are not merged again but still get the text step, so a retry repairs text a failed run left stale. */
+  /**
+   * Merges into the unread row of the group, else inserts. A lost insert race
+   * is merged again. A retry also repairs text that a failed run left stale.
+   */
   async upsertRows(
     userIds: readonly string[],
     draft: NotificationDraft,
@@ -150,7 +159,10 @@ export class NotificationFanoutRepository {
     return userIds.filter((user) => !done.has(user));
   }
 
-  /** Returns the users whose insert lost on the unique partial index (to be merged again); any other error is thrown. */
+  /**
+   * Returns the users whose insert lost on the unique partial index (to be
+   * merged again); any other error is thrown.
+   */
   private async mergeCounts(
     userIds: readonly string[],
     draft: NotificationDraft,

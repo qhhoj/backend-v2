@@ -52,7 +52,11 @@ class ByteCounter extends Transform {
   }
 }
 
-/** Streams a response body to `destination`, refusing more than `maxBytes` (announced or actual). A body that breaks off (reset, idle timeout) is `polygon_unavailable`, naming how far it got. */
+/**
+ * Streams a response body to `destination`, refusing more than `maxBytes`
+ * (announced or actual). A body that breaks off (reset, idle timeout) is
+ * `polygon_unavailable`, naming how far it got.
+ */
 export async function writeCappedBody(
   response: Response,
   destination: string,
@@ -111,7 +115,11 @@ export class IdleWatch {
   }
 }
 
-/** Why a request or a body stream failed: a timeout (a DOMException, not always an `Error` here), or the network error code (ENOTFOUND, ECONNRESET, a TLS code...). */
+/**
+ * Why a request or a body stream failed: a timeout (a DOMException, not always
+ * an `Error` here), or the network error code (ENOTFOUND, ECONNRESET, a TLS
+ * code...).
+ */
 export function failureTextOf(error: unknown): string {
   const { name, message, code, cause } = (error ?? {}) as {
     name?: unknown;

@@ -18,7 +18,10 @@ import type { TicketAccessView } from './ticket-access';
 import { TicketsRepository } from './tickets.repository';
 import type { TicketDocument } from './tickets.repository';
 
-/** `{}` clauses (staff see all) are dropped: an `$and` around them turns the unfiltered count into a collection scan. */
+/**
+ * `{}` clauses (staff see all) are dropped: an `$and` around them turns the
+ * unfiltered count into a collection scan.
+ */
 export const allOf = (clauses: FilterQuery<Ticket>[]): FilterQuery<Ticket> => {
   const narrowing = clauses.filter((clause) => Object.keys(clause).length);
   return narrowing.length > 1 ? { $and: narrowing } : (narrowing[0] ?? {});
@@ -33,7 +36,10 @@ export interface TicketSubject {
 const contestIdOf = (ticket: TicketDocument): string | null =>
   ticket.contest ? uuidStr(ticket.contest) : null;
 
-/** Everything that needs a ticket's surroundings: the linked problem and the contest for access, the linked item for display. */
+/**
+ * Everything that needs a ticket's surroundings: the linked problem and the
+ * contest for access, the linked item for display.
+ */
 @Injectable()
 export class TicketContextService {
   constructor(
@@ -59,9 +65,9 @@ export class TicketContextService {
   }
 
   /**
-   * Tickets about what the user makes: linked to a problem they author, curate or suggested (`ProblemAccess.editorOfFilter`),
-   * or filed from a contest they author or curate (`ContestAccess.editorOfFilter`). The list's `aboutMine` and the summary's
-   * count; index reads on `linkedItem.id` and `contest`.
+   * Tickets on a problem the user authors, curates or suggested, or filed from
+   * a contest they author or curate. Drives the list's `aboutMine` and its
+   * badge.
    */
   async aboutMineFilter(userId: string): Promise<FilterQuery<Ticket>> {
     const [problemIds, contestIds] = await Promise.all([
@@ -76,7 +82,10 @@ export class TicketContextService {
     };
   }
 
-  /** Legacy `filter_visible_tickets`: own tickets plus tickets of problems the viewer edits; staff see all. The edited problems' ids are looked up (also for `edit_all_problem`, so a ticket of a deleted problem stays unreadable like in `canSee`), keeping the list an index read on `linkedItem.id`. New: tickets filed from contests the viewer edits, the same way. */
+  /**
+   * Staff see all, others their own tickets and those of problems or contests
+   * they edit. Ids are looked up, so tickets of deleted problems stay hidden.
+   */
   async visibleTo(principal: Principal): Promise<FilterQuery<Ticket>> {
     if (TicketAccess.isStaff(principal)) return {};
     const clauses: FilterQuery<Ticket>[] = [
@@ -92,7 +101,11 @@ export class TicketContextService {
     return { $or: clauses };
   }
 
-  /** Tickets filed from contests the viewer edits, by the ids of the existing ones (with `edit_all_contest`, every contest): a deleted contest's tickets are not listed. */
+  /**
+   * Tickets filed from contests the viewer edits, by the ids of the existing
+   * ones (with `edit_all_contest`, every contest): a deleted contest's tickets
+   * are not listed.
+   */
   private async editedContestsClause(
     principal: Principal,
   ): Promise<FilterQuery<Ticket>[]> {
@@ -101,7 +114,10 @@ export class TicketContextService {
     return [{ contest: { $in: await this.contests.idsMatching(editable) } }];
   }
 
-  /** 404 for unknown or malformed ids, 403 for an existing ticket the viewer may not read (UUIDs are not guessable; legacy parity). */
+  /**
+   * 404 for an unknown id and 403 for a ticket the viewer may not read. UUIDs
+   * cannot be guessed, so the 403 is safe.
+   */
   async accessible(
     principal: Principal,
     id: string,
@@ -115,7 +131,10 @@ export class TicketContextService {
     return { ticket, view };
   }
 
-  /** Display data of the linked items and contests, keyed by ticket id: one lookup per kind, however many tickets. A contest the reader cannot see is left out, as the filed-from contest and as the linked item (a problem's editor reads its tickets from any contest). */
+  /**
+   * One lookup per kind for any number of tickets. A contest the reader cannot
+   * see is left out, because problem editors read tickets from any contest.
+   */
   async subjects(
     principal: Principal,
     tickets: TicketDocument[],
@@ -162,7 +181,10 @@ interface Lookups {
 const byId = <T extends { _id: string }>(rows: T[]): Map<string, T> =>
   new Map(rows.map((row) => [uuidStr(row._id), row]));
 
-/** A deleted problem, or a contest that is deleted or hidden from the reader, keeps its type and id, with no key and no url. */
+/**
+ * A deleted problem, or a contest that is deleted or hidden from the reader,
+ * keeps its type and id, with no key and no url.
+ */
 function linkOf(ticket: TicketDocument, found: Lookups): TicketLinkResponse {
   const { type } = ticket.linkedItem;
   const id = uuidStr(ticket.linkedItem.id);

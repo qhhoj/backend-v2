@@ -30,7 +30,11 @@ const STREAM_TYPES = ['text/event-stream', 'application/x-ndjson'];
 
 type Pools = { parameters: Set<string>; properties: Set<string> };
 
-/** Names the document spells: operation parameters (query/path DTOs are inlined as these) and every schema property (mapped-type DTOs are inlined into the schema they build). */
+/**
+ * Names the document spells: operation parameters (query/path DTOs are inlined
+ * as these) and every schema property (mapped-type DTOs are inlined into the
+ * schema they build).
+ */
 function documentedNames(document: OpenAPIObject): Pools {
   const parameters = new Set<string>();
   for (const item of Object.values(document.paths))
@@ -46,9 +50,9 @@ function documentedNames(document: OpenAPIObject): Pools {
 }
 
 /**
- * A DTO with its own component must list the property. One without (a query or param DTO, or a mapped-type
- * intermediate such as `PartialCreateProblemDto`) is checked by name: a parameter for `*QueryDto` / `*ParamDto` / `*ParamsDto` / `*ListDto`,
- * a schema property for the rest. A class that is neither fails here instead of being skipped.
+ * A DTO without its own component is checked by property name, among parameters
+ * or schemas by its class suffix. A missing class fails instead of being
+ * skipped.
  */
 function isDocumented(
   document: OpenAPIObject,
@@ -86,7 +90,11 @@ const contentOf = (operation: OperationObject): Record<string, unknown> =>
 /** Finite NDJSON bodies (one request, one answer): not event streams, so they live outside `/events/`. */
 const NDJSON_SNAPSHOTS = ['GET /api/internal/contests/{key}/feed'];
 
-/** Each scan below covers route sites (`GET /x ...`) and schema sites (`schema Name...`, `/components/schemas/Name/...`): never filter them by a route prefix. */
+/**
+ * Each scan below covers route sites (`GET /x ...`) and schema sites
+ * (`schema Name...`, `/components/schemas/Name/...`): never filter them by a
+ * route prefix.
+ */
 describe('OpenAPI schema quality', () => {
   let document: OpenAPIObject;
   beforeAll(async () => {

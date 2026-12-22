@@ -55,15 +55,11 @@ export class ProblemLifecycleController {
    * Delete a problem (restorable during the grace period)
    *
    * @remarks
-   * Needs `judge.delete_problem` and edit rights on the problem. The body's
-   * `confirmCode` must repeat the problem code. The problem is hidden at once;
-   * it can be restored until the purge job removes its data after the grace
-   * period (setting `problem.deleteGraceDays`), and its submissions are kept. A
-   * problem used by a contest is refused with 409 `problem_in_contest`; each
-   * user may delete 10 problems per hour (429 `rate_limited`). Queues a
-   * recomputation of the points of everyone who solved it. Failures carry the
-   * code in `error.issues[0].code`.
-   * Needs a browser session (API tokens get 403).
+   * Requires `judge.delete_problem`, edit rights and a browser session (API
+   * tokens get 403). `confirmCode` must repeat the code. The problem is hidden
+   * at once and can be restored for `problem.deleteGraceDays`; submissions are
+   * kept. 409 `problem_in_contest` if a contest uses it, and 429 `rate_limited`
+   * after 10 deletes per hour. Errors are in `error.issues[0].code`.
    */
   @SessionOnly()
   @NoImpersonation()

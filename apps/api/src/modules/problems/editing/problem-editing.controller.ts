@@ -35,16 +35,12 @@ export class ProblemEditingController {
    * Create a problem
    *
    * @remarks
-   * Needs `judge.add_problem`. The creator becomes a curator. Some fields are
-   * gated: `isPublic` needs `judge.change_public_visibility`,
-   * `isManuallyManaged` needs `judge.change_manually_managed`, `isFullMarkup`
-   * needs `judge.problem_full_markup`, people, licence, organizations and other
-   * staff fields need `judge.edit_all_problem`, and a time limit above 5 seconds
-   * needs `judge.high_problem_timelimit` (400 `time_limit_too_high`). Writes a
-   * revision, charges the organization's quota for organization-private problems
-   * (403 `quota_exceeded`) and returns the new problem as `GET /problems/{code}`
-   * would. A taken or reserved code is 400 `code_taken`; a code whose test
-   * data directory already exists is 400 `data_directory_taken`.
+   * Requires `judge.add_problem`, and you become a curator. `isPublic`,
+   * `isManuallyManaged` and `isFullMarkup` need their own permissions, and
+   * staff fields need `judge.edit_all_problem`. A time limit above 5 seconds
+   * needs `judge.high_problem_timelimit` (400 `time_limit_too_high`). Errors:
+   * 403 `quota_exceeded`, 400 `code_taken`, and 400 `data_directory_taken` when
+   * the code already has test data.
    */
   @RequirePermission('judge.add_problem')
   @Post()
@@ -77,28 +73,14 @@ export class ProblemEditingController {
    * Update a problem
    *
    * @remarks
-   * Needs edit rights on the problem (404 `not_found` when it is invisible to
-   * the caller, 403 `forbidden` when visible but not editable). Send only the
-   * fields to change; `licenseId` and `date` accept null, other fields refuse
-   * it. The same permission gates as on creation apply to the fields they
-   * protect. Changing the description re-renders the statement; changing the
-   * code moves the test data directory (400 `data_directory_taken` if one
-   * exists) and changing points, partial scoring or organization privacy
-   * rescores the problem. Writes a revision and returns the updated problem.
-   * Without `judge.edit_all_problem`, `organizations` and
-   * `isOrganizationPrivate` (a move) need the organization problem creation
-   * rights in every organization added or removed (403
-   * `organization_rights`) and `judge.add_problem` to leave every organization
-   * for the site (403 `site_problem_rights`); making a site problem private
-   * to no organization needs `judge.edit_all_problem`. Any edit that makes a
-   * public problem visible to everyone by leaving organization privacy needs
-   * `judge.change_public_visibility` (403 `site_publish_rights`); without it,
-   * an edit of `isPublic` or `isOrganizationPrivate` saves only while both
-   * are as its gates read them (409 `conflict`). A move keeps the code; only a
-   * new code of an organization-private problem must carry its first
-   * organization's prefix (400 `organization_code_prefix`, superusers
-   * exempt). A move into an organization spends its problem credits and must
-   * fit its storage (403 `quota_exceeded`).
+   * Needs edit rights (404 `not_found` if invisible, 403 `forbidden` if not
+   * editable). Send only the changed fields. Gated fields follow the rules of
+   * creation. Moving organizations without `judge.edit_all_problem` needs
+   * rights in each (403 `organization_rights`, `site_problem_rights`). Making a
+   * problem public by leaving an organization needs
+   * `judge.change_public_visibility` (403 `site_publish_rights`). Other errors:
+   * 409 `conflict`, 400 `organization_code_prefix` or `data_directory_taken`,
+   * 403 `quota_exceeded`.
    */
   @Patch(':code')
   edit(
@@ -115,12 +97,10 @@ export class ProblemEditingController {
    *
    * @remarks
    * Needs edit rights on the problem. Stores the name and markdown description
-   * for `lang` (`en` or `vi`) and re-renders it. Problems in full-markup mode
-   * need `judge.problem_full_markup` to change the text. The text renders
-   * unsanitized only on a full-markup problem and only when its writer holds
-   * `judge.problem_full_markup`. Sending the stored text again changes nothing,
-   * except that a writer holding `judge.problem_full_markup` takes it over.
-   * Answers 204 and invalidates the cached PDF statements.
+   * for `lang` (`en` or `vi`). Changing the text of a full-markup problem needs
+   * `judge.problem_full_markup`. The text renders unsanitized only when both
+   * the problem is full-markup and its writer holds that permission. Returns
+   * 204 and drops the cached PDFs.
    */
   @Put(':code/translations/:lang')
   @HttpCode(204)
@@ -155,14 +135,12 @@ export class ProblemEditingController {
    * Clone a problem under a new code
    *
    * @remarks
-   * Needs `judge.clone_problem` and edit rights on the source. Copies the
-   * statement, limits, languages, classification and visibility settings; test
-   * data, translations, editorial, people and counters are not copied. The
-   * caller becomes the only curator and the clone starts private. Charges the
-   * organization's quota when the source is organization-private (403
-   * `quota_exceeded`); a taken code is 400 `code_taken`, and a code whose
-   * test data directory already exists is 400 `data_directory_taken`. Returns
-   * the new problem.
+   * Requires `judge.clone_problem` and edit rights on the source. Copies the
+   * statement and settings, but not test data, translations, editorial or
+   * people. The clone is private and you are its only curator. A source that is
+   * organization-private charges the organization (403 `quota_exceeded`).
+   * Errors: 400 `code_taken` or `data_directory_taken`. Returns the new
+   * problem.
    */
   @RequirePermission('judge.clone_problem')
   @Post(':code/clone')

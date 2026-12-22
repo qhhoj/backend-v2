@@ -1,6 +1,9 @@
 import type { Model, PipelineStage, Query, Schema } from 'mongoose';
 
-/** What an editor still has to do on a new problem; stored on the problem so the admin list can show and filter it without reading the test data. */
+/**
+ * What an editor still has to do on a new problem; stored on the problem so the
+ * admin list can show and filter it without reading the test data.
+ */
 export interface ProblemSetupFlags {
   hasStatement: boolean;
   hasTests: boolean;
@@ -26,7 +29,11 @@ const hasCaseOfType = {
   ],
 };
 
-/** Points of the scored cases: a batch start ('S') scores its points, a case inside a batch ('C' before the next 'E') scores none, a lone 'C' scores its own. */
+/**
+ * Points of the scored cases: a batch start ('S') scores its points, a case
+ * inside a batch ('C' before the next 'E') scores none, a lone 'C' scores its
+ * own.
+ */
 const scoredReduction = {
   $reduce: {
     input: { $ifNull: ['$data.cases', []] },
@@ -72,8 +79,8 @@ const scoredTotal = {
 };
 
 /**
- * Update pipeline that recomputes `setup` and `isSetupUnfinished` from the stored statement, translations and test data.
- * The rule mirrors the frontend's setup checks: a written statement in any slot or a PDF statement, at least one 'C' case, scored points above 0 (an external-judge problem counts as having both).
+ * Recomputes `setup` and `isSetupUnfinished` from the stored row. The rule must
+ * match the setup checks of the frontend.
  */
 export const SETUP_REFRESH_PIPELINE: PipelineStage[] = [
   {
@@ -130,9 +137,9 @@ function touchesSetup(update: unknown): boolean {
 }
 
 /**
- * Keeps `setup` current after every write that can change it, in one place for the api and the worker:
- * a saved problem, and `updateOne` by `_id` that sets or pushes the statement, a translation or the test data.
- * The refresh reads the stored document, so a write that carries only one slot still gets the right flags.
+ * Refreshes `setup` after saves and `updateOne` by `_id`, for both api and
+ * worker. It reads the stored document, so a partial write still gives the
+ * right flags.
  */
 export function keepSetupFlagsCurrent(schema: Schema): void {
   schema.post('save', async function (doc) {

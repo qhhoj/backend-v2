@@ -39,7 +39,10 @@ export interface UpdatedTicket {
   changes: TicketChanges;
 }
 
-/** The ticket write paths call this after their own write committed: every outcome is a notification or a log line, never an error. */
+/**
+ * The ticket write paths call this after their own write committed: every
+ * outcome is a notification or a log line, never an error.
+ */
 @Injectable()
 export class TicketNotificationsService {
   private readonly logger = new Logger(TicketNotificationsService.name);
@@ -60,7 +63,10 @@ export class TicketNotificationsService {
     );
   }
 
-  /** The owner (high priority when staff wrote), and the assignees; with nobody assigned and the owner writing, the staff. Never the author. */
+  /**
+   * The owner (high priority when staff wrote), and the assignees; with nobody
+   * assigned and the owner writing, the staff. Never the author.
+   */
   async messagePosted(input: PostedMessage): Promise<void> {
     const { author, owner, assignees } = input;
     const text = {
@@ -110,7 +116,10 @@ export class TicketNotificationsService {
     );
   }
 
-  /** Who joined is alerted, who left no longer has the ticket's unread rows (the owner keeps theirs: they still own the ticket). */
+  /**
+   * Added assignees are alerted. Removed ones lose the ticket's unread
+   * notifications, except the ticket's creator.
+   */
   private async assigneesChanged(
     input: UpdatedTicket,
     assigneesNow: string[],

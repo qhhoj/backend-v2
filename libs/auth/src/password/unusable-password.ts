@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 
-/** Django's marker: a stored hash that starts with it matches no password. */
+/** A stored hash that starts with this prefix matches no password. */
 const UNUSABLE_PREFIX = '!';
 
 /** A stored value that matches no password; the account sets one with the reset form. */

@@ -10,7 +10,10 @@ export class NotificationTrimService {
 
   constructor(private readonly rows: NotificationTrimRepository) {}
 
-  /** Keeps each user's newest `NOTIFICATION_CAP_PER_USER` rows by `lastActivityAt`. Visits the users over the cap (found by count, not by recent activity), so a skipped night or a failed run leaves nobody behind. Safe to repeat. */
+  /**
+   * Finds users by count, not by recent activity, so a failed or skipped run
+   * leaves nobody behind.
+   */
   async trim(): Promise<{ users: number; deleted: number }> {
     let users = 0;
     let deleted = 0;

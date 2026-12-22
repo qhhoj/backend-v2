@@ -1,7 +1,7 @@
 import { status } from '@grpc/grpc-js';
 import type { ServerDuplexStream } from '@grpc/grpc-js';
 import { Logger } from '@nestjs/common';
-import { clipBytes, sleep } from '@libs/common';
+import { clipBytes } from '@libs/common';
 import { newId } from '@libs/database';
 import {
   BridgeMessage,
@@ -28,7 +28,8 @@ import type { AssignRequest } from '../submissions/assign-request';
 import type { RunsService } from '../submissions/runs.service';
 import { IncompleteRunError } from '../submissions/write-outcome';
 import type { RunKey, WriteOutcome } from '../submissions/write-outcome';
-import type { AcceptClock } from './accept-clock';
+import { retryWrite } from '../write-retry';
+import type { AcceptClock, HandshakeClock } from '../clock';
 import { MAX_LOG_BYTES, MAX_MESSAGES_PER_SECOND } from './link-limits';
 import { MessageRate } from './message-rate';
 import {
@@ -43,17 +44,20 @@ import {
 } from './messages';
 import type { DecodedJudgeMessage, FinalReport, HelloInfo } from './messages';
 import { assignOf, limitsOf } from './outbound';
-import type { HandshakeClock } from './handshake-clock';
 import { flood, ProtocolError, seqGap } from './protocol-error';
 
-/** Legacy: the reported ping is the mean of the last 6 round trips. */
+/** The reported ping is the mean of this many round trips. */
 const PING_SAMPLES = 6;
-/** Tries of a `Final` write in the session (Mongo failover): 0.5 + 1 + 2 + 4 s of waits with the default timings, while the judge's other messages wait behind it. */
-const FINAL_WRITE_ATTEMPTS = 5;
-/** Runs a session remembers as ended or aborted (a Final resent before its ack, a late Accepted, a second Abort): enough for any replay window, bounded for a session that lives for weeks. */
+/**
+ * Ended runs to remember, so that a repeated Final, Accepted or Abort is
+ * recognised. The limit bounds a session that lives for weeks.
+ */
 const RUNS_REMEMBERED = 1024;
 
-/** What a judge message was about, for a server-side failure's log line: the run, generation and seq of a run message. */
+/**
+ * What a judge message was about, for a server-side failure's log line: the
+ * run, generation and seq of a run message.
+ */
 function messageContext(body: JudgeMessage['body']): string {
   if (!body) return 'an empty message';
   const inner = (body as Record<string, unknown>)[body.$case] as {
@@ -108,13 +112,22 @@ interface Handled {
   outcome: WriteOutcome;
 }
 
-/** One judge's `Session` stream: Hello first, liveness, the flood cap, one message handled at a time (the stream is paused meanwhile, so HTTP/2 flow control pushes back on the judge), an ack per stored message, and Assign/Abort/Disconnect from the dispatcher. */
+/** Every try to store a run message failed: the judge has to send it again in a new session. */
+class NotStoredError extends Error {}
+
+/**
+ * One judge's session stream. It handles one message at a time and pauses the
+ * stream meanwhile, so HTTP/2 slows the judge down.
+ */
 export class JudgeSession implements DispatchTarget {
   readonly id = newId();
   readonly name: string;
   readonly authKeyHash: string;
   readonly inFlight = new Map<string, number>();
-  /** Runs the dispatcher let go of that the judge has not ended yet (`windingKey`s); they keep a slot until their `Final`. */
+  /**
+   * Runs the dispatcher let go of that the judge has not ended yet
+   * (`windingKey`s); they keep a slot until their `Final`.
+   */
   readonly winding = new Set<string>();
   readonly settling = new Set<string>();
   /** Test generations it holds, by generation id. */
@@ -229,7 +242,11 @@ export class JudgeSession implements DispatchTarget {
     this.end(status.ABORTED, reason);
   }
 
-  /** Judge messages this session has finished handling, in arrival order (one at a time): the conformance runner compares it with what its judge sent before it acts on the world. */
+  /**
+   * Judge messages this session has finished handling, in arrival order (one at
+   * a time): the conformance runner compares it with what its judge sent before
+   * it acts on the world.
+   */
   get handled(): number {
     return this.handledCount;
   }
@@ -271,7 +288,10 @@ export class JudgeSession implements DispatchTarget {
     });
   }
 
-  /** Counted as each message is read, before it is handled. The stream is paused while one is handled, so a judge sending faster than the bridge handles is held back by HTTP/2 flow control and may never reach the cap. */
+  /**
+   * The stream is paused while a message is handled, so a fast judge is held
+   * back by HTTP/2 flow control and may never reach this cap.
+   */
   private withinRate(): boolean {
     if (this.rate.admit()) return true;
     const error = flood();
@@ -279,7 +299,11 @@ export class JudgeSession implements DispatchTarget {
     return false;
   }
 
-  /** A protocol error ends the session; a server-side failure (Mongo, Redis) is logged and the judge kept (legacy: "THIS IS A SERVER"), except during Hello. */
+  /**
+   * A protocol error or a run message that could not be stored ends the
+   * session; any other server-side failure (Mongo, Redis) is logged and the
+   * judge kept, except during Hello.
+   */
   private async handleSafely(decoded: DecodedJudgeMessage): Promise<void> {
     try {
       await this.handle(decoded);
@@ -289,6 +313,9 @@ export class JudgeSession implements DispatchTarget {
       this.logger.error(
         `Judge ${this.name}: handling ${messageContext(decoded.message.body)} failed: ${(error as Error).message}`,
       );
+      // without its ack the judge's next message would be a seq gap, blamed on the judge
+      if (error instanceof NotStoredError)
+        this.end(status.UNAVAILABLE, 'a run message could not be stored');
     } finally {
       this.handledCount += 1;
     }
@@ -416,7 +443,10 @@ export class JudgeSession implements DispatchTarget {
     }
   }
 
-  /** Points over a case's total are clamped (`caseRowsOf`) and logged, so a judge build that over-scores shows up by name. */
+  /**
+   * Points over a case's total are clamped (`caseRowsOf`) and logged, so a
+   * judge build that over-scores shows up by name.
+   */
   private async onCases(reported: CaseResults): Promise<void> {
     const rows = caseRowsOf(reported.cases);
     const handled = await this.handleRun(reported, (key) =>
@@ -440,7 +470,10 @@ export class JudgeSession implements DispatchTarget {
       this.services.dispatch.runStarted(this, handled.ref, caseCount);
   }
 
-  /** The Final is acked only after its write and graded job; the slot is then free. A RETRY frees it with a ban on this judge for the row until the next resync tick (a refusal bans this judge build until the problem's data changes, `refusedBy`), unless the user aborted the run (`honourAbort`). A winding run's Final writes nothing and frees its slot; a stale Final (the row moved on) ends the run too; a Final resent for a run that already ended is re-acked. */
+  /**
+   * The Final is acked only after its write and graded job. A winding run
+   * writes nothing, and a resent Final is acked again.
+   */
   private async onFinal(final: Final): Promise<void> {
     const received = finalReportOf(final);
     const ref = refOf(final.ref);
@@ -451,9 +484,7 @@ export class JudgeSession implements DispatchTarget {
     let handled: Handled | null;
     this.settling.add(windingKey(ref));
     try {
-      handled = await this.handleRun(final, (key) =>
-        this.storeFinal(key, report),
-      );
+      handled = await this.handleRun(final, (key) => this.settle(key, report));
     } catch (error) {
       this.settling.delete(windingKey(ref));
       if (error instanceof ProtocolError || this.isClosed) throw error;
@@ -473,38 +504,14 @@ export class JudgeSession implements DispatchTarget {
     if (outcome !== 'applied' && outcome !== 'duplicate') return;
     remember(this.ended, windingKey(ref));
     await this.services.dispatch.runEnded(this, ref, {
-      retried: isRequeuedByJudge(report) && outcome === 'applied',
+      retried: isRequeuedByJudge(report),
     });
   }
 
-  /** judge-v2 sends a Final once per session and nothing asks for it again, so its write is retried here (with doubling waits) until it is stored, the session ends or the tries run out. Every try is idempotent: the seq compare-and-set turns a write that did land into `duplicate`. */
-  private async storeFinal(
-    key: RunKey,
-    report: FinalReport,
-  ): Promise<WriteOutcome> {
-    let waitMs = this.services.timings.finalWriteRetryMs;
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        return await this.settle(key, report);
-      } catch (error) {
-        const isLast = attempt >= FINAL_WRITE_ATTEMPTS || this.isClosed;
-        // an incomplete run fails every try alike: it goes to `finalNotStored` at once
-        if (
-          error instanceof ProtocolError ||
-          error instanceof IncompleteRunError ||
-          isLast
-        )
-          throw error;
-        this.logger.warn(
-          `Judge ${this.name}: storing the Final of submission ${key.ref.submissionId} gen ${key.ref.generation} failed (try ${attempt}), retrying in ${waitMs} ms: ${(error as Error).message}`,
-        );
-        await sleep(waitMs);
-        waitMs *= 2;
-      }
-    }
-  }
-
-  /** The Final could not be stored: the judge already finished the run, so the Abort only clears it from the judge's outbox (no Final follows) and the dispatcher frees the slot at once and requeues the row. */
+  /**
+   * The judge has finished the run, so the Abort only clears its outbox. The
+   * dispatcher frees the slot and requeues the row.
+   */
   private async finalNotStored(
     ref: AssignmentRef,
     error: Error,
@@ -516,7 +523,10 @@ export class JudgeSession implements DispatchTarget {
     await this.services.dispatch.finalNotStored(this, ref);
   }
 
-  /** A refusal names this judge build and the data version it refused, a deferral its reason; every other Final is written as it stands. */
+  /**
+   * A refusal names this judge build and the data version it refused, a
+   * deferral its reason; every other Final is written as it stands.
+   */
   private settle(key: RunKey, report: FinalReport): Promise<WriteOutcome> {
     const { runs } = this.services;
     switch (report.kind) {
@@ -533,7 +543,10 @@ export class JudgeSession implements DispatchTarget {
     }
   }
 
-  /** A RETRY or refusal that crosses the user's abort ends the run AB, as the abort would have: requeued, it would be graded on another judge. */
+  /**
+   * A RETRY or refusal that crosses the user's abort ends the run AB, as the
+   * abort would have: requeued, it would be graded on another judge.
+   */
   private honourAbort(ref: AssignmentRef, report: FinalReport): FinalReport {
     if (
       !isRequeuedByJudge(report) ||
@@ -547,7 +560,10 @@ export class JudgeSession implements DispatchTarget {
     return { kind: 'aborted', log, dataVersionUsed };
   }
 
-  /** The judge resent the Final of a run it already got an ack for (it may not have seen the ack): the write finds it stored, the ack goes out again; the slot was freed the first time. Anything else is treated as an unheld ref (`applied` cannot happen: the stored Final already advanced `judgeSeq` past this seq's filter). */
+  /**
+   * The judge may not have seen the ack, so it is sent again. The slot was
+   * freed the first time.
+   */
   private async replayedFinal(
     ref: AssignmentRef,
     seq: number,
@@ -559,7 +575,10 @@ export class JudgeSession implements DispatchTarget {
     this.abortOnce(ref);
   }
 
-  /** judge-v2 ends every run it kills with `Final{ABORTED}`: not stored, not acked (the run is over for both sides), no Abort echo; the slot is freed. */
+  /**
+   * judge-v2 ends every run it kills with `Final{ABORTED}`: not stored, not
+   * acked (the run is over for both sides), no Abort echo; the slot is freed.
+   */
   private async windingFinal(ref: AssignmentRef): Promise<void> {
     await this.services.dispatch.windingEnded(this, ref);
   }
@@ -574,9 +593,38 @@ export class JudgeSession implements DispatchTarget {
     const seq = seqOf(message.seq);
     if (!this.holds(ref)) return this.onUnheld(ref, isAccept);
     if (seq === 1) this.clearAcceptTimer(ref);
-    const outcome = await write({ ref, judgeName: this.name, seq });
+    const outcome = await this.store({ ref, judgeName: this.name, seq }, write);
     this.afterWrite(ref, seq, outcome);
     return { ref, outcome };
+  }
+
+  /**
+   * A judge sends each message once per session, so a failed write is retried
+   * here while its other messages wait. The seq compare-and-set turns a try
+   * that did land into `duplicate`.
+   */
+  private async store(
+    key: RunKey,
+    write: (key: RunKey) => Promise<WriteOutcome>,
+  ): Promise<WriteOutcome> {
+    const { submissionId, generation } = key.ref;
+    try {
+      return await retryWrite(() => write(key), {
+        firstWaitMs: this.services.timings.writeRetryMs,
+        // an incomplete run fails every try alike
+        mayRetry: (error) =>
+          !this.isClosed &&
+          !(error instanceof ProtocolError) &&
+          !(error instanceof IncompleteRunError),
+        onRetry: (reason) =>
+          this.logger.warn(
+            `Judge ${this.name}: storing seq ${key.seq} of submission ${submissionId} gen ${generation} ${reason}`,
+          ),
+      });
+    } catch (error) {
+      if (error instanceof ProtocolError) throw error;
+      throw new NotStoredError((error as Error).message);
+    }
   }
 
   private afterWrite(
@@ -603,7 +651,10 @@ export class JudgeSession implements DispatchTarget {
     }
   }
 
-  /** A message for a run this session does not hold: a winding run (already aborted: ignored, its Final is handled in `onFinal`), an earlier generation, another judge's, or an unknown id. A late Accepted for a run this session aborted (released at the accept timeout or voided by a rejudge) is ignored; Accepted for a ref it never aborted is a protocol error (decision 86). */
+  /**
+   * A late Accepted for a run this session aborted is ignored. An Accepted for
+   * a run it never held is a protocol error.
+   */
   private onUnheld(ref: AssignmentRef, isAccept: boolean): null {
     const key = windingKey(ref);
     if (this.winding.has(key)) return null;
@@ -619,7 +670,11 @@ export class JudgeSession implements DispatchTarget {
     if (!this.aborted.has(windingKey(ref))) this.abort(ref);
   }
 
-  /** SLOTS_FULL means the judge never took that run: a held one goes back to the queue, a winding one (released or voided while the Assign was on the wire) frees its slot, as its Final will never come. */
+  /**
+   * SLOTS_FULL means the judge never took that run: a held one goes back to the
+   * queue, a winding one (released or voided while the Assign was on the wire)
+   * frees its slot, as its Final will never come.
+   */
   private async onJudgeError(error: JudgeError): Promise<void> {
     if (error.code !== ErrorCode.ERROR_CODE_SLOTS_FULL)
       return this.logger.warn(

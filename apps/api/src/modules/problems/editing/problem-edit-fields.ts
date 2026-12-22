@@ -35,7 +35,11 @@ export const withoutRenderedHtml = (
   })),
 });
 
-/** DTO → document fields (`date` string → Date, null clears it); unsent fields and nulls (except where legal) are left out, since `update()` runs no validators. */
+/**
+ * DTO → document fields (`date` string → Date, null clears it); unsent fields
+ * and nulls (except where legal) are left out, since `update()` runs no
+ * validators.
+ */
 export function toFields(dto: UpdateProblemDto): Partial<Problem> {
   const { date, ...rest } = dto;
   const fields = Object.fromEntries(
@@ -65,7 +69,11 @@ export const codeTakenError = () =>
     },
   ]);
 
-/** A 400 on field `code` (issue `data_directory_taken`) when `<code>/` is already on disk: a problem given the code would be judged with, and expose, the tests left there (by a rename whose move failed). */
+/**
+ * A 400 on field `code` (issue `data_directory_taken`) when `<code>/` is
+ * already on disk: a problem given the code would be judged with, and expose,
+ * the tests left there (by a rename whose move failed).
+ */
 export async function assertNoDataDirectory(
   dataFiles: Pick<ProblemDataFilesService, 'exists'>,
   code: string,
@@ -91,7 +99,10 @@ export async function withCodeTaken<Result>(
   }
 }
 
-/** A live problem already has `code` (`code_taken`), or else its data directory is left on disk (`data_directory_taken`); the live problem is named first because its directory exists too. An empty leftover directory holds nothing to adopt and is removed first, so a code a refused write left one at is free again without shell access. */
+/**
+ * The live problem is checked first, because its directory exists too. An empty
+ * leftover directory is removed, so a code from a refused write is free again.
+ */
 export async function assertCodeAvailable(
   repository: Pick<ProblemsRepository, 'idByCode'>,
   dataFiles: Pick<ProblemDataFilesService, 'exists' | 'removeEmptyDirectory'>,

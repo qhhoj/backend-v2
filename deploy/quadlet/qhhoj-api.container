@@ -27,7 +27,7 @@ LogDriver=journald
 Restart=always
 RestartSec=3
 TimeoutStopSec=30
-# Shared host: a leak OOM-kills this unit, not the old site. Reasoning in docs/decisions.md.
+# Shared host: a leak OOM-kills this unit, not the old site.
 MemoryHigh=1536M
 MemoryMax=2G
 

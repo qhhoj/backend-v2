@@ -19,8 +19,7 @@ import type { JudgesRepository } from '../judges/judges.repository';
 import type { AssignRequest } from '../submissions/assign-request';
 import type { RunsService } from '../submissions/runs.service';
 import type { WriteOutcome } from '../submissions/write-outcome';
-import { TIMER_ACCEPT_CLOCK } from './accept-clock';
-import { TIMER_HANDSHAKE_CLOCK } from './handshake-clock';
+import { TIMER_CLOCK } from '../clock';
 import { JudgeSession } from './judge-session';
 import type { SessionCall } from './judge-session';
 
@@ -154,6 +153,19 @@ describe('JudgeSession', () => {
     session.assign(assignment(ref));
   };
 
+  /** Lets every wait of the store's retries pass. */
+  const throughRetries = async () => {
+    for (
+      let wait = TIMINGS.writeRetryMs;
+      wait <= 8 * TIMINGS.writeRetryMs;
+      wait *= 2
+    ) {
+      await settle();
+      await jest.advanceTimersByTimeAsync(wait);
+    }
+    await settle();
+  };
+
   beforeEach(() => {
     jest.useFakeTimers({ doNotFake: ['setImmediate'] });
     for (const key of Object.keys(calls)) delete calls[key];
@@ -168,8 +180,8 @@ describe('JudgeSession', () => {
         runs: runs as unknown as RunsService,
         judges: judges as unknown as JudgesRepository,
         timings: TIMINGS,
-        acceptClock: TIMER_ACCEPT_CLOCK,
-        handshakeClock: TIMER_HANDSHAKE_CLOCK,
+        acceptClock: TIMER_CLOCK,
+        handshakeClock: TIMER_CLOCK,
       },
     );
   });
@@ -509,6 +521,21 @@ describe('JudgeSession', () => {
     expect(calls.runEnded).toEqual([[session, ref, { retried: false }]]);
   });
 
+  it('offers a RETRY to other judges at once also when its write landed but the answer was lost', async () => {
+    const ref = run(newId());
+    await holding(ref);
+    outcome = 'duplicate';
+    await receive(
+      JudgeMessage.fromPartial({
+        body: {
+          $case: 'final',
+          final: { ref, seq: 2, outcome: Outcome.OUTCOME_RETRY },
+        },
+      }),
+    );
+    expect(calls.runEnded).toEqual([[session, ref, { retried: true }]]);
+  });
+
   it('acks a Final resent after it was stored, without freeing the slot twice or aborting (conformance 37)', async () => {
     const ref = run(newId());
     await holding(ref);
@@ -563,8 +590,8 @@ describe('JudgeSession', () => {
         runs: runs as unknown as RunsService,
         judges: judges as unknown as JudgesRepository,
         timings: TIMINGS,
-        acceptClock: TIMER_ACCEPT_CLOCK,
-        handshakeClock: TIMER_HANDSHAKE_CLOCK,
+        acceptClock: TIMER_CLOCK,
+        handshakeClock: TIMER_CLOCK,
       },
     );
     await online();
@@ -641,18 +668,6 @@ describe('JudgeSession', () => {
           final: { ref, seq: 5, outcome: Outcome.OUTCOME_GRADED },
         },
       });
-    /** Lets every wait of the store's retries pass. */
-    const throughRetries = async () => {
-      for (
-        let wait = TIMINGS.finalWriteRetryMs;
-        wait <= 8 * TIMINGS.finalWriteRetryMs;
-        wait *= 2
-      ) {
-        await settle();
-        await jest.advanceTimersByTimeAsync(wait);
-      }
-      await settle();
-    };
     const stored = runs.final;
     let failures = 1;
     runs.final = (...args: unknown[]) =>
@@ -744,30 +759,57 @@ describe('JudgeSession', () => {
     }
   });
 
-  it('keeps the session when the store fails, and logs it with the run and seq', async () => {
-    const ref = run(newId());
-    await holding(ref);
-    runs.compiled = () => Promise.reject(new Error('Mongo down'));
-    const errors = jest
-      .spyOn(Logger.prototype, 'error')
-      .mockImplementation(() => undefined);
-    try {
-      await receive(
-        JudgeMessage.fromPartial({
-          body: { $case: 'compiled', compiled: { ref, seq: 2 } },
-        }),
-      );
+  describe('a progress message whose store fails', () => {
+    const compiled = (ref: AssignmentRef) =>
+      JudgeMessage.fromPartial({
+        body: { $case: 'compiled', compiled: { ref, seq: 2 } },
+      });
+    let errors: jest.SpyInstance;
+    beforeEach(() => {
+      jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+      errors = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    });
+    afterEach(() => {
+      jest.restoreAllMocks();
+      runs.compiled = record('compiled', () => outcome);
+    });
+
+    it('is stored and acked by a later try, and the session stays', async () => {
+      const ref = run(newId());
+      await holding(ref);
+      const stored = runs.compiled;
+      let failures = 1;
+      runs.compiled = (...args: unknown[]) =>
+        failures-- > 0
+          ? Promise.reject(new Error('Mongo down'))
+          : stored(...args);
+      await receive(compiled(ref));
+      await throughRetries();
+      expect(call.bodies('ack')).toEqual([
+        { $case: 'ack', ack: { ref, seq: 2 } },
+      ]);
+      expect(session.isClosed).toBe(false);
+      expect(call.paused).toBe(false);
+    });
+
+    it('ends the session as UNAVAILABLE once the tries run out, and logs the run, the seq and the reason', async () => {
+      const ref = run(newId());
+      await holding(ref);
+      runs.compiled = () => Promise.reject(new Error('Mongo down'));
+      await receive(compiled(ref));
+      await throughRetries();
       expect(errors.mock.calls).toEqual([
         [
           `Judge j1: handling compiled of submission ${ref.submissionId} gen 1 seq 2 failed: Mongo down`,
         ],
       ]);
-    } finally {
-      errors.mockRestore();
-    }
-    expect(call.statuses).toEqual([]);
-    expect(session.isClosed).toBe(false);
-    expect(call.paused).toBe(false);
-    runs.compiled = record('compiled', () => outcome);
+      expect(call.errorCodes()).toEqual([]);
+      expect(call.statuses).toEqual([
+        {
+          code: status.UNAVAILABLE,
+          details: 'a run message could not be stored',
+        },
+      ]);
+    });
   });
 });

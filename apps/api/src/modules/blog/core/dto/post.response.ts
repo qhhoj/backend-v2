@@ -23,7 +23,9 @@ export class PostListItemResponse {
   visible!: boolean;
   /** When the post is or becomes public, ISO 8601. */
   publishOn!: Date;
-  /** The summary, else the content (legacy list rendering). */
+  /**
+   * The rendered summary, or the rendered content when the post has no summary.
+   */
   summaryHtml!: string;
   /** Sum of the votes. */
   score!: number;

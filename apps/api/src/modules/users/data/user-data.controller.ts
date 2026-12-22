@@ -19,7 +19,11 @@ export class UserDataController {
    * Get the state of my data export
    *
    * @remarks
-   * Signed-in callers only. Reports whether a zip of the caller's own data is being prepared, ready to download or absent, with its size, when it expires (7 days after it is written) and when a new export may be requested. 404 `not_found` when exports are switched off on this server or the account is muted.
+   * Signed-in callers only. Reports whether a zip of the caller's own data is
+   * being prepared, ready to download or absent, with its size, when it expires
+   * (7 days after it is written) and when a new export may be requested. 404
+   * `not_found` when exports are switched off on this server or the account is
+   * muted.
    */
   @Get()
   status(@CurrentAuth() auth: AuthContext): Promise<UserDataStatusResponse> {
@@ -30,8 +34,13 @@ export class UserDataController {
    * Request an export of my data
    *
    * @remarks
-   * Signed-in callers only, from a browser session (API tokens get 403), not while impersonating. Queues a background job that builds a zip of the caller's data and answers 202 `{queued: true}`. Allowed once a day while a fresh zip exists, and at most 3 times a day in total.
-   * Errors: 409 `conflict` while an export is already being prepared, 429 `rate_limited` when asking again within a day or past the daily cap, 404 `not_found` when exports are unavailable.
+   * Signed-in callers only, from a browser session (API tokens get 403), not
+   * while impersonating. Queues a background job that builds a zip of the
+   * caller's data and answers 202 `{queued: true}`. Allowed once a day while a
+   * fresh zip exists, and at most 3 times a day in total.
+   * Errors: 409 `conflict` while an export is already being prepared, 429
+   * `rate_limited` when asking again within a day or past the daily cap, 404
+   * `not_found` when exports are unavailable.
    */
   @Post()
   @HttpCode(202)
@@ -45,7 +54,10 @@ export class UserDataController {
    * Download my data export
    *
    * @remarks
-   * Signed-in callers only, from a browser session (API tokens get 403), not while impersonating. Streams the prepared zip as an attachment (`application/zip`, `nosniff`). 404 `not_found` when no unexpired export exists.
+   * Signed-in callers only, from a browser session (API tokens get 403), not
+   * while impersonating. Streams the prepared zip as an attachment
+   * (`application/zip`, `nosniff`). 404 `not_found` when no unexpired export
+   * exists.
    */
   @ApiFileResponse('application/zip')
   @RawResponse()

@@ -22,7 +22,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from organization-problems.e2e-spec.ts
 {
   interface Row {
     code: string;
@@ -76,7 +75,7 @@ afterAll(() => api.teardown());
         name: 'Shortest paths',
       });
       const old = await orgProblem([world.organization._id], {
-        name: 'Old sums',
+        name: 'Tổng cũ',
       });
       const graphs = await makeTag(world, 'graphs');
       await links.create({
@@ -96,7 +95,7 @@ afterAll(() => api.teardown());
       );
       expect(await codesOf(world, '?tag=graphs')).toEqual([live.code]);
       expect(await codesOf(world, '?tag=nothere')).toEqual([]);
-      expect(await codesOf(world, '?archived=all&q=sums')).toEqual([old.code]);
+      expect(await codesOf(world, '?archived=all&q=tong')).toEqual([old.code]);
       await authed(
         api.http().get(listUrl(world.organization.slug, '?archived=maybe')),
         world.member.session,
@@ -231,7 +230,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from organization-problem-bulk.e2e-spec.ts
 {
   describe('organization problem bulk actions', () => {
     beforeAll(() => api.reset());
@@ -305,7 +303,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from organization-problem-tags.e2e-spec.ts
 {
   interface Tag {
     id: string;

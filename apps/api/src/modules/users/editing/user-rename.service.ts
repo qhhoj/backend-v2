@@ -9,7 +9,10 @@ import { changeableTarget } from './editable-target';
 const usernameTaken = () =>
   new ValidationFailedError('Username taken', [USERNAME_TAKEN]);
 
-/** Legacy admin username edit. Everything references users by id, so only the name changes; the old name keeps finding the profile (`previousUsernames`). */
+/**
+ * Everything references users by id, so only the name changes. The old name
+ * still finds the profile.
+ */
 @Injectable()
 export class UserRenameService {
   constructor(
