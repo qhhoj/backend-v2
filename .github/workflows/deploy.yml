@@ -1,9 +1,8 @@
-# Builds the backend image, pushes it to GHCR and deploys it with qhhoj-deploy on the production host.
-# Called by release.yml when that run created the version tag (a tag pushed with GITHUB_TOKEN starts no
-# workflow itself) and run by hand (Actions → deploy → Run workflow, from main only) for a release tag or a commit on
-# main; resolve-ref.sh refuses anything else. The CI gate and every deploy/ci script run from main's checkout before the
-# build checks out the target; the deploy job, which holds the SSH key, never checks the target out. A running contest
-# defers the restart (retried for 6 h) unless `force` (it never skips the CI gate).
+# Builds the backend image, pushes it to GHCR and runs qhhoj-deploy on the production host. release.yml calls it for a
+# new version tag. By hand it takes a release tag or a commit of main; resolve-ref.sh refuses everything else.
+#
+# While a contest runs, the deploy waits and tries again. It gives up after 6 hours. `force` does not wait for the
+# contest, but it still waits for CI.
 name: deploy
 on:
   workflow_call:
@@ -49,7 +48,7 @@ jobs:
           SHA: ${{ steps.ref.outputs.sha }}
           GHCR_TOKEN: ${{ github.token }}
           GHCR_USER: ${{ github.actor }}
-        # the source label links the package to this repo, so GITHUB_TOKEN may push it
+        # The source label links the package to this repository, so GITHUB_TOKEN may push it.
         run: |
           echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
           docker buildx create --use
@@ -68,7 +67,7 @@ jobs:
       contents: read
       packages: read
     steps:
-      # main's own commit (github.sha), never the deploy target: only main's scripts see the key
+      # The scripts of main, never those of the commit to deploy, because this job holds the SSH key.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with: { ref: '${{ github.sha }}' }
       - name: SSH key

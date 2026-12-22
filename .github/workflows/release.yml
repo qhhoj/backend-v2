@@ -1,23 +1,14 @@
-# Opens or updates the "Version Packages" PR from the pending .changeset/*.md files on every push to main.
-# Merging that PR leaves no changesets, so the next run takes the release steps: release:tag tags v<version>
-# through the REST API (no npm publish, the app is private). GITHUB_TOKEN cannot create a ref whose commit changes
-# workflow files (HTTP 403 "Resource not accessible by integration", release v2.38.0, 2026-11-14), so tagging uses a
-# token of the org GitHub App set in vars.RELEASE_APP_ID and secrets.RELEASE_APP_KEY (Contents and Workflows write,
-# installed on this repository only); without the variable it falls back to GITHUB_TOKEN. Third-party actions are
-# pinned by commit SHA; bump them deliberately.
-# commitMode github-api: GitHub signs the version commit (Verified), as the protected main requires. A PR that
-# GITHUB_TOKEN opens or updates gets its pull_request runs in the approval-required state (docs: "About the
-# GITHUB_TOKEN"), and the merge queue does not count checks from runs dispatched beside them. So the same App opens the
-# PR, with a second token limited to contents and pull-requests write: no more scope than GITHUB_TOKEN has here. That
-# token is in the environment of the version command (changeset version, npm install --package-lock-only). If the App
-# lacks the Pull requests permission, the job falls back to GITHUB_TOKEN and dispatches ci and changeset on the
-# version branch; someone must then click "Approve workflows to run" on the PR (deploy/RUNBOOK.md, Release flow).
+# Runs on every push to main. While .changeset/*.md files wait, it opens or updates the pull request "chore: version
+# packages". Merging that pull request tags v<version>, creates the GitHub Release and starts deploy.yml.
+#
+# A GitHub App (vars.RELEASE_APP_ID, secrets.RELEASE_APP_KEY) opens the pull request and creates the tag. GITHUB_TOKEN
+# cannot tag a commit that changes workflow files, and its pull requests wait until a person starts their checks.
 name: release
 on: { push: { branches: [main] } }
 permissions:
   contents: write
   pull-requests: write
-  actions: write # fallback: dispatch ci and changeset on the version branch
+  actions: write # to start ci.yml and changeset.yml without the App token
 jobs:
   release:
     concurrency:
@@ -33,9 +24,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with: { node-version: 22, cache: npm }
       - run: npm ci --ignore-scripts
-      - id: pr-token # PR events from an App token start the required checks; from GITHUB_TOKEN they wait for approval
+      - id: pr-token
         if: vars.RELEASE_APP_ID != ''
-        continue-on-error: true # the App lacks Pull requests write: fall back to GITHUB_TOKEN
+        continue-on-error: true # without this token the job uses GITHUB_TOKEN
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
@@ -50,14 +41,14 @@ jobs:
           version: npm run release:version
           title: 'chore: version packages'
           commit: 'chore: version packages'
-          commitMode: github-api
+          commitMode: github-api # GitHub signs the commit, as the protected main requires
           createGithubReleases: false # the tag step creates the Release
           github-token: ${{ steps.pr-token.outputs.token || secrets.GITHUB_TOKEN }}
         env:
           GITHUB_TOKEN: ${{ steps.pr-token.outputs.token || secrets.GITHUB_TOKEN }}
-      # The tag steps run only when no changeset is pending (a release). The tag token (workflows write) never reaches
-      # the step that runs dependency code (changeset version, npm install).
-      - id: app-token # lets release:tag create a tag whose commit changes workflow files
+      # Without a waiting changeset, this push is a release. The token that may write workflows is made only now, so the
+      # step above, which runs package code, never sees it.
+      - id: app-token
         if: steps.version.outputs.hasChangesets == 'false' && vars.RELEASE_APP_ID != ''
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
@@ -67,13 +58,13 @@ jobs:
           repositories: ${{ github.event.repository.name }}
           permission-contents: write
           permission-workflows: write
-      - name: Tag the release and create the GitHub Release # tag-release.mjs creates the Release itself, with the changelog section
+      - name: Tag the release and create the GitHub Release
         if: steps.version.outputs.hasChangesets == 'false'
         run: npm run release:tag
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
-      - name: Fallback without the App token, run the required checks on the Version Packages PR
-        # empty-only changesets make no PR or branch
+      # Someone must still click "Approve workflows to run" on the pull request.
+      - name: Without the App token, start the required checks of the pull request
         if: steps.version.outputs.pullRequestNumber != '' && steps.pr-token.outputs.token == ''
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
