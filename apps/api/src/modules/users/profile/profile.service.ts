@@ -76,8 +76,8 @@ export class ProfileService {
       ...bitRoamChange(bitRoam),
       ...this.firstNameChange(principal, user, firstName),
     };
-    this.assertAppearanceUnlocked(principal, user, dto);
-    this.assertReferences(user, dto);
+    this.assertOrganizationOrderUnlocked(principal, user, dto);
+    this.assertKnownLanguage(dto);
     Object.assign(changes, await this.aboutChange(principal, user, about));
     if (organizations !== undefined)
       await this.reorder(
@@ -128,7 +128,7 @@ export class ProfileService {
   }
 
   /** The order of organizations is part of how a user appears on the boards, so it freezes with `about` and the name. Resending the stored value is not a change. */
-  private assertAppearanceUnlocked(
+  private assertOrganizationOrderUnlocked(
     principal: Principal,
     user: UserDocument,
     dto: UpdateProfileDto,
@@ -139,8 +139,7 @@ export class ProfileService {
     if (isOrderChanged) assertNotLockedByOfficialMode(this.settings, principal);
   }
 
-  /** Throws a 400 for an unknown language. */
-  private assertReferences(user: UserDocument, dto: UpdateProfileDto): void {
+  private assertKnownLanguage(dto: UpdateProfileDto): void {
     if (dto.languageId !== undefined && !this.languages.has(dto.languageId))
       throw invalidField('languageId', 'Unknown language.', 'unknown_language');
   }

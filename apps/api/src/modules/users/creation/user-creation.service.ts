@@ -34,7 +34,6 @@ const ALPHABET = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const GENERATED_LENGTH = 12;
 /** Rows hashed at once: PBKDF2 runs on the libuv pool, so a few in parallel use it without starving other requests. */
 const PARALLEL_ROWS = 4;
-/** Same lock as registration and the staff e-mail edit, so no two accounts claim one address at once. */
 const ROW_FAILED: FieldIssue = {
   field: 'username',
   code: 'row_failed',
