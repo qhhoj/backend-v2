@@ -24,3 +24,5 @@ OrganizationProblemSchema.index(
 // The list's archived filter and the tag filter.
 OrganizationProblemSchema.index({ organization: 1, archived: 1 });
 OrganizationProblemSchema.index({ organization: 1, tagIds: 1 });
+// Every organization that archived a problem, read on its page.
+OrganizationProblemSchema.index({ problem: 1, archived: 1 });
