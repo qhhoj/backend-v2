@@ -610,6 +610,13 @@ describe('compileInitYaml', () => {
     expect(() =>
       compile({ checker: 'floats', checkerArgs: deep(7), cases: [plain(1)] }),
     ).not.toThrow();
+    const weights = (count: number) => ({
+      checker: 'linematches' as const,
+      checkerArgs: { point_distribution: Array<number>(count).fill(1) },
+      cases: [plain(1)],
+    });
+    expect(() => compile(weights(200))).not.toThrow();
+    failsWith(weights(201), message);
     failsWith(
       {
         checker: 'floats',
