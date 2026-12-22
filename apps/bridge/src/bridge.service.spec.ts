@@ -29,11 +29,9 @@ function setup() {
     runs: { announceRequeued: jest.fn() },
     dispatch: {
       enqueue: record('enqueue', undefined),
-      clearRetryBans: record('clearRetryBans', undefined),
-      refreshRequiredFeatures: record('refreshRequiredFeatures', undefined),
+      resyncQueue: jest.fn(record('resyncQueue', undefined)),
       enqueueGenerations: record('enqueueGenerations', undefined),
       resyncGenerations: record('resyncGenerations', undefined),
-      hasQueued: () => false,
       heldIds,
       connectedNames: () => [] as string[],
       registeredSessions: () => [] as DispatchTarget[],
@@ -68,15 +66,19 @@ function setup() {
 }
 
 describe('BridgeService', () => {
-  it('re-enqueues rows whose pinned judge stayed away, so the dropped pin takes effect', async () => {
+  it('reads the queue again after it dropped the pins of absent judges, so they take effect in the same tick', async () => {
     jest.useFakeTimers();
-    const { bridge, services, unpinAbsent } = setup();
-    unpinAbsent.mockResolvedValueOnce(['pinned-1']);
+    const { bridge, calls, unpinAbsent } = setup();
     await bridge.onApplicationBootstrap();
-    services.submissions.loadQueued.mockClear();
+    calls.length = 0;
     await jest.advanceTimersByTimeAsync(RESYNC_MS);
     expect(unpinAbsent).toHaveBeenCalledWith([], expect.any(Date));
-    expect(services.submissions.loadQueued).toHaveBeenCalledWith(['pinned-1']);
+    expect(calls).toEqual([
+      'inFlightRuns',
+      'unpinAbsent',
+      'resyncQueue',
+      'resyncGenerations',
+    ]);
     await bridge.onModuleDestroy();
     jest.useRealTimers();
   });
@@ -123,40 +125,40 @@ describe('BridgeService', () => {
       'server.close',
       'setAllOffline',
     ]);
-    services.submissions.loadQueued.mockClear();
+    services.dispatch.resyncQueue.mockClear();
     await tick(5);
-    expect(services.submissions.loadQueued).not.toHaveBeenCalled();
+    expect(services.dispatch.resyncQueue).not.toHaveBeenCalled();
   });
 
   it('resyncs on every tick, and skips a tick while the previous one still runs', async () => {
     const { bridge, services } = setup();
     await bridge.onApplicationBootstrap();
-    services.submissions.loadQueued.mockClear();
-    services.submissions.loadQueued.mockImplementation(
+    services.dispatch.resyncQueue.mockClear();
+    services.dispatch.resyncQueue.mockImplementation(
       () =>
         new Promise((resolve) =>
-          setTimeout(() => resolve([]), RESYNC_MS * 2.5),
+          setTimeout(() => resolve(undefined), RESYNC_MS * 2.5),
         ),
     );
     await tick(10);
     // 10 ticks, each load takes 2.5 ticks: a tick that overlaps is skipped
     expect(
-      services.submissions.loadQueued.mock.calls.length,
+      services.dispatch.resyncQueue.mock.calls.length,
     ).toBeGreaterThanOrEqual(3);
-    expect(
-      services.submissions.loadQueued.mock.calls.length,
-    ).toBeLessThanOrEqual(4);
+    expect(services.dispatch.resyncQueue.mock.calls.length).toBeLessThanOrEqual(
+      4,
+    );
     await bridge.onModuleDestroy();
   });
 
   it('keeps ticking after a failed resync and logs it', async () => {
     const { bridge, services } = setup();
     await bridge.onApplicationBootstrap();
-    services.submissions.loadQueued
+    services.dispatch.resyncQueue
       .mockClear()
       .mockRejectedValueOnce(new Error('mongo down'));
     await tick(3);
-    expect(services.submissions.loadQueued).toHaveBeenCalledTimes(3);
+    expect(services.dispatch.resyncQueue).toHaveBeenCalledTimes(3);
     expect(logged).toHaveBeenCalledWith(expect.stringContaining('mongo down'));
     await bridge.onModuleDestroy();
   });

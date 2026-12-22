@@ -14,7 +14,7 @@ export interface QueuedSubmission {
   generation: number;
   /** Only this judge may take it, even while disabled: the row's `pinnedJudge` (submit with `judgeId`), kept by an accept timeout, a resync and a restart; dropped when that judge fails the run (grace expiry, RETRY) and by a rejudge. */
   judgeName: string | null;
-  /** Judges that must not see it: a live or spectating contest submission's contest bans (from Mongo) plus any the command adds. */
+  /** Judges that must not see it: a live or spectating contest submission's contest bans. */
   bannedJudges: string[];
   /** Judges that answered `Final{RETRY}` for it; cleared on every resync tick. */
   retryBannedJudges: string[];
@@ -165,11 +165,11 @@ const comesBefore = (
   left.priority < right.priority ||
   (left.priority === right.priority && left.id < right.id);
 
-/** Keeps `queue` in priority, then id order (UUIDv7 ids grow with time, so FIFO); binary search keeps a 100k-entry batch rejudge cheap. */
-export function insertQueued(
-  queue: QueuedSubmission[],
+/** The index after every entry that comes no later than `submission`, itself included. */
+export function queuePosition(
+  queue: readonly QueuedSubmission[],
   submission: QueuedSubmission,
-): void {
+): number {
   let low = 0;
   let high = queue.length;
   while (low < high) {
@@ -177,7 +177,15 @@ export function insertQueued(
     if (comesBefore(submission, queue[middle])) high = middle;
     else low = middle + 1;
   }
-  queue.splice(low, 0, submission);
+  return low;
+}
+
+/** Keeps `queue` in priority, then id order (UUIDv7 ids grow with time, so FIFO); binary search keeps a 100k-entry batch rejudge cheap. */
+export function insertQueued(
+  queue: QueuedSubmission[],
+  submission: QueuedSubmission,
+): void {
+  queue.splice(queuePosition(queue, submission), 0, submission);
 }
 
 const candidateKey = (submission: QueuedSubmission): string =>

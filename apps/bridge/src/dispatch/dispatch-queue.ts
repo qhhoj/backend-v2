@@ -1,7 +1,9 @@
-import { insertQueued } from './slots';
+import { insertQueued, queuePosition } from './slots';
 import type { QueuedSubmission } from './slots';
 
 const isSameEntry = (left: QueuedSubmission, right: QueuedSubmission) =>
+  left.problemCode === right.problemCode &&
+  left.languageKey === right.languageKey &&
   left.priority === right.priority &&
   left.judgeName === right.judgeName &&
   left.bannedJudges.join() === right.bannedJudges.join() &&
@@ -45,19 +47,10 @@ export class DispatchQueue {
     this.byId.set(submission.id, submission);
   }
 
-  /** Swaps a queued entry for a copy with other constraints, keeping its place in the queue; an id not queued is ignored. */
-  replace(entry: QueuedSubmission): void {
-    const index = this.entries.findIndex(({ id }) => id === entry.id);
-    if (index === -1) return;
-    this.entries[index] = entry;
-    this.byId.set(entry.id, entry);
-  }
-
   remove(submissionId: string): void {
-    if (!this.byId.delete(submissionId)) return;
-    const index = this.entries.findIndex(
-      (submission) => submission.id === submissionId,
-    );
-    if (index !== -1) this.entries.splice(index, 1);
+    const queued = this.byId.get(submissionId);
+    if (!queued) return;
+    this.byId.delete(submissionId);
+    this.entries.splice(queuePosition(this.entries, queued) - 1, 1);
   }
 }

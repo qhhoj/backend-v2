@@ -201,9 +201,9 @@ describe('DispatcherService (with Mongo)', () => {
       commands.start(await commands.position());
       const light = await online(judgeNamed('cmd-light', 4));
       const named = await online(judgeNamed('cmd-named', 1));
-      const id = await submit();
+      const id = await submit({ pinnedJudge: named.name });
       await redis.xadd(BRIDGE_COMMANDS_STREAM, '*', 'command', '{broken');
-      await publisher.judge([id], named.name);
+      await publisher.judge([id]);
       await waitUntil(() => named.received.length === 1, 500);
       expect(sentTo(light)).toEqual([]);
       expect(warnings).toHaveBeenCalledTimes(1);
