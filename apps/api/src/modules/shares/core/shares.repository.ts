@@ -31,9 +31,14 @@ export class SharesRepository {
     return this.shares.create(fields);
   }
 
+  /** Taken-down shares do not count: their owner cannot delete them. */
   countActive(userId: string, now: Date): Promise<number> {
     return this.shares
-      .countDocuments({ createdBy: userId, ...activeFilter(now) })
+      .countDocuments({
+        createdBy: userId,
+        takenDown: null,
+        ...activeFilter(now),
+      })
       .exec();
   }
 
@@ -63,25 +68,50 @@ export class SharesRepository {
       .exec();
   }
 
-  /** The share after the change; null when it is gone. */
+  /** The share after the change; null when it is gone or taken down. */
   update(
     id: string,
     fields: Partial<Pick<Share, 'title' | 'expiresAt'>>,
   ): Promise<ShareDocument | null> {
     return this.shares
-      .findOneAndUpdate({ _id: id }, { $set: fields }, { new: true })
+      .findOneAndUpdate(
+        { _id: id, takenDown: null },
+        { $set: fields },
+        { new: true },
+      )
       .exec();
   }
 
-  /** Compare-and-set: takes down a live share, or restores a taken-down one (`takedown` null); false when it was not in the expected state. */
-  async setTakedown(
-    id: string,
-    takedown: ShareTakedown | null,
+  /** False when it was already down. Clears the expiry, which would delete the share during the review. */
+  async takeDown(
+    share: Share,
+    takedown: Omit<ShareTakedown, 'expiresAt'>,
   ): Promise<boolean> {
     const { modifiedCount } = await this.shares
       .updateOne(
-        { _id: id, takenDown: takedown ? null : { $ne: null } },
-        { $set: { takenDown: takedown } },
+        { _id: share._id, takenDown: null },
+        {
+          $set: {
+            takenDown: { ...takedown, expiresAt: share.expiresAt },
+            expiresAt: null,
+          },
+        },
+      )
+      .exec();
+    return modifiedCount === 1;
+  }
+
+  /** False when it was not down. A link whose own expiry passed meanwhile is over. */
+  async restore(share: Share): Promise<boolean> {
+    const { modifiedCount } = await this.shares
+      .updateOne(
+        { _id: share._id, takenDown: { $ne: null } },
+        {
+          $set: {
+            takenDown: null,
+            expiresAt: share.takenDown?.expiresAt ?? share.expiresAt,
+          },
+        },
       )
       .exec();
     return modifiedCount === 1;

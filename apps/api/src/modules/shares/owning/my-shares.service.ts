@@ -24,10 +24,11 @@ import { expiresAtOf } from '../core/share-expiry';
 import { shareNotFound } from '../core/share-hidden-reason';
 import { shareRevision } from '../core/share-revision';
 import { cleanTitle } from '../core/share-title';
+import { mutedError } from '../core/share-writer.service';
 import { activeFilter, SharesRepository } from '../core/shares.repository';
 import type { EditShareDto, ShareListQueryDto } from './dto/my-shares.dto';
 
-/** The owner may not edit or remove what staff took down: it stays for their review (a short expiry would delete it). */
+/** The owner may not edit or remove what staff took down: it stays for their review. */
 const takenDownError = () =>
   new AppError(
     'conflict',
@@ -89,7 +90,9 @@ export class MySharesService {
     const now = new Date();
     const share = await this.managed(principal, code, now);
     if (uuidStr(share.createdBy) !== principal.userId) throw shareNotFound();
-    if (share.takenDown && !canManageShares(principal)) throw takenDownError();
+    if (share.takenDown) throw takenDownError();
+    if (title !== undefined && (await this.users.signedIn(principal)).mute)
+      throw mutedError();
     const fields = {
       ...(title !== undefined ? { title: cleanTitle(title) } : {}),
       ...(expiry !== undefined ? { expiresAt: expiresAtOf(expiry, now) } : {}),

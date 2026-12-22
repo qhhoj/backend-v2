@@ -40372,7 +40372,7 @@
         ]
       },
       "patch": {
-        "description": "The owner only, not while impersonating. A new `expiry` counts from now. 404 `not_found` for an unknown or expired code and for someone else's, alike. A link staff took down stays for their review: 409 `conflict`. Counts against a per-user budget shared with deletes (429 `rate_limited`).",
+        "description": "The owner only, not while impersonating. A new `expiry` counts from now. 404 `not_found` for an unknown or expired code and for someone else's, alike. A muted user cannot change the title: 403 `forbidden` (issue `muted`). A link staff took down stays for their review: 409 `conflict`. Counts against a per-user budget shared with deletes (429 `rate_limited`).",
         "operationId": "MySharesController_edit",
         "parameters": [
           {

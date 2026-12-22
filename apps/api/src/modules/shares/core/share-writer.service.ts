@@ -33,7 +33,7 @@ export type NewShare = Omit<
 >;
 
 /** 403 `forbidden` whose issue code `muted` tells the SPA a mute from a missing right (the ticket gate's answer). */
-const mutedError = () =>
+export const mutedError = () =>
   issueError('forbidden', 403, {
     field: '',
     code: 'muted',
