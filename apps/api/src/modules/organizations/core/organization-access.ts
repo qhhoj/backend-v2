@@ -41,6 +41,13 @@ const canAdminister = (
   principal: Principal | null,
   organization: OrganizationAccessView,
 ) => isAdmin(principal, organization) || editsAll(principal);
+/** What the organization keeps to itself: its problem list, tags, archive notices and submissions. */
+const canReadInside = (
+  principal: Principal | null,
+  organization: OrganizationAccessView,
+) =>
+  isMember(principal, organization.id) ||
+  canAdminister(principal, organization);
 /** Legacy organization `problem-create` view: an administrator who also holds `create_organization_problem` (the `Org Admin` role carries it). */
 const canCreateProblem = (
   principal: Principal | null,
@@ -61,10 +68,7 @@ const canCreateContest = (
 const canList = (
   principal: Principal | null,
   organization: OrganizationAccessView,
-) =>
-  !organization.isUnlisted ||
-  isMember(principal, organization.id) ||
-  canAdminister(principal, organization);
+) => !organization.isUnlisted || canReadInside(principal, organization);
 
 /** Mongo filter with `canList`'s semantics (an admin counts even when not a member). */
 const listFilter = (principal: Principal | null): FilterQuery<Organization> =>
@@ -95,6 +99,7 @@ export const OrganizationAccess = {
   isMember,
   isAdmin,
   canAdminister,
+  canReadInside,
   canCreateProblem,
   canCreateContest,
   canList,

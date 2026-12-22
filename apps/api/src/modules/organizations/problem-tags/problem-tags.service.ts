@@ -106,10 +106,7 @@ export class ProblemTagsService {
   ): Promise<OrganizationDocument> {
     const organization = await this.organizations.bySlug(slug);
     const view = OrganizationAccess.accessView(organization);
-    if (
-      !OrganizationAccess.isMember(principal, view.id) &&
-      !OrganizationAccess.canAdminister(principal, view)
-    )
+    if (!OrganizationAccess.canReadInside(principal, view))
       throw new AppError(
         'forbidden',
         403,

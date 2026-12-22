@@ -29,13 +29,12 @@ export class ArchiveNoticeService {
     const ids = await this.links.archivedOrganizationIds(problem._id);
     const organizations = await this.organizations.findByIds(ids);
     return organizations
-      .filter((organization) => {
-        const view = OrganizationAccess.accessView(organization);
-        return (
-          OrganizationAccess.isMember(principal, view.id) ||
-          OrganizationAccess.canAdminister(principal, view)
-        );
-      })
+      .filter((organization) =>
+        OrganizationAccess.canReadInside(
+          principal,
+          OrganizationAccess.accessView(organization),
+        ),
+      )
       .map(({ slug, name }) => ({ slug, name }));
   }
 }

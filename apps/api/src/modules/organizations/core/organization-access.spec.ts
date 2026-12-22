@@ -38,6 +38,27 @@ describe('OrganizationAccess', () => {
   );
 
   it.each([
+    ['anonymous', null, listed, false],
+    ['an outsider', principal(), listed, false],
+    ['a member', member, unlisted, true],
+    ['an admin who is no member', admin, administered, true],
+    ['edit_all_organization', editsAll, listed, true],
+    ['a superuser', superuser, listed, true],
+    [
+      'view_all_submission alone',
+      principal({ permissions: new Set(['judge.view_all_submission']) }),
+      listed,
+      false,
+    ],
+  ])(
+    '%s reads what the organization keeps to itself: %#',
+    (_who, viewer, organization, expected) =>
+      expect(OrganizationAccess.canReadInside(viewer, organization)).toBe(
+        expected,
+      ),
+  );
+
+  it.each([
     ['anonymous', null, administered, false],
     ['a member', member, administered, false],
     ['an admin', admin, administered, true],
