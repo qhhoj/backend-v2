@@ -40,12 +40,15 @@ export const NOTIFICATION_FANOUT_CHUNK = 500;
 
 export const userDataJobId = (userId: string): string => `user-data-${userId}`;
 
+/** Retries for 70 s: longer than a stopped worker's recompute lock lives (`COALESCE_TTL_SECONDS`). */
+const POINTS_RETRY = { ...JOB_RETRY, attempts: 4 };
+
 /** The community and identity jobs (identity has no lib of its own yet). */
 export const communityJobs = {
   organizationPoints: defineJob<OrganizationPointsJob>({
     queue: 'organization-points',
     name: 'recompute',
-    options: { ...JOB_RETRY, ...JOB_RETENTION },
+    options: { ...POINTS_RETRY, ...JOB_RETENTION },
     requeueWhenStalledOut: true,
     describe: ({ organizationId }) =>
       `Points of organization ${organizationId}`,
@@ -54,7 +57,7 @@ export const communityJobs = {
   contributionPoints: defineJob<ContributionPointsJob>({
     queue: 'contribution-points',
     name: 'recompute',
-    options: { ...JOB_RETRY, ...JOB_RETENTION },
+    options: { ...POINTS_RETRY, ...JOB_RETENTION },
     requeueWhenStalledOut: true,
     describe: ({ userId }) => `Contribution points of user ${userId}`,
     concurrency: 4,

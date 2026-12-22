@@ -19,7 +19,7 @@ export class OrganizationPointsService {
   /** Clears the pending flag first: a change from now on queues a job that runs after this one. */
   async recompute(organizationId: string): Promise<void> {
     await clearOrganizationPointsPending(this.redis, organizationId);
-    await runCoalesced(
+    const isDone = await runCoalesced(
       this.redis,
       `effects:organization:${organizationId}`,
       async () => {
@@ -36,5 +36,7 @@ export class OrganizationPointsService {
         });
       },
     );
+    // The other owner may be a stopped worker, and no sweep recomputes these points.
+    if (!isDone) throw new Error('another worker holds this recompute');
   }
 }
