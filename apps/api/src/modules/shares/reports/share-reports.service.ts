@@ -46,7 +46,7 @@ export class ShareReportsService {
   async report(
     principal: Principal,
     { code, ip }: { code: string; ip: string },
-    { reason, note = '' }: ReportShareDto,
+    { reason, note }: ReportShareDto,
   ): Promise<void> {
     await this.rateLimits.reserve(
       readKeys(principal, ip),
@@ -70,7 +70,7 @@ export class ShareReportsService {
         code: share.code,
         reporter: principal.userId,
         reason,
-        note: note.trim(),
+        note: (note ?? '').trim(),
       });
     } catch (error) {
       await release();
