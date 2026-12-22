@@ -23,7 +23,6 @@ import { UsernameParamDto } from '../../accounts/username-params.dto';
 import { ActivityExportService } from './activity-export.service';
 import { ActivityLiveService } from './activity-live.service';
 import { ActivityLogsService } from './activity-logs.service';
-import { ActivitySummaryService } from './activity-summary.service';
 import {
   ActivityFilterDto,
   ActivityLogQueryDto,
@@ -43,7 +42,6 @@ import {
 export class UserActivityStaffController {
   constructor(
     private readonly logs: ActivityLogsService,
-    private readonly summaries: ActivitySummaryService,
     private readonly exports: ActivityExportService,
     private readonly live: ActivityLiveService,
   ) {}
@@ -114,7 +112,7 @@ export class UserActivityStaffController {
     @Param() { username }: UsernameParamDto,
     @Query() { days }: ActivitySummaryQueryDto,
   ): Promise<ActivitySummaryResponse> {
-    return this.summaries.summary(username, days);
+    return this.logs.summary(username, days);
   }
 
   /**
