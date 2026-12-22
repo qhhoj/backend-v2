@@ -13,6 +13,8 @@ export interface ContestSubmissionRow {
   _id: unknown;
   problem: unknown;
   points: number;
+  /** The last write to the row; rows older than the field have none. */
+  updatedAt?: Date;
 }
 
 /** A cursor's rows `ID_CHUNK` at a time: a contest's history is never held in memory. */
@@ -54,7 +56,7 @@ export class ContestRescoreRepository {
               ? { participation: scope.participationId }
               : {}),
           },
-          { problem: 1, points: 1 },
+          { problem: 1, points: 1, updatedAt: 1 },
         )
         .lean<ContestSubmissionRow>()
         .cursor(),
@@ -90,15 +92,16 @@ export class ContestRescoreRepository {
     }
   }
 
-  /** Each write requires the points the row was read with, so a regrade that landed meanwhile keeps its own (its graded job recomputes the participation). */
+  /** Skips a row written since it was read: a regrade that landed meanwhile keeps its points, even
+   * when they are the same as before (its graded job recomputes the participation). */
   async setPoints(
-    changes: Array<{ id: string; previous: number; points: number }>,
+    changes: Array<{ id: string; readAt?: Date; points: number }>,
   ): Promise<number> {
     if (!changes.length) return 0;
     const { modifiedCount } = await this.contestSubmissions.bulkWrite(
-      changes.map(({ id, previous, points }) => ({
+      changes.map(({ id, readAt, points }) => ({
         updateOne: {
-          filter: { _id: id, points: previous },
+          filter: { _id: id, updatedAt: readAt ?? null },
           update: { $set: { points } },
         },
       })),

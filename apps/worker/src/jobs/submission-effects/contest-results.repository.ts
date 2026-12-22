@@ -34,6 +34,8 @@ const SCORING_PROJECTION = Object.fromEntries(
   SCORING_CONTEST_FIELDS.map((field) => [field, 1]),
 ) as Record<ScoringContestField, 1>;
 
+type CaseTotals = Pick<Submission, 'casePoints' | 'caseTotal' | 'status'>;
+
 interface JoinedRow {
   _id: unknown;
   problem: unknown;
@@ -85,16 +87,21 @@ export class ContestResultsRepository {
     return contest && { ...contest, formatConfig: contest.formatConfig ?? {} };
   }
 
-  async caseTotals(
-    submissionIds: string[],
-  ): Promise<Map<string, { casePoints: number; caseTotal: number }>> {
+  async caseTotals(submissionIds: string[]): Promise<Map<string, CaseTotals>> {
     const rows = await this.submissions
-      .find({ _id: { $in: submissionIds } }, { casePoints: 1, caseTotal: 1 })
+      .find(
+        { _id: { $in: submissionIds } },
+        { casePoints: 1, caseTotal: 1, status: 1 },
+      )
       .lean();
     return new Map(
       rows.map((row) => [
         uuidStr(row._id),
-        { casePoints: row.casePoints, caseTotal: row.caseTotal },
+        {
+          casePoints: row.casePoints,
+          caseTotal: row.caseTotal,
+          status: row.status,
+        },
       ]),
     );
   }
