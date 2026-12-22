@@ -1,4 +1,6 @@
+import { randomUUID } from 'node:crypto';
 import type Redis from 'ioredis';
+import { execOrThrow } from '@libs/common';
 import type { ParticipationScore, ProblemCell } from './formats/format';
 
 /** A participation's result fields as stored (the schema keeps cells untyped), so a participation document fits without a cast. */
@@ -102,13 +104,26 @@ export const solverCountsCacheKey = (
   isFrozenView: boolean,
 ): string => `contest-solvers:${contestId}:${isFrozenView ? 'frozen' : 'open'}`;
 
-/** Every recompute of a contest's participation drops all four boards, the frozen ones included (legacy left those stale), and both solver-count keys. */
-export const purgeRankingCache = (
+/** Changes with every purge, so a board whose build began before one is not stored after it. */
+export const rankingPurgeKey = (contestId: string): string =>
+  `contest-purged:${contestId}`;
+
+/** Longer than any build runs. */
+const PURGE_MARK_SECONDS = 60 * 60;
+
+/** Every recompute of a contest's participation drops all four boards, frozen ones included, and both solver counts. */
+export const purgeRankingCache = async (
   redis: Redis,
   contestId: string,
-): Promise<number> =>
-  redis.del(
-    ...rankingCacheKeys(contestId),
-    solverCountsCacheKey(contestId, false),
-    solverCountsCacheKey(contestId, true),
+): Promise<void> => {
+  await execOrThrow(
+    redis
+      .multi()
+      .set(rankingPurgeKey(contestId), randomUUID(), 'EX', PURGE_MARK_SECONDS)
+      .del(
+        ...rankingCacheKeys(contestId),
+        solverCountsCacheKey(contestId, false),
+        solverCountsCacheKey(contestId, true),
+      ),
   );
+};

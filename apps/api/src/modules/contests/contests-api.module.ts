@@ -59,6 +59,7 @@ import { ContestOrganizationsService } from './core/contest-organizations.servic
 import { ContestProblemFactsService } from './core/contest-problem-facts.service';
 import { ContestsController } from './core/contests.controller';
 import { ContestsService } from './core/contests.service';
+import { ContestBoardCacheService } from './core/contest-board-cache.service';
 import { SolverCountsService } from './core/solver-counts.service';
 import { OfficialRankingController } from './ranking/official-ranking.controller';
 import { OfficialRankingService } from './ranking/official-ranking.service';
@@ -153,6 +154,7 @@ import { RankingLinksService } from './ranking/ranking-links.service';
     RankingLinksService,
     RateLimitService,
     SolverCountsService,
+    ContestBoardCacheService,
   ],
   // The sync API (`SyncModule`) writes and reads contests through these.
   exports: [
