@@ -84,7 +84,7 @@ afterAll(() => api.teardown());
       );
     });
 
-    it('searches organizations by name, short name or slug, literally and case-insensitively, never leaking unlisted ones', async () => {
+    it('searches organizations by name, short name or slug, literally, without case or accents, never leaking unlisted ones', async () => {
       await createOrganization(api, {
         name: 'Oxford Club',
         slug: 'club-one',
@@ -96,7 +96,7 @@ afterAll(() => api.teardown());
         shortName: 'OXF',
       });
       await createOrganization(api, {
-        name: 'Third',
+        name: 'Trường Thứ Ba',
         slug: 'oxf-slug',
         shortName: 'Third',
       });
@@ -124,6 +124,8 @@ afterAll(() => api.teardown());
         'club-two',
         'oxf-slug',
       ]);
+      expect(await slugsFor('truong%20thu')).toEqual(['oxf-slug']);
+      expect(await slugsFor('oxf%00')).toEqual([]);
       expect(await slugsFor('oxf', sessions.member)).toEqual([
         'club-one',
         'club-two',

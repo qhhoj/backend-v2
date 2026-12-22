@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { escapeRegExp } from '@libs/common';
+import { containsText } from '@libs/common';
 import { CI, Organization, uuidStr, findPage } from '@libs/database';
 import type { FilterQuery, HydratedDocument, Model } from 'mongoose';
 
 export type OrganizationDocument = HydratedDocument<Organization>;
 
-/** Case-insensitive literal substring over name, short name and slug: the one organization text search. */
+/** The name, short name or slug contains the text: the one organization search. */
 export const organizationSearchFilter = (
   search: string,
 ): FilterQuery<Organization> => {
-  const pattern = new RegExp(escapeRegExp(search), 'i');
+  const pattern = containsText(search);
   return {
     $or: ['name', 'shortName', 'slug'].map((field) => ({ [field]: pattern })),
   };

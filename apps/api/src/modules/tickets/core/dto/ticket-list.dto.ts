@@ -4,7 +4,6 @@ import {
   IsBoolean,
   IsOptional,
   IsString,
-  Matches,
   MaxLength,
 } from 'class-validator';
 import { IntQuery, toArray } from '@libs/common';
@@ -41,7 +40,6 @@ export class TicketListQueryDto extends TicketPageQueryDto {
   @Transform(trim)
   @IsString()
   @MaxLength(100)
-  @Matches(/^[^\0]*$/)
   // eslint-disable-next-line id-length -- the wire name, shared with the problem and contest lists
   q?: string;
   /** Usernames of ticket creators; repeat the parameter, at most 10. */

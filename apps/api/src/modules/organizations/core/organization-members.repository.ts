@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { escapeRegExp } from '@libs/common';
+import { containsText } from '@libs/common';
 import { ORGANIZATION_ADMIN_GROUP, strictlyAbove } from '@libs/community';
 import { CI, Group, uuidStr, User, findPage } from '@libs/database';
 import type { Model } from 'mongoose';
@@ -41,13 +41,11 @@ const MEMBER_PROJECTION = {
   rating: 1,
 };
 
-const usernamePattern = (fragment: string) =>
-  new RegExp(escapeRegExp(fragment), 'i');
 /** Listed members, narrowed to usernames containing `search` when one is given. */
 const listedMembers = (organizationId: string, search?: string) => ({
   organizations: organizationId,
   isUnlisted: false,
-  ...(search ? { username: usernamePattern(search) } : {}),
+  ...(search ? { username: containsText(search) } : {}),
 });
 
 /**
@@ -97,8 +95,8 @@ export class OrganizationMembersRepository {
   }
 
   /**
-   * Those of `userIds` whose username contains `search` (any case); read
-   * through `_id`, so the cost is bounded by the ids, not the site.
+   * Those of `userIds` whose username contains `search`; read through `_id`,
+   * so the cost is bounded by the ids, not the site.
    */
   async idsWithUsername(
     userIds: readonly string[],
@@ -107,7 +105,7 @@ export class OrganizationMembersRepository {
     if (!userIds.length) return [];
     const rows = await this.users
       .find(
-        { _id: { $in: userIds }, username: usernamePattern(search) },
+        { _id: { $in: userIds }, username: containsText(search) },
         { _id: 1 },
       )
       .lean()

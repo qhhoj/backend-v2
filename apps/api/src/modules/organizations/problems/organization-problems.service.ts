@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Principal } from '@libs/auth';
 import {
   AppError,
-  escapeRegExp,
+  containsText,
   invalidField,
   Paginated,
   unique,
@@ -25,7 +25,7 @@ import { OrganizationProblemResponse } from './dto/organization-problem.response
 import { OrganizationProblemsRepository } from './organization-problems.repository';
 
 const searchClause = (text: string): FilterQuery<Problem> => {
-  const pattern = new RegExp(escapeRegExp(text), 'i');
+  const pattern = containsText(text);
   return { $or: [{ code: pattern }, { name: pattern }] };
 };
 

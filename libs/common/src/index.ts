@@ -37,6 +37,7 @@ export * from './storage/paths';
 export * from './storage/storage.service';
 export * from './storage/storage.module';
 export * from './text/control-characters';
+export * from './text/contains-text';
 export * from './text/escape-regexp';
 export * from './text/excerpt';
 export * from './text/escape';

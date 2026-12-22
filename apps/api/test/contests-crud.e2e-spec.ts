@@ -447,7 +447,7 @@ describe('contest CRUD', () => {
         isRated: true,
       });
       const future = await createContest(api, {
-        name: 'Future Cup',
+        name: 'Future Cup Đồng Đội',
         startTime: hoursFromNow(5),
         endTime: hoursFromNow(6),
         tags: [tag],
@@ -468,6 +468,7 @@ describe('contest CRUD', () => {
       expect(await keysOf('&rated=true')).toEqual([live.key]);
       expect(await keysOf('&search=fUtUrE')).toEqual([future.key]);
       expect(await keysOf('&q=fUtUrE')).toEqual([future.key]);
+      expect(await keysOf('&search=dong%20doi')).toEqual([future.key]);
       // q and search both apply; neither reaches the hidden contest.
       expect(await keysOf('&q=Cup&search=fut')).toEqual([future.key]);
       expect(await keysOf('&q=Hidden')).toEqual([]);

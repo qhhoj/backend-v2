@@ -61,17 +61,15 @@ export class ContestListQueryDto {
   @IsOptional()
   @IsIn(CONTEST_LIST_SORTS)
   sort?: ContestListSort;
-  /** Key or name substring, case-insensitive; at most 100 characters. ANDed with `search`, which stays. */
+  /** The same as `search`; when both are sent, both must match. */
   @IsOptional()
   @IsString()
   @MaxLength(100)
-  @Matches(/^[^\0]*$/)
   // eslint-disable-next-line id-length -- the wire name, shared with the users list
   q?: string;
-  /** Key or name, case-insensitive. */
+  /** Text in the key or the name, ignoring case and Vietnamese accents; at most 100 characters. */
   @IsOptional()
   @IsString()
   @MaxLength(100)
-  @Matches(/^[^\0]*$/)
   search?: string;
 }

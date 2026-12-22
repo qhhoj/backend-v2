@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { UsersRepository } from '@libs/auth';
 import type { Principal } from '@libs/auth';
-import { escapeRegExp } from '@libs/common';
+import { containsText } from '@libs/common';
 import type { Paginated } from '@libs/common';
 import { uuidStr } from '@libs/database';
 import type { BlogPost } from '@libs/database';
@@ -72,7 +72,7 @@ export class BlogModerationService {
 
   /** The title contains `text`, or `text` is the username of one of the authors. */
   private async searchFilter(text: string): Promise<FilterQuery<BlogPost>> {
-    const title = { title: { $regex: escapeRegExp(text), $options: 'i' } };
+    const title = { title: containsText(text) };
     const author = await this.users.findByUsername(text, { _id: 1 });
     return author ? { $or: [title, { authors: author._id }] } : title;
   }

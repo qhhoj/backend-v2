@@ -15,10 +15,7 @@ export class OrganizationSlugParamDto {
 }
 
 export class OrganizationListQueryDto {
-  /**
-   * Substring over name, shortName and slug; surrounding spaces are dropped. 50
-   * bounds a name; the user search allows 64.
-   */
+  /** Text in the name, the short name or the slug, ignoring case and Vietnamese accents. */
   @IsOptional()
   @Transform(trim)
   @IsString()

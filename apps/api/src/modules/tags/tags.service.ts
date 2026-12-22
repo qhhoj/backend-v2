@@ -3,7 +3,7 @@ import { hasPermission, UsersRepository } from '@libs/auth';
 import type { AuthContext } from '@libs/auth';
 import {
   AppError,
-  escapeRegExp,
+  containsText,
   isDuplicateKey,
   Paginated,
 } from '@libs/common';
@@ -52,7 +52,7 @@ export class TagsService {
       clauses.push(tag ? { 'tags.tagId': tag._id } : { _id: null });
     }
     if (query.search?.trim()) {
-      const pattern = new RegExp(escapeRegExp(query.search.trim()), 'i');
+      const pattern = containsText(query.search.trim());
       clauses.push({ $or: [{ code: pattern }, { name: pattern }] });
     }
     if (query.judges?.length) clauses.push({ judge: { $in: query.judges } });

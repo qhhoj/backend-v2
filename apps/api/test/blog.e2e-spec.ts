@@ -190,16 +190,16 @@ afterAll(() => api.teardown());
         publishOn: hoursFromNow(-2),
       });
       await createPost(api, {
-        title: 'club news',
+        title: 'tin câu lạc bộ',
         organization: organization._id,
         visible: false,
         publishOn: hoursFromNow(-1),
       });
       expect(await titlesOf('state=organization', session)).toEqual([
-        'club news',
+        'tin câu lạc bộ',
       ]);
       expect(await titlesOf('state=any', session)).toEqual([
-        'club news',
+        'tin câu lạc bộ',
         'Spam offer',
       ]);
       expect(await titlesOf('state=any&search=spam', session)).toEqual([
@@ -208,6 +208,9 @@ afterAll(() => api.teardown());
       expect(
         await titlesOf(`state=any&search=${author.username}`, session),
       ).toEqual(['Spam offer']);
+      expect(
+        await titlesOf('state=any&search=cau%20lac%20bo', session),
+      ).toEqual(['tin câu lạc bộ']);
       expect(await titlesOf('state=any&search=(', session)).toEqual([]);
     });
 

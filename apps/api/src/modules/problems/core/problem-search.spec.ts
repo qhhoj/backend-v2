@@ -1,3 +1,4 @@
+import { containsText } from '@libs/common';
 import type { Problem } from '@libs/database';
 import {
   isEditorialPublished,
@@ -5,43 +6,30 @@ import {
   substringFilter,
 } from './problem-search';
 
-describe('searchFilter', () => {
-  const clauses = (search: string) =>
-    (searchFilter(search) as { $and: Array<{ $or: unknown[] }> }).$and;
-  it('requires every word to match the code or a title', () => {
-    const words = clauses('luc  giac');
-    expect(words).toHaveLength(2);
-    expect(words[0].$or).toHaveLength(3);
-    const [code, name, translation] = words[0].$or as Array<
-      Record<string, RegExp>
-    >;
-    expect(Object.keys(code)).toEqual(['code']);
-    expect(Object.keys(name)).toEqual(['name']);
-    expect(Object.keys(translation)).toEqual(['translations.name']);
-    expect(code.code.test('Lục')).toBe(true);
-    expect(code.code.test('lxc')).toBe(false);
-  });
-  it('caps the number of words', () => {
-    expect(clauses('a b c d e f g h i j')).toHaveLength(8);
+describe('substringFilter', () => {
+  it('looks for the whole text in the code and in every title', () => {
+    const pattern = containsText('luc giac');
+    expect(substringFilter('luc giac')).toEqual({
+      $or: [
+        { code: pattern },
+        { name: pattern },
+        { 'translations.name': pattern },
+      ],
+    });
   });
 });
 
-describe('substringFilter', () => {
-  const matches = (text: string, title: string) =>
-    (
-      substringFilter(text) as { $or: [unknown, { name: RegExp }] }
-    ).$or[1].name.test(title);
-  it('matches a title whichever way its accents are stored', () => {
-    for (const form of ['NFC', 'NFD'])
-      for (const stored of ['NFC', 'NFD'])
-        expect(
-          matches('xếp'.normalize(form), 'Xếp hàng'.normalize(stored)),
-        ).toBe(true);
-    expect(matches('xep', 'Xếp hàng')).toBe(false);
+describe('searchFilter', () => {
+  it('looks for every word by itself', () => {
+    expect(searchFilter(' luc  giac ')).toEqual({
+      $and: [substringFilter('luc'), substringFilter('giac')],
+    });
   });
-  it('treats regex specials as literals', () => {
-    expect(matches('c++ (1)', 'C++ (1)')).toBe(true);
-    expect(matches('.*', 'abc')).toBe(false);
+  it('filters nothing when the search is blank', () => {
+    expect(searchFilter('  ')).toEqual({});
+  });
+  it('caps the number of words', () => {
+    expect(searchFilter('a b c d e f g h i j').$and).toHaveLength(8);
   });
 });
 

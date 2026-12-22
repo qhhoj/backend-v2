@@ -36,6 +36,6 @@ export class PageListQueryDto {
 }
 
 export class FlatpageListQueryDto extends PageListQueryDto {
-  /** Keeps pages whose url or title contains this text, any case. */
+  /** Text in the url or the title, ignoring case and Vietnamese accents. */
   @IsOptional() @IsString() @MaxLength(100) search?: string;
 }
