@@ -234,10 +234,15 @@ export class CommentsRepository {
     return unique(authors.map(uuidStr));
   }
 
-  /** Soft delete, counted in `revisions` like the `delete` history row it comes with; false when the row was already deleted (a concurrent delete). */
-  async softDelete(id: string, deletedBy: string, now: Date): Promise<boolean> {
-    const { modifiedCount } = await this.comments
-      .updateOne(
+  /** Soft delete, counted in `revisions`. Returns the text it removed; null when already deleted. */
+  async softDelete(
+    id: string,
+    deletedBy: string,
+    now: Date,
+    session: ClientSession,
+  ): Promise<string | null> {
+    const before = await this.comments
+      .findOneAndUpdate(
         { _id: id, deletedAt: null },
         {
           $set: {
@@ -248,9 +253,11 @@ export class CommentsRepository {
           },
           $inc: { revisions: 1 },
         },
+        { session, projection: { body: 1 } },
       )
+      .lean()
       .exec();
-    return modifiedCount === 1;
+    return before && before.body;
   }
 
   /** The page's next `number`. A page without a counter is seeded with its comment count first (rows posted before numbering); racing seeds collide on the unique page key and the loser just increments. */

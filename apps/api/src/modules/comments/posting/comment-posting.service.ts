@@ -217,7 +217,10 @@ export class CommentPostingService {
     });
   }
 
-  /** Soft delete (new; legacy had none): its author (muted too) or `change_comment`. The row stays as a placeholder so replies keep their context; votes stay but no longer count towards the author's contribution. A `delete` revision keeps the old text for moderators. */
+  /**
+   * Soft delete by its author (muted too) or `change_comment`. The row stays so replies keep their
+   * context, and the `delete` revision, written with it, keeps the text for moderators.
+   */
   async remove(
     principal: Principal,
     id: string,
@@ -231,15 +234,26 @@ export class CommentPostingService {
     const authorId = uuidStr(comment.author);
     if (!moderatesComments(principal) && authorId !== principal.userId)
       throw forbidden('You can only delete your own comments');
-    if (!(await this.comments.softDelete(id, principal.userId, now)))
-      throw new AppError('not_found', 404, 'No such comment');
-    await this.revisions.append({
-      entity: 'comment',
-      entityId: id,
-      action: 'delete',
-      userId: principal.userId,
-      changes: { body: { before: comment.body, after: null } },
-      comment: 'Deleted from site',
+    await this.comments.inTransaction(async (session) => {
+      const before = await this.comments.softDelete(
+        id,
+        principal.userId,
+        now,
+        session,
+      );
+      if (before === null)
+        throw new AppError('not_found', 404, 'No such comment');
+      await this.revisions.append(
+        {
+          entity: 'comment',
+          entityId: id,
+          action: 'delete',
+          userId: principal.userId,
+          changes: { body: { before, after: null } },
+          comment: 'Deleted from site',
+        },
+        session,
+      );
     });
     await this.contributions.refresh([authorId]);
     const [response] = await this.reads.respond(principal, [

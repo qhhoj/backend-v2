@@ -323,6 +323,53 @@ describe('comment preview, post blocks, hidden listings, delete, reports, locate
         .lean();
       expect(deleteRow?.changes.body.before).toBe('edited text');
     });
+
+    it('keeps the comment as it was when its history cannot be written', async () => {
+      const { user: author, session } = await person();
+      const page = await createPost(api);
+      const comment = await blogComment(page._id, author._id, {
+        body: 'only copy',
+      });
+      const append = jest
+        .spyOn(RevisionsRepository.prototype, 'append')
+        .mockRejectedValueOnce(new Error('history is down'));
+      await remove(comment._id, session).expect(500);
+      append.mockRestore();
+      expect(await api.comments.findById(comment._id).lean()).toMatchObject({
+        body: 'only copy',
+        deletedAt: null,
+      });
+      await remove(comment._id, session).expect(200);
+    });
+
+    it('keeps the text of an edit that lands just before the delete', async () => {
+      const { user: author, session } = await person();
+      const { session: moderator } = await person(MODERATOR);
+      const page = await createPost(api);
+      const comment = await blogComment(page._id, author._id, {
+        body: 'first text',
+      });
+      const comments = api.app.get(CommentsRepository);
+      const softDelete = comments.softDelete.bind(comments);
+      const deleting = jest
+        .spyOn(comments, 'softDelete')
+        .mockImplementationOnce(async (...args) => {
+          await api.comments.updateOne(
+            { _id: comment._id },
+            { $set: { body: 'late edit' } },
+          );
+          return softDelete(...args);
+        });
+      await remove(comment._id, session).expect(200);
+      deleting.mockRestore();
+      const history = dataOf<CommentRevisionResponse[]>(
+        await authed(
+          api.http().get(commentUrl(comment._id, '/revisions')),
+          moderator,
+        ).expect(200),
+      );
+      expect(history.map((row) => row.before)).toEqual(['late edit']);
+    });
   });
 
   describe('moderation history', () => {
