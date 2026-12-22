@@ -1346,6 +1346,24 @@ afterAll(() => api.teardown());
         .expect(issueCodes(['user_banned']));
     });
 
+    it('keeps every former name when two renames follow each other at once', async () => {
+      const users = api.app.get(UsersRepository);
+      const { _id } = await createUserWith(api, 'first');
+      await users.rename(_id, 'first', 'second');
+      for (let round = 0; round < 30; round++) {
+        const next = `third${round}`;
+        const followUp = async () => {
+          while (!(await users.rename(_id, 'first', next)));
+        };
+        await Promise.all([users.rename(_id, 'second', 'first'), followUp()]);
+        const row = (await api.users.findById(_id).lean())!;
+        expect(row.previousUsernames).toEqual(
+          expect.arrayContaining(['first', 'second']),
+        );
+        await users.rename(_id, next, 'second');
+      }
+    });
+
     it('renames, keeping the old name pointing at the profile, and refuses a taken name', async () => {
       await createUserWith(api, 'kim');
       await createUserWith(api, 'lee');

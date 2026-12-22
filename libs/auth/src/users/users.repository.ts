@@ -72,29 +72,33 @@ export class UsersRepository {
       .exec();
   }
 
-  /** Compare-and-set on the current name, keeping it in `previousUsernames` (minus the new name, case-insensitively); false when the name changed meanwhile. A name taken by another account throws the unique-index duplicate key. */
+  /** Renames and keeps the old name in `previousUsernames` (never the new one); false when the name changed meanwhile.
+   *  A name another account holds throws the unique-index duplicate key. */
   async rename(id: string, from: string, to: string): Promise<boolean> {
-    const renamed = await this.users
-      .findOneAndUpdate(
-        { _id: id, username: from },
-        {
-          $set: { username: to, renamedAt: new Date() },
-          $addToSet: { previousUsernames: from },
+    // One write: with two, a rename in between would lose a former name.
+    const formerNames = {
+      $filter: {
+        input: {
+          $setUnion: [
+            { $ifNull: ['$previousUsernames', []] },
+            { $literal: [from] },
+          ],
         },
-        { new: true, projection: { previousUsernames: 1 } },
-      )
-      .lean()
+        cond: { $ne: [{ $toLower: '$$this' }, to.toLowerCase()] },
+      },
+    };
+    const { matchedCount } = await this.users
+      .updateOne({ _id: id, username: from }, [
+        {
+          $set: {
+            username: { $literal: to },
+            renamedAt: new Date(),
+            previousUsernames: formerNames,
+          },
+        },
+      ])
       .exec();
-    if (!renamed) return false;
-    const target = to.toLowerCase();
-    const aliases = renamed.previousUsernames.filter(
-      (name) => name.toLowerCase() !== target,
-    );
-    if (aliases.length !== renamed.previousUsernames.length)
-      await this.users
-        .updateOne({ _id: id }, { $set: { previousUsernames: aliases } })
-        .exec();
-    return true;
+    return matchedCount === 1;
   }
 
   findByEmail(email: string): Promise<UserDocument | null> {
