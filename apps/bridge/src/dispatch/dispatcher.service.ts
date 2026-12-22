@@ -363,10 +363,11 @@ export class DispatcherService {
   }
 
   async setDisabled(name: string, isDisabled: boolean): Promise<void> {
-    const judge = this.judges.get(name);
-    if (!judge) return;
-    judge.isDisabled = isDisabled;
-    await this.offerWork(judge);
+    for (const judge of this.sessions()) {
+      if (judge.name !== name) continue;
+      judge.isDisabled = isDisabled;
+      await this.offerWork(judge);
+    }
   }
 
   /** Mongo is the truth for access: of the sessions whose rows were read (`read`, then `access`), one still registered that is now blocked, deleted or holds a rotated key is dropped, and a changed `isDisabled` is applied. A session registered during the read passed its own key check after it began, so it waits for the next tick. Covers a lost command. Returns the names dropped, for the link to revoke. */
