@@ -18,7 +18,7 @@ import {
 import type { ContestFinalJudgeJob, ContestPublishJob } from '@libs/contests';
 import { RevisionsRepository } from '../../shared/revisions.repository';
 import type { ContestDocument } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import { ContestRemovalRepository } from './contest-removal.repository';
 
 const notDeletable = (message: string) =>
@@ -31,7 +31,7 @@ export class ContestRemovalService {
 
   constructor(
     @InjectConnection() private readonly connection: Connection,
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly removal: ContestRemovalRepository,
     private readonly revisions: RevisionsRepository,
     @InjectJob(contestJobs.finalJudge)
@@ -48,7 +48,7 @@ export class ContestRemovalService {
     key: string,
     confirm: string,
   ): Promise<void> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     if (confirm !== contest.key)
       throw new AppError(
         'confirmation_mismatch',

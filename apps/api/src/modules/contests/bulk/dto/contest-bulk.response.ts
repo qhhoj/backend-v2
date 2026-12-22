@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { BULK_VISIBILITY_OUTCOMES } from '../../../problems/bulk/dto/bulk-visibility.response';
-import type { BulkVisibilityOutcome } from '../../../problems/bulk/dto/bulk-visibility.response';
+import { BULK_OUTCOMES } from '../../../shared/dto/bulk-outcome';
+import type { BulkOutcome } from '../../../shared/dto/bulk-outcome';
 
 export class BulkContestResultResponse {
   /** The contest key from the request. */
@@ -8,10 +8,10 @@ export class BulkContestResultResponse {
   /** `done` when the contest changed, `unchanged` when it already was so, `failed` when the edit was refused. */
   // One shared enum component for every bulk route (the OpenAPI quality spec).
   @ApiProperty({
-    enum: BULK_VISIBILITY_OUTCOMES,
+    enum: BULK_OUTCOMES,
     enumName: 'BulkVisibilityOutcome',
   })
-  outcome!: BulkVisibilityOutcome;
+  outcome!: BulkOutcome;
   /** Set when failed: the error code the single-contest PATCH would answer (`not_found`, `forbidden`, `conflict`, ...), or `too_many_tags`. */
   reason?: string;
 }

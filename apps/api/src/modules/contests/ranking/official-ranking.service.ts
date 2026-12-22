@@ -3,12 +3,11 @@ import type { Principal } from '@libs/auth';
 import { AppError, CsvError } from '@libs/common';
 import { ContestAccess } from '../core/contest-access';
 import { ContestViewerService } from '../core/contest-viewer.service';
-import { ContestsService } from '../core/contests.service';
 import type {
   OfficialRankingResponse,
   SetOfficialRankingDto,
 } from './dto/official-ranking.dto';
-import { parseOfficialRanking } from './official-ranking';
+import { parseOfficialRanking } from '@libs/contests';
 import { OfficialRankingsRepository } from './official-rankings.repository';
 
 const csvError = (message: string) =>
@@ -19,7 +18,6 @@ const csvError = (message: string) =>
 export class OfficialRankingService {
   constructor(
     private readonly rankings: OfficialRankingsRepository,
-    private readonly contestsService: ContestsService,
     private readonly viewers: ContestViewerService,
   ) {}
 
@@ -28,7 +26,7 @@ export class OfficialRankingService {
     key: string,
     dto: SetOfficialRankingDto,
   ): Promise<OfficialRankingResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     if (dto.csv !== undefined && dto.url !== undefined)
       throw csvError('Send either csv or url');
     const fields =
@@ -40,7 +38,7 @@ export class OfficialRankingService {
   }
 
   async remove(principal: Principal, key: string): Promise<void> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     await this.rankings.remove(contest._id);
   }
 
@@ -50,7 +48,7 @@ export class OfficialRankingService {
     key: string,
     now = new Date(),
   ): Promise<OfficialRankingResponse> {
-    const contest = await this.contestsService.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     const viewer = await this.viewers.viewerOf(principal, contest, now);
     if (
       !ContestAccess.canSeeOwnScoreboard(

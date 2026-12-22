@@ -16,7 +16,7 @@ import {
 } from '@libs/contests';
 import type { ContestDataJob } from '@libs/contests';
 import { ContestsRepository } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import { claimZipBuild } from '../core/zip-build-budget';
 import type {
   ContestDataStatusResponse,
@@ -28,7 +28,7 @@ import type { QueuedResponse } from '../core/dto/queued.response';
 export class ContestDataService {
   constructor(
     @Inject(ENV) private readonly env: ApiConfig,
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly contests: ContestsRepository,
     private readonly rateLimits: RateLimitService,
     @InjectJob(contestJobs.data)
@@ -115,7 +115,7 @@ export class ContestDataService {
         404,
         'Contest data download is not configured',
       );
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     if (contestPhase(contest, now) !== 'ended')
       throw new AppError('conflict', 409, 'Wait until the contest has ended');
     return { contest, root };

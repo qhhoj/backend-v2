@@ -10,7 +10,7 @@ import { uuidStr } from '@libs/database';
 import { RevisionsRepository } from '../../shared/revisions.repository';
 import type { ContestDocument } from '../core/contests.repository';
 import { ContestsRepository } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import { ParticipationSummaryResponse } from '../core/dto/contest-detail.response';
 import type { QueuedResponse } from '../core/dto/queued.response';
 import { ParticipationsRepository } from '../core/participations.repository';
@@ -37,7 +37,7 @@ const notFound = () => new AppError('not_found', 404, 'No such participation');
 @Injectable()
 export class ParticipationAdminService {
   constructor(
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly contests: ContestsRepository,
     private readonly participationRows: ParticipationsRepository,
     private readonly adminRows: ParticipationAdminRepository,
@@ -55,7 +55,7 @@ export class ParticipationAdminService {
     dto: AddParticipationDto,
     now = new Date(),
   ): Promise<ParticipationSummaryResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     const user = await this.users.findByUsername(dto.user, { _id: 1 });
     if (!user) throw invalidField('user', 'Unknown user.', 'user_unknown');
     const userId = uuidStr(user._id);
@@ -174,7 +174,7 @@ export class ParticipationAdminService {
     contest: ContestDocument;
     participation: ParticipationDocument;
   }> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     const participation = await this.participationRows.findById(id);
     if (!participation || uuidStr(participation.contest) !== contest._id)
       throw notFound();

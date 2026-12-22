@@ -33,7 +33,6 @@ import { ContestEditFieldsService } from './editing/contest-edit-fields.service'
 import { ContestEditingService } from './editing/contest-editing.service';
 import { ContestRemovalRepository } from './editing/contest-removal.repository';
 import { ContestRemovalService } from './editing/contest-removal.service';
-import { ContestEventsService } from './announcements/contest-events.service';
 import { ContestStreamsController } from './announcements/contest-streams.controller';
 import { ContestStreamsService } from './announcements/contest-streams.service';
 import { ContestParticipationController } from './participation/contest-participation.controller';
@@ -126,7 +125,6 @@ import { RankingLinksService } from './ranking/ranking-links.service';
     ContestBulkService,
     ContestAnnouncementsService,
     ContestDataService,
-    ContestEventsService,
     ContestStreamsService,
     ContestsService,
     ContestOrganizationsService,

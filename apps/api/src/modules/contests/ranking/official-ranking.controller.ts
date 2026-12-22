@@ -16,7 +16,7 @@ import {
   OfficialRankingResponse,
   SetOfficialRankingDto,
 } from './dto/official-ranking.dto';
-import { OFFICIAL_RANKING_LIMITS } from './official-ranking';
+import { OFFICIAL_RANKING_LIMITS } from '@libs/contests';
 import { OfficialRankingService } from './official-ranking.service';
 
 /** JSON escaping can inflate a 1 MiB CSV; the DTO still refuses a longer `csv`, with a 400 rather than Fastify's 413. */

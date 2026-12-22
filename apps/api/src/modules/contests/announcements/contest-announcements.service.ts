@@ -1,22 +1,31 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
+import Redis from 'ioredis';
 import type { Principal } from '@libs/auth';
-import { AppError, InjectJob, Paginated, RateLimitService } from '@libs/common';
+import {
+  AppError,
+  InjectJob,
+  Paginated,
+  RateLimitService,
+  REDIS,
+} from '@libs/common';
 import type { JobProducer } from '@libs/common';
 import { communityJobs, sitePaths } from '@libs/community';
 import type { NotificationFanoutJob } from '@libs/community';
 import {
+  CONTEST_EVENTS_CHANNEL,
   contestPhase,
   isLabelShaped,
   orderedProblems,
   problemLabel,
 } from '@libs/contests';
+import type { ContestEvent } from '@libs/contests';
+import { publishEvent } from '@libs/judging';
 import { uuidStr } from '@libs/database';
 import { renderMarkdown, RenderLimitError } from '@libs/render';
 import type { ProblemLinks } from '@libs/render';
 import { ProblemsRepository } from '../../problems/core/problems.repository';
 import { AnnouncementsRepository } from './announcements.repository';
-import { ContestEventsService } from './contest-events.service';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import type { ContestDocument } from '../core/contests.repository';
 import type {
   AnnouncementListQueryDto,
@@ -30,10 +39,12 @@ import {
 
 @Injectable()
 export class ContestAnnouncementsService {
+  private readonly logger = new Logger(ContestAnnouncementsService.name);
+
   constructor(
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly announcements: AnnouncementsRepository,
-    private readonly events: ContestEventsService,
+    @Inject(REDIS) private readonly redis: Redis,
     private readonly rateLimit: RateLimitService,
     private readonly problems: ProblemsRepository,
     @InjectJob(communityJobs.notificationFanout)
@@ -45,7 +56,7 @@ export class ContestAnnouncementsService {
     key: string,
     query: AnnouncementListQueryDto,
   ): Promise<Paginated<AnnouncementResponse>> {
-    const contest = await this.contestsService.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     const { items, total } = await this.announcements.list(
       contest._id,
       query.page,
@@ -67,7 +78,7 @@ export class ContestAnnouncementsService {
     key: string,
     dto: CreateAnnouncementDto,
   ): Promise<AnnouncementResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     const descriptionHtml = await this.render(contest, dto.description);
     if (contest.pushAnnouncements) await this.spendPush(contest._id);
     const announcement = await this.announcements.create({
@@ -82,7 +93,7 @@ export class ContestAnnouncementsService {
 
   /** Legacy admin `resend_view`: pushes again to the open streams; inboxes keep one entry per announcement, so only users the first fan-out missed are notified. */
   async resend(principal: Principal, key: string, id: string): Promise<void> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     if (!(await this.announcements.findInContest(contest._id, id)))
       throw new AppError('not_found', 404, 'No such announcement');
     if (contest.pushAnnouncements) await this.spendPush(contest._id);
@@ -96,7 +107,7 @@ export class ContestAnnouncementsService {
     id: string,
     dto: CreateAnnouncementDto,
   ): Promise<AnnouncementResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     const updated = await this.announcements.updateInContest(contest._id, id, {
       title: dto.title,
       description: dto.description,
@@ -112,12 +123,12 @@ export class ContestAnnouncementsService {
     key: string,
     description: string,
   ): Promise<{ html: string }> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     return { html: await this.render(contest, description) };
   }
 
   async remove(principal: Principal, key: string, id: string): Promise<void> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     if (!(await this.announcements.deleteInContest(contest._id, id)))
       throw new AppError('not_found', 404, 'No such announcement');
   }
@@ -128,11 +139,20 @@ export class ContestAnnouncementsService {
     announcementId: string,
   ): Promise<void> {
     if (!contest.pushAnnouncements) return;
-    await this.events.publish({
+    const event: ContestEvent = {
       type: 'announcement',
       contestId: contest._id,
       announcementId,
-    });
+    };
+    await publishEvent(
+      this.redis,
+      {
+        channel: CONTEST_EVENTS_CHANNEL,
+        payload: event,
+        label: `Announcement ${announcementId} of contest ${contest._id}`,
+      },
+      this.logger,
+    );
     await this.fanout.enqueue({ announcementId });
   }
 

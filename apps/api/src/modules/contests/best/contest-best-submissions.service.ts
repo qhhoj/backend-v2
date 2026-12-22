@@ -48,7 +48,7 @@ export class ContestBestSubmissionsService {
     { page, pageSize }: { page: number; pageSize: number },
     now = new Date(),
   ): Promise<Paginated<SubmissionListItemResponse>> {
-    const contest = await this.contests.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     const facts = await this.viewers.viewerOf(principal, contest, now);
     const viewer = this.contests.viewerResponseOf(
       principal,
