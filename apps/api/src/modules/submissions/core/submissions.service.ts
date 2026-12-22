@@ -389,7 +389,7 @@ export class SubmissionsService {
     return { filename, text: source };
   }
 
-  /** 404 for an unknown or malformed id or a problem the viewer cannot see, whoever owns the submission; a deleted problem's history is the exception for the owner and for `judge.view_all_submission`. */
+  /** First gate: the submission exists for this viewer, else 404. Says nothing about results or source. */
   async visible(
     principal: Principal | null,
     id: string,
@@ -430,7 +430,7 @@ export class SubmissionsService {
     return isContestRow(submission, rows.onlyContest, principal);
   }
 
-  /** `visible`, then the contest gate (`assertResultOpen`); `source` is legacy `can_see_detail` for signed-in viewers and `sign_in` for visitors. The result page's rule. */
+  /** Second gate, for the result page: `visible`, and 403 while the contest hides its submissions. */
   async readable(
     principal: Principal | null,
     id: string,
@@ -447,7 +447,7 @@ export class SubmissionsService {
     };
   }
 
-  /** The source rule (source, its raw and download links, similarity pairs: anything that shows code): 403 `hidden` when `detailAccess` denies it, then the contest gate, then 403 `contest_running` for another user's contest source until the contest ends (`isUnfinishedContestSource`), then 403 `solve_first` until an `if-solved` viewer solved the problem. Solving would not help while the contest is on, so that reason wins over `solve_first`; a denied viewer hears `hidden` either way. */
+  /** Third gate, for anything that shows code: `readable`, and 403 unless the source is open too. */
   async viewable(
     principal: Principal,
     id: string,
@@ -467,6 +467,7 @@ export class SubmissionsService {
         403,
         'You cannot see this submission yet',
       );
+    // Last, because solving the problem would not help while the contest is on.
     if ((await this.sourceAccessFor(principal, facts)) === 'solve_first')
       throw new AppError(
         'solve_first',

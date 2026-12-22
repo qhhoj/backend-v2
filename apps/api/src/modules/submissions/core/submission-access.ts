@@ -90,7 +90,7 @@ export interface CaseVisibility {
   output: boolean;
 }
 
-/** Legacy status page: superusers, the problem's editors who may read the source (`canEdit` and `readsSource`) and `A` see every case, `B` batch summaries, `S` only the totals; feedback for superusers, editors or `allowViewFeedback`; program output unless `testcaseVisibility` is O (authors and editors only; A = always, C = outside contests, `isInContest`). Feedback and output describe what the code did on the jury's data, so a viewer who may not read the source (`readsSource` false, visitors included) gets neither. */
+/** What a viewer sees of the test results. Editors see everything once they may read the source. */
 export function caseVisibility(
   principal: Principal | null,
   problem: {
@@ -105,6 +105,7 @@ export function caseVisibility(
   }: { canEdit: boolean; isInContest: boolean; readsSource: boolean },
 ): CaseVisibility {
   return {
+    // Setting `A` shows every case, `B` batch summaries, anything else only the totals.
     cases:
       principal?.isSuperuser ||
       (canEdit && readsSource) ||
@@ -113,9 +114,11 @@ export function caseVisibility(
         : problem.testcaseResultVisibility === 'B'
           ? 'batches'
           : 'none',
+    // Feedback and output describe the code's run on jury data, so both need source access.
     feedback:
       readsSource &&
       (principal?.isSuperuser === true || canEdit || problem.allowViewFeedback),
+    // `A` always shows the output, `C` only outside contests, `O` only to editors.
     output:
       readsSource &&
       (canEdit ||

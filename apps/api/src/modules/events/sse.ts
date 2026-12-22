@@ -30,12 +30,13 @@ const STEADY_BACKLOG_BYTES = 16 * 1024;
 /** TCP keepalive probe delay: finds a peer that vanished without closing. */
 const KEEPALIVE_MS = 30_000;
 
-/** Takes the response over from Fastify (`hijack`), keeping the headers already on the reply (CORS, request id). A hijacked reply skips `onSend`, so `@fastify/cookie` never writes a cookie set before it: a stream must not depend on a cookie refresh. The backlog is `response.writableLength`, which on Node 22 covers the response's output queue and the socket's write buffer (not the kernel's). A client is dropped when a write stays undrained, or the backlog stays above 16 KiB, for `drainGraceMs` in total (a burst written in one tick is not a stall; draining a little does not restart the clock), or at once when the backlog would pass `maxBufferedBytes`. The kernel socket buffers hold more on top of it. Its EventSource reconnects and starts again from the current state. A client that left before this call is closed from the start. */
+/** Opens a stream on the reply; a client that falls behind is dropped, and its EventSource reconnects. */
 export function openEventStream(
   reply: FastifyReply,
   maxBufferedBytes: number,
   drainGraceMs = DRAIN_GRACE_MS,
 ): EventStream {
+  // Headers already on the reply are kept, but `onSend` is skipped: a refreshed cookie is never sent.
   reply.hijack();
   const response = reply.raw;
   const closed =
@@ -47,6 +48,7 @@ export function openEventStream(
     clearTimeout(stallTimer);
     stallTimer = undefined;
   };
+  // The response's queue plus the socket's write buffer; the kernel's buffers are not counted.
   const backlog = () => response.writableLength;
   const close = () => {
     stopStallTimer();
@@ -73,6 +75,7 @@ export function openEventStream(
       if (backlog() + Buffer.byteLength(frame) > maxBufferedBytes)
         return close();
       const flushed = response.write(frame);
+      // Draining a little does not restart the clock; only a backlog back at the steady size stops it.
       if ((!flushed || backlog() > STEADY_BACKLOG_BYTES) && !stallTimer)
         stallTimer = setTimeout(close, drainGraceMs);
     },

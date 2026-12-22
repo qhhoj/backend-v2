@@ -63,8 +63,8 @@ export class SubmissionActionsController {
    * Needs `judge.reject_submission` and edit rights on the problem (403
    * `forbidden`). Sets the result to `RJ` with zero points and clears the case
    * results. Responds 409 `conflict` while the submission is still queued or
-   * being judged, and 409 `problem_deleted` when the problem is deleted. Answers
-   * 204.
+   * being judged, and 409 `problem_deleted` when the problem is deleted. Logged as
+   * a submission revision. Answers 204.
    */
   @Post(':id/reject')
   @HttpCode(204)

@@ -62,8 +62,9 @@ export class JudgesController {
    * Needs `judge.change_judge`. Counts queued (QU), handed-out (P) and grading
    * (G) submissions; when the longest-waiting queued one was submitted or
    * rejudged; queued counts per priority (0 contest, 1 normal, 2 rejudge, 3
-   * batch rejudge), per language with how many usable online judges run it (0
-   * means that language cannot drain), and per judge they are pinned to.
+   * batch rejudge, 4 backlog), per language with how many usable online judges
+   * run it (0 means that language cannot drain), and per judge they are pinned
+   * to.
    */
   @Get('queue')
   queueSummary(): Promise<JudgeQueueResponse> {
