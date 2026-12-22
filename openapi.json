@@ -151,7 +151,7 @@
             "type": "string"
           },
           "ip": {
-            "description": "IP address the session started from.",
+            "description": "IP address of the session's latest request.",
             "type": "string"
           },
           "lastActivityAt": {
