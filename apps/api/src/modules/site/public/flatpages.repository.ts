@@ -55,8 +55,7 @@ export class FlatpagesRepository {
       : Promise.resolve(null);
   }
 
-  /** By url, through the unique index; the Markdown source is not loaded. */
-  /** `search`: the url or the title contains it, any case. */
+  /** By url, without the content. `search`: the url or the title contains it, any case. */
   async list(
     page: number,
     pageSize: number,

@@ -24,7 +24,7 @@ export class ActivityLogResponse {
 export class ActivitySessionResponse {
   /** Session id. */
   id!: string;
-  /** IP address the session started from. */
+  /** IP address of the session's latest request. */
   ip!: string;
   /** User-Agent header. */
   userAgent!: string;
