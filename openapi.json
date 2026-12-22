@@ -4031,7 +4031,7 @@
             "type": "boolean"
           },
           "scoreboardCacheTimeout": {
-            "description": "Seconds; 0 disables the ranking cache.",
+            "description": "Seconds a shared board is cached; at least 5.",
             "maximum": 86400,
             "minimum": 0,
             "type": "number"
@@ -17007,7 +17007,7 @@
             "type": "boolean"
           },
           "scoreboardCacheTimeout": {
-            "description": "Seconds; 0 disables the ranking cache.",
+            "description": "Seconds a shared board is cached; at least 5.",
             "maximum": 86400,
             "minimum": 0,
             "type": "number"
