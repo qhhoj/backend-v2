@@ -1,7 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { UsersRepository } from '@libs/auth';
 import type { AuthContext } from '@libs/auth';
-import { AppError, Paginated, unique } from '@libs/common';
+import { AppError, DAY_MS, Paginated, unique } from '@libs/common';
 import type { HasMorePageMetaResponse } from '@libs/common';
 import { ACTIVITY_PAGE_SIZE } from '@libs/community';
 import { RevisionsRepository } from '../../shared/revisions.repository';
@@ -9,8 +9,15 @@ import { activityFilter } from './activity-filter';
 import type { ActivityScope } from './activity-filter';
 import { ActivityLogsRepository } from './activity-logs.repository';
 import type { ActivityLogRow } from './activity-logs.repository';
+import { ActivitySummaryRepository } from './activity-summary.repository';
 import type { ActivityLogQueryDto } from './dto/activity-query.dto';
-import type { ActivityLogResponse } from './dto/activity.response';
+import type {
+  ActivityLogResponse,
+  ActivitySummaryResponse,
+} from './dto/activity.response';
+
+const TOP_IPS = 20;
+const TOP_PATHS = 30;
 
 @Injectable()
 export class ActivityLogsService {
@@ -18,6 +25,7 @@ export class ActivityLogsService {
 
   constructor(
     private readonly logs: ActivityLogsRepository,
+    private readonly summaries: ActivitySummaryRepository,
     private readonly users: UsersRepository,
     private readonly revisions: RevisionsRepository,
   ) {}
@@ -120,10 +128,26 @@ export class ActivityLogsService {
     });
   }
 
-  async userId(username: string): Promise<string> {
+  private async userId(username: string): Promise<string> {
     const user = await this.users.findByUsername(username, { _id: 1 });
     if (!user) throw new AppError('not_found', 404, 'No such user');
     return user._id;
+  }
+
+  async summary(
+    username: string,
+    days: number,
+  ): Promise<ActivitySummaryResponse> {
+    const userId = await this.userId(username);
+    const since = new Date(Date.now() - days * DAY_MS);
+    const [total, daily, topIps, topPaths, sessions] = await Promise.all([
+      this.summaries.total(userId, since),
+      this.summaries.daily(userId, since),
+      this.summaries.top(userId, since, 'ip', TOP_IPS),
+      this.summaries.top(userId, since, 'path', TOP_PATHS),
+      this.summaries.sessionsOf(userId),
+    ]);
+    return { username, total, daily, topIps, topPaths, sessions };
   }
 
   /** Usernames for a batch of rows in one lookup. */
