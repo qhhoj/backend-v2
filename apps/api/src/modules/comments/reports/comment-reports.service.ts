@@ -43,7 +43,7 @@ export class CommentReportsService {
   async report(
     principal: Principal,
     id: string,
-    { reason, note = '' }: ReportCommentDto,
+    { reason, note }: ReportCommentDto,
   ): Promise<void> {
     this.comments.assertOpen(principal);
     const { comment, pageInfo } = await this.comments.visibleComment(
@@ -68,7 +68,7 @@ export class CommentReportsService {
         page: pageInfo.page,
         reporter: principal.userId,
         reason,
-        note: note.trim(),
+        note: (note ?? '').trim(),
       });
     } catch (error) {
       await releaseHit();
