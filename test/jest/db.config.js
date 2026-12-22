@@ -1,6 +1,6 @@
 /**
- * Specs that need MongoDB or Redis (`*.db.spec.ts`, `*.e2e-spec.ts`): run locally and nightly, not in CI. One
- * in-memory replica set per run (global-setup.js); Redis from TEST_REDIS_URL. The OpenAPI e2e specs have openapi-db.config.js.
+ * Specs that need MongoDB or Redis (`*.db.spec.ts`, `*.e2e-spec.ts`). One in-memory replica set serves the whole run
+ * (global-setup.js); Redis comes from TEST_REDIS_URL. CI runs them on main, not on pull requests.
  */
 const shared = require('./shared');
 
