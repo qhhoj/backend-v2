@@ -425,7 +425,7 @@ export class ContestParticipationService {
       throw refusal('banned_from_contest');
   }
 
-  /** Editors skip the code; a missing code costs nothing; each wrong code spends the user's and the IP's budget, a right one gives it back. */
+  /** Editors skip the code; a missing code costs nothing; each wrong code spends the user's and the IP's budget. A right one, and a refusal, cost nothing. */
   private async assertAccessCode(
     principal: Principal,
     contest: ContestDocument,
@@ -438,19 +438,19 @@ export class ContestParticipationService {
     )
       return;
     if (accessCode === undefined) throw refusal('access_code_required');
-    const releaseUser = await this.rateLimit.reserve(
-      [`contest-code:user:${principal.userId}`],
-      ACCESS_CODE_USER_LIMIT,
-      ACCESS_CODE_WINDOW_SECONDS,
-    );
-    const releaseIp = await this.rateLimit.reserve(
-      [`contest-code:ip:${ip}`],
-      ACCESS_CODE_IP_LIMIT,
+    const release = await this.rateLimit.claim(
+      [
+        {
+          key: `contest-code:user:${principal.userId}`,
+          limit: ACCESS_CODE_USER_LIMIT,
+        },
+        { key: `contest-code:ip:${ip}`, limit: ACCESS_CODE_IP_LIMIT },
+      ],
       ACCESS_CODE_WINDOW_SECONDS,
     );
     if (!constantTimeEqual(sha256(accessCode), contest.accessCodeHash))
       throw refusal('wrong_access_code');
-    await Promise.all([releaseUser(), releaseIp()]);
+    await release();
   }
 
   private refreshCounts(contestId: string): Promise<void> {

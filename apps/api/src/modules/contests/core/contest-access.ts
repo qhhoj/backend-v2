@@ -1,7 +1,13 @@
 import { hasPermission } from '@libs/auth';
 import type { Permission, Principal } from '@libs/auth';
-import { contestPhase, isFrozen, isFrozenFor } from '@libs/contests';
-import type { ContestTimes } from '@libs/contests';
+import {
+  contestPhase,
+  hasParticipationEnded,
+  isFrozen,
+  isFrozenFor,
+  SPECTATE,
+} from '@libs/contests';
+import type { ContestTimes, ParticipationTimes } from '@libs/contests';
 import { uuidStr } from '@libs/database';
 import type { Contest, ScoreboardVisibility } from '@libs/database';
 import type { FilterQuery } from 'mongoose';
@@ -171,6 +177,32 @@ function canCompete(principal: Principal, contest: ContestAccessView): boolean {
   return isInsider(principal, contest) || isInvited(principal, contest);
 }
 
+/**
+ * Whether the participation the user's pointer names still holds them in its contest. `live` is their live row there;
+ * only a spectator row needs it.
+ */
+function countsAsCurrent(
+  principal: Principal,
+  contest: Contest,
+  rows: { current: ParticipationTimes; live: ParticipationTimes | null },
+  now: Date,
+): boolean {
+  const { current, live } = rows;
+  const view = accessView(contest);
+  if (
+    hasParticipationEnded(contest, current, now) ||
+    !canSee(principal, view) ||
+    isBannedFrom(principal, contest)
+  )
+    return false;
+  if (current.virtual !== SPECTATE) return canCompete(principal, view);
+  return keepsSpectating(
+    principal,
+    view,
+    live !== null && hasParticipationEnded(contest, live, now),
+  );
+}
+
 /** Mongo filter with exactly `canSee`'s semantics (legacy `get_visible_contests`), for lists. */
 function visibleFilter(principal: Principal | null): FilterQuery<Contest> {
   if (!principal)
@@ -325,7 +357,6 @@ export const ContestAccess = {
   isTester,
   isEditorOrSiteEditor,
   isContestStaff,
-  keepsSpectating,
   canEdit,
   editableFilter,
   editorOfFilter,
@@ -333,6 +364,7 @@ export const ContestAccess = {
   canSee,
   canCompete,
   isBannedFrom,
+  countsAsCurrent,
   visibleFilter,
   boardVisible,
   boardReadable,
