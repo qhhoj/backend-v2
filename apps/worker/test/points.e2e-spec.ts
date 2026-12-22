@@ -214,6 +214,20 @@ afterAll(() => worker.teardown());
       expect(memberCount).toBe(4);
     });
 
+    it('counts a banned member who has logged in, but no signup that nobody activated', async () => {
+      const organization = await seedOrganization(worker);
+      const member = { organizations: [organization._id], isActive: false };
+      await seedUser(worker, member);
+      await seedUser(worker, { ...member, banReason: 'spam' });
+      await seedUser(worker, {
+        ...member,
+        banReason: 'spam',
+        lastLogin: new Date(),
+      });
+      await service.recompute(organization._id);
+      expect((await stored(organization._id)).memberCount).toBe(1);
+    });
+
     it('fails while a stopped worker still holds the recompute, so the job tries again', async () => {
       const organization = await seedOrganization(worker);
       await seedUser(worker, { organizations: [organization._id] });

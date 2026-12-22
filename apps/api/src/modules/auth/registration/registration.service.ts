@@ -42,11 +42,11 @@ import {
 } from '../core/rate-limits';
 
 const DEFAULT_LANGUAGE_KEY = 'CPP17';
-const organizationFull = (): FieldIssue => ({
+const ORGANIZATION_FULL: FieldIssue = {
   field: 'organizationId',
   code: 'organization_full',
   message: 'This organization is full.',
-});
+};
 
 @Injectable()
 export class RegistrationService {
@@ -150,7 +150,7 @@ export class RegistrationService {
         message: 'Choose one of the listed open organizations.',
       };
     return (await this.admission.isFull(organizationId))
-      ? organizationFull()
+      ? ORGANIZATION_FULL
       : null;
   }
 
@@ -185,7 +185,6 @@ export class RegistrationService {
         'Could not send the activation email; try again later',
       );
     }
-    await this.announceMembership(user);
   }
 
   /** With no language chosen, the default is C++17. */
@@ -210,7 +209,7 @@ export class RegistrationService {
     return language ? uuidStr(language._id) : null;
   }
 
-  /** Queues the organization's points recompute once the signup succeeded; never throws. */
+  /** Queues the recount of the organization that an active signup belongs to; never throws. */
   announceMembership(user: UserDocument): Promise<void> {
     return user.organizations.length
       ? this.organizationPoints.refresh(user.organizations.map(uuidStr))
@@ -239,13 +238,9 @@ export class RegistrationService {
   ): Promise<boolean> {
     const cutoff = new Date(Date.now() - ACTIVATION_DAYS * DAY_MS);
     for (let existing = await find(); existing; existing = await find()) {
-      const organizationIds = await this.users.deleteStalePendingUser(
-        existing._id,
-        cutoff,
-      );
-      if (!organizationIds) return true;
+      if (!(await this.users.deleteStalePendingUser(existing._id, cutoff)))
+        return true;
       await this.activationKeys.deleteMany({ userId: existing._id }).exec();
-      await this.organizationPoints.refresh(organizationIds);
     }
     return false;
   }
@@ -288,16 +283,39 @@ export class RegistrationService {
         400,
         'Activation link is invalid or expired',
       );
-    if (!user.passwordSetBeforeVerification)
-      return { passwordResetSent: false, passwordVoided: false };
+    const organizationFull = !(await this.takePlaces(user));
+    await this.announceMembership(user);
+    const passwordVoided = user.passwordSetBeforeVerification === true;
+    const passwordResetSent = passwordVoided && (await this.mailReset(user));
+    return { organizationFull, passwordResetSent, passwordVoided };
+  }
+
+  /** False when an organization of the signup filled up before its activation. A failed check keeps the membership. */
+  private async takePlaces(user: UserDocument): Promise<boolean> {
+    try {
+      const taken = await Promise.all(
+        user.organizations.map((id) =>
+          this.admission.takePlace(user._id, uuidStr(id)),
+        ),
+      );
+      return taken.every(Boolean);
+    } catch (error) {
+      this.logger.error(
+        `Place at activation of ${user._id} not checked: ${(error as Error).message}`,
+      );
+      return true;
+    }
+  }
+
+  private async mailReset(user: UserDocument): Promise<boolean> {
     try {
       await this.passwordReset.sendTo(user);
-      return { passwordResetSent: true, passwordVoided: true };
+      return true;
     } catch (error) {
       this.logger.error(
         `Reset mail at activation of ${user._id} failed: ${(error as Error).message}`,
       );
-      return { passwordResetSent: false, passwordVoided: true };
+      return false;
     }
   }
 
@@ -340,9 +358,7 @@ export class RegistrationService {
     return this.admission.admit(
       organizationId,
       () =>
-        new ValidationFailedError('Registration rejected', [
-          organizationFull(),
-        ]),
+        new ValidationFailedError('Registration rejected', [ORGANIZATION_FULL]),
       () => this.users.create(fields),
     );
   }

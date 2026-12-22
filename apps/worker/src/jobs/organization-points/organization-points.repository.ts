@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
+import { membersOf } from '@libs/community';
 import { Organization, User } from '@libs/database';
 
 @Injectable()
@@ -30,7 +31,7 @@ export class OrganizationPointsRepository {
 
   /** Counts every member, listed or not. */
   countMembers(organizationId: string): Promise<number> {
-    return this.users.countDocuments({ organizations: organizationId }).exec();
+    return this.users.countDocuments(membersOf(organizationId)).exec();
   }
 
   async setPoints(

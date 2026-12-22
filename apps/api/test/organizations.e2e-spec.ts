@@ -746,6 +746,31 @@ afterAll(() => api.teardown());
       ).toBe(2);
     });
 
+    it('leaves signups that nobody activated out of the slots and the member list', async () => {
+      const organization = await createOrganization(api, { slots: 2 });
+      const inactive = { isActive: false, organizations: [organization._id] };
+      const deactivated = await createUserWith(api, 'deactivated', {
+        ...inactive,
+        lastLogin: new Date(),
+      });
+      for (const name of ['pending_a', 'pending_b'])
+        await createUserWith(api, name, inactive);
+      const { user: joiner, session } = await person();
+      const { session: late } = await person();
+      const join = organizationUrl(organization.slug, '/join');
+      await post(join, session).expect(204);
+      await post(join, late).expect(409).expect(issueCode('organization_full'));
+      const rows = dataOf<{ id: string }[]>(
+        await api
+          .http()
+          .get(organizationUrl(organization.slug, '/members'))
+          .expect(200),
+      );
+      expect(rows.map(({ id }) => id).sort()).toEqual(
+        [deactivated._id, joiner._id].sort(),
+      );
+    });
+
     it('refuses a new admin from outside a full organization, but promotes a member', async () => {
       const { user: owner, session } = await person();
       const { user: member } = await person();

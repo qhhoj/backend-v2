@@ -1,7 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { containsText } from '@libs/common';
-import { ORGANIZATION_ADMIN_GROUP, strictlyAbove } from '@libs/community';
+import {
+  membersOf,
+  ORGANIZATION_ADMIN_GROUP,
+  strictlyAbove,
+} from '@libs/community';
 import { CI, Group, uuidStr, User, findPage } from '@libs/database';
 import type { Model } from 'mongoose';
 
@@ -43,7 +47,7 @@ const MEMBER_PROJECTION = {
 
 /** Listed members, narrowed to usernames containing `search` when one is given. */
 const listedMembers = (organizationId: string, search?: string) => ({
-  organizations: organizationId,
+  ...membersOf(organizationId),
   isUnlisted: false,
   ...(search ? { username: containsText(search) } : {}),
 });
@@ -124,7 +128,7 @@ export class OrganizationMembersRepository {
 
   /** Every member, listed or not: the live count approvals check `slots` against. */
   countMembers(organizationId: string): Promise<number> {
-    return this.users.countDocuments({ organizations: organizationId }).exec();
+    return this.users.countDocuments(membersOf(organizationId)).exec();
   }
 
   /** True when `slots` is set and the live member count has reached it. */

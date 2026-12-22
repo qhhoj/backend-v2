@@ -28,6 +28,15 @@ export function organizationCodePrefix(slug: string): string {
   return `${letters.slice(0, CODE_PREFIX_SLUG_LENGTH)}_`;
 }
 
+/**
+ * The members of an organization, listed or not. A signup is one from its
+ * activation on, so an account that nobody confirmed takes no place.
+ */
+export const membersOf = (organizationId: string) => ({
+  organizations: organizationId,
+  $nor: [{ isActive: false, lastLogin: null }],
+});
+
 export function organizationPoints(memberPoints: readonly number[]): number {
   return memberPoints
     .filter((points) => points > 0)

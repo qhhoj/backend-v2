@@ -3,6 +3,10 @@
     "schemas": {
       "ActivationResponse": {
         "properties": {
+          "organizationFull": {
+            "description": "True when the organization chosen at signup filled up before the activation.\nThe account is active, but it is not a member of that organization.",
+            "type": "boolean"
+          },
           "passwordResetSent": {
             "description": "True when a password-reset link was mailed, because the password chosen at\nsignup was voided. False when the account had no such password or the mail\nfailed.",
             "type": "boolean"
@@ -13,6 +17,7 @@
           }
         },
         "required": [
+          "organizationFull",
           "passwordResetSent",
           "passwordVoided"
         ],
@@ -8220,7 +8225,7 @@
             "type": "string"
           },
           "memberCount": {
-            "description": "Number of members.",
+            "description": "Number of members. A signup counts from its activation on.",
             "type": "number"
           },
           "name": {
@@ -8292,7 +8297,7 @@
             "type": "boolean"
           },
           "memberCount": {
-            "description": "Number of members.",
+            "description": "Number of members. A signup counts from its activation on.",
             "type": "number"
           },
           "name": {
@@ -23398,7 +23403,7 @@
     },
     "/api/internal/auth/activate": {
       "post": {
-        "description": "Public. Consumes the single-use key from the activation mail and turns the\naccount on. A password chosen at signup stops working in the same write\n(sessions and API token end with it), and a password-reset link is mailed\nto set one: `passwordResetSent` says whether it went out and\n`passwordVoided` whether the password was voided (when voided but not sent,\nthe reset form sends a link). Errors: 400 `invalid_token` for an unknown,\nused or expired key. Returns 200.",
+        "description": "Public. Consumes the single-use key from the activation mail and turns the\naccount on. A password chosen at signup stops working in the same write\n(sessions and API token end with it), and a password-reset link is mailed\nto set one: `passwordResetSent` says whether it went out and\n`passwordVoided` whether the password was voided (when voided but not sent,\nthe reset form sends a link). The account becomes a member of the\norganization chosen at signup, unless it filled up meanwhile\n(`organizationFull`). Errors: 400 `invalid_token` for an unknown, used or\nexpired key. Returns 200.",
         "operationId": "RegistrationController_activate",
         "parameters": [],
         "requestBody": {

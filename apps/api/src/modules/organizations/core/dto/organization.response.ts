@@ -14,7 +14,7 @@ export class OrganizationListItemResponse {
   isOpen!: boolean;
   /** Hidden from lists for everyone but members, admins and staff. */
   isUnlisted!: boolean;
-  /** Number of members. */
+  /** Number of members. A signup counts from its activation on. */
   memberCount!: number;
   /** Combined performance points of the members. */
   performancePoints!: number;

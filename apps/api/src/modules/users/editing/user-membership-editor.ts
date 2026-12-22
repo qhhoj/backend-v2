@@ -21,7 +21,8 @@ const membershipIssue = (code: string, message: string) =>
 
 /**
  * Replaces a user's whole membership list. `plan` checks, and `write` runs
- * after the other checks of the edit have passed.
+ * after the other checks of the edit have passed. Staff edits bypass the
+ * open-organization cap and `slots`.
  */
 @Injectable()
 export class UserMembershipEditor {
@@ -64,10 +65,7 @@ export class UserMembershipEditor {
       );
   }
 
-  /**
-   * Compare-and-set on the whole list. Staff edits bypass the open-organization
-   * cap and `slots`.
-   */
+  /** Compare-and-set on the whole list. */
   async write(
     user: UserDocument,
     { current, next, added, dropped }: MembershipPlan,
@@ -82,5 +80,10 @@ export class UserMembershipEditor {
         );
     });
     await this.points.refresh([...added, ...dropped]);
+  }
+
+  /** An account that never logged in is a member only while it is active (`membersOf`). Never throws. */
+  recountAfterActivation(user: UserDocument): Promise<void> {
+    return this.points.refresh(user.organizations.map(uuidStr));
   }
 }

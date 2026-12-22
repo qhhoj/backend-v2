@@ -9,6 +9,7 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { communityJobs } from '@libs/community';
 import type { Queue } from 'bullmq';
 import { ActivationService } from '../src/modules/auth/registration/activation.service';
+import { MemberAdmission } from '../src/modules/organizations/core/member-admission.service';
 import { authed, createUserWith, loginAs } from './problem-fixtures';
 import { dataOf } from './submission-fixtures';
 import type { ApiTest } from './setup';
@@ -90,6 +91,7 @@ describe('registration', () => {
     });
     api.mailer.sent.length = 0;
     expect(dataOf(await activate(key).expect(200))).toEqual({
+      organizationFull: false,
       passwordResetSent: true,
       passwordVoided: true,
     });
@@ -126,6 +128,7 @@ describe('registration', () => {
       .spyOn(api.mailer, 'send')
       .mockRejectedValueOnce(new Error('smtp down'));
     expect(dataOf(await activate(key).expect(200))).toEqual({
+      organizationFull: false,
       passwordResetSent: false,
       passwordVoided: true,
     });
@@ -401,6 +404,144 @@ describe('registration extras', () => {
         }),
       ]);
       expect(await api.users.countDocuments({ username: 'newbie' })).toBe(0);
+    });
+
+    describe('takes its place at activation', () => {
+      let organizations = 0;
+      const organizationWith = async (slots: number | null) => {
+        organizations += 1;
+        const slug = `seats${organizations}`;
+        const organization = await api.organizations.create({
+          name: slug,
+          about: '',
+          aboutHtml: '',
+          slug,
+          shortName: slug,
+          isOpen: true,
+          isUnlisted: false,
+          slots,
+        });
+        return organization._id;
+      };
+      /** Signs up into the organization and returns the key of the activation mail. */
+      const signUp = async (username: string, organizationId: string) => {
+        await register({
+          username,
+          email: `${username}@example.com`,
+          organizationId,
+        }).expect(204);
+        return activationKeyFrom(api.mailer.sent.at(-1)!.text);
+      };
+      const activate = (token: string) =>
+        api.http().post(`${AUTH}/activate`).send({ token });
+      const membersOf = async (organizationId: string) =>
+        (
+          await api.users
+            .find({ organizations: organizationId, isActive: true })
+            .sort({ username: 1 })
+            .lean()
+        ).map(({ username }) => username);
+      const queuedFor = async () =>
+        (await queue.getJobs(['waiting'])).map(
+          (job) => job.data.organizationId,
+        );
+
+      it('lets more people sign up than there are places, and counts none of them', async () => {
+        const organizationId = await organizationWith(1);
+        await signUp('waiting_a', organizationId);
+        await signUp('waiting_b', organizationId);
+        expect(await queuedFor()).toEqual([]);
+      });
+
+      it('keeps the membership while a place is free, and queues the recount', async () => {
+        const organizationId = await organizationWith(1);
+        const key = await signUp('seated_a', organizationId);
+        expect(dataOf(await activate(key).expect(200))).toMatchObject({
+          organizationFull: false,
+        });
+        expect(await membersOf(organizationId)).toEqual(['seated_a']);
+        expect(await queuedFor()).toEqual([organizationId]);
+      });
+
+      it('activates the account without the membership once the places are gone', async () => {
+        const organizationId = await organizationWith(1);
+        const first = await signUp('early', organizationId);
+        const second = await signUp('late', organizationId);
+        await activate(first).expect(200);
+        expect(dataOf(await activate(second).expect(200))).toEqual({
+          organizationFull: true,
+          passwordResetSent: true,
+          passwordVoided: true,
+        });
+        const late = (await api.users.findOne({ username: 'late' }).lean())!;
+        expect([late.isActive, late.organizations]).toEqual([true, []]);
+        expect(await membersOf(organizationId)).toEqual(['early']);
+      });
+
+      it('keeps an administrator of a full organization in it', async () => {
+        const organizationId = await organizationWith(1);
+        const first = await signUp('pupil', organizationId);
+        const second = await signUp('head', organizationId);
+        const head = await api.users.findOne({ username: 'head' }).lean();
+        await api.organizations.updateOne(
+          { _id: organizationId },
+          { adminIds: [head!._id] },
+        );
+        await activate(first).expect(200);
+        expect(dataOf(await activate(second).expect(200))).toMatchObject({
+          organizationFull: false,
+        });
+        expect(await membersOf(organizationId)).toEqual(['head', 'pupil']);
+      });
+
+      it('gives one place to one of two activations at once', async () => {
+        const organizationId = await organizationWith(1);
+        const keys = [
+          await signUp('twin_a', organizationId),
+          await signUp('twin_b', organizationId),
+        ];
+        const answers = await Promise.all(
+          keys.map(async (key) =>
+            dataOf<{ organizationFull: boolean }>(
+              await activate(key).expect(200),
+            ),
+          ),
+        );
+        expect(
+          answers.map(({ organizationFull }) => organizationFull).sort(),
+        ).toEqual([false, true]);
+        expect(await membersOf(organizationId)).toHaveLength(1);
+      });
+
+      it('activates and mails the reset link even when the place cannot be checked', async () => {
+        const organizationId = await organizationWith(1);
+        const key = await signUp('unchecked', organizationId);
+        jest
+          .spyOn(api.app.get(MemberAdmission), 'takePlace')
+          .mockRejectedValueOnce(new Error('redis down'));
+        expect(dataOf(await activate(key).expect(200))).toEqual({
+          organizationFull: false,
+          passwordResetSent: true,
+          passwordVoided: true,
+        });
+        expect(await membersOf(organizationId)).toEqual(['unchecked']);
+      });
+
+      it('queues the recount when staff activate the signup', async () => {
+        const organizationId = await organizationWith(1);
+        await signUp('by_staff', organizationId);
+        const staff = await createUserWith(api, 'activator', {
+          permissions: ['judge.change_profile', 'auth.change_user'],
+        });
+        await authed(
+          api.http().patch('/api/internal/admin/users/by_staff/profile'),
+          await loginAs(api, staff._id),
+        )
+          .send({ isActive: true })
+          .expect(200);
+        expect(await membersOf(organizationId)).toEqual(['by_staff']);
+        expect(await queuedFor()).toEqual([organizationId]);
+      });
     });
 
     it('defaults the language to C++17 when none is chosen, and to none without an active C++17', async () => {

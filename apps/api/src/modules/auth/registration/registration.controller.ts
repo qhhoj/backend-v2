@@ -58,8 +58,10 @@ export class RegistrationController {
    * (sessions and API token end with it), and a password-reset link is mailed
    * to set one: `passwordResetSent` says whether it went out and
    * `passwordVoided` whether the password was voided (when voided but not sent,
-   * the reset form sends a link). Errors: 400 `invalid_token` for an unknown,
-   * used or expired key. Returns 200.
+   * the reset form sends a link). The account becomes a member of the
+   * organization chosen at signup, unless it filled up meanwhile
+   * (`organizationFull`). Errors: 400 `invalid_token` for an unknown, used or
+   * expired key. Returns 200.
    */
   @Post('activate')
   @HttpCode(200)

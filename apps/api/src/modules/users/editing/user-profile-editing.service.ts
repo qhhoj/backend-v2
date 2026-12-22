@@ -184,12 +184,14 @@ export class UserProfileEditingService {
     }
   }
 
-  /** What the stored changes lead to: ended sessions, revoked feed keys, a reset link for an activated signup. */
+  /** What the stored changes lead to: ended sessions, revoked feed keys, recounted members, a reset link for an activated
+   *  signup. */
   private async followUp(user: UserDocument, changes: Changes): Promise<void> {
     const deactivated = changes.isActive?.after === false;
     if (changes.email || deactivated)
       await this.sessions.destroyAllForUser(user._id);
     if (deactivated) await this.feedKeys.revokeMintedBy(user._id, new Date());
+    if (changes.isActive) await this.membership.recountAfterActivation(user);
     if (changes.isActive?.after && !user.deactivatedAt)
       await this.mailResetLink(user._id);
   }

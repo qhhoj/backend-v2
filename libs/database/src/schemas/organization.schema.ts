@@ -9,7 +9,8 @@ export const ORGANIZATION_SLUG_PATTERN = /^[A-Za-z][-A-Za-z0-9_]*$/;
 
 /**
  * Members are `users.organizations`, and the first entry is the organization
- * shown for the user. Admins are always members.
+ * shown for the user. Admins are always members, a signup is one from its
+ * activation on.
  */
 @Schema({ ...baseSchemaOptions, collection: 'organizations' })
 export class Organization {

@@ -1,17 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { CI, isUuid, User, uuidStr, WebauthnCredential } from '@libs/database';
+import { CI, isUuid, User, WebauthnCredential } from '@libs/database';
 import { AppError } from '@libs/common';
 import { HydratedDocument, Model } from 'mongoose';
 
 export type UserDocument = HydratedDocument<User>;
 
-/** An abandoned signup: never activated, never logged in, not banned or deactivated by staff, older than `cutoff`. */
-export const stalePendingFilter = (cutoff: Date) => ({
+/** A signup that waits for its activation: never logged in, not banned or deactivated by staff. */
+const PENDING = {
   isActive: false,
   banReason: null,
   deactivatedAt: null,
   lastLogin: null,
+} as const;
+
+/** An abandoned signup: still waiting, and older than `cutoff`. */
+export const stalePendingFilter = (cutoff: Date) => ({
+  ...PENDING,
   dateJoined: { $lt: cutoff },
 });
 
@@ -152,22 +157,12 @@ export class UsersRepository {
     await this.users.deleteOne({ _id: id }).exec();
   }
 
-  /**
-   * Conditional delete of an abandoned signup (see `stalePendingFilter`); the
-   * organizations it belonged to, or null when it does not qualify.
-   */
-  async deleteStalePendingUser(
-    id: string,
-    cutoff: Date,
-  ): Promise<string[] | null> {
-    const deleted = await this.users
-      .findOneAndDelete(
-        { _id: id, ...stalePendingFilter(cutoff) },
-        { projection: { organizations: 1 } },
-      )
-      .lean()
+  /** False when the user is not an abandoned signup (see `stalePendingFilter`). */
+  async deleteStalePendingUser(id: string, cutoff: Date): Promise<boolean> {
+    const { deletedCount } = await this.users
+      .deleteOne({ _id: id, ...stalePendingFilter(cutoff) })
       .exec();
-    return deleted ? (deleted.organizations ?? []).map(uuidStr) : null;
+    return deletedCount === 1;
   }
 
   /**
@@ -181,21 +176,10 @@ export class UsersRepository {
       .exec());
   }
 
-  /**
-   * Signups waiting for activation (resend): inactive, not banned or
-   * deactivated by staff, never logged in, not yet abandoned (`dateJoined`
-   * after `cutoff`).
-   */
+  /** Signups waiting for activation (resend) that are not yet abandoned: they joined after `cutoff`. */
   findPendingByEmail(email: string, cutoff: Date): Promise<UserDocument[]> {
     return this.users
-      .find({
-        email,
-        isActive: false,
-        banReason: null,
-        deactivatedAt: null,
-        lastLogin: null,
-        dateJoined: { $gte: cutoff },
-      })
+      .find({ email, ...PENDING, dateJoined: { $gte: cutoff } })
       .collation(CI)
       .exec();
   }
