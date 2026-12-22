@@ -34,7 +34,7 @@ import {
   IntegrationClientsRepository,
   isUsableClient,
 } from '../integration/integration-clients.repository';
-import { Permission } from '../principal/permissions';
+import { Permission } from '../principal/permission-catalog';
 import { hasPermission } from '../principal/principal';
 import { PrincipalService } from '../principal/principal.service';
 import {
