@@ -3,6 +3,7 @@ import MarkdownIt from 'markdown-it';
 import { isMarkupWithinLimits } from './markup-limits';
 import {
   createMathBudget,
+  displayMathLinesRule,
   mathInlineRule,
   mathTildeRule,
   MathBudget,
@@ -176,6 +177,10 @@ function createMarkdown({
     );
   }
   limitTableCells(markdown);
+  // First, so that a formula's lines are marked before any other rule looks at them.
+  markdown.block.ruler.before('table', 'display_math', displayMathLinesRule, {
+    alt: ['paragraph'],
+  });
   markdown.inline.ruler.before('escape', 'math_inline', mathInlineRule);
   markdown.inline.ruler.before('strikethrough', 'math_tilde', mathTildeRule);
   markdown.inline.ruler.before('link', 'user_reference', userReferenceRule);
