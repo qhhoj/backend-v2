@@ -21,6 +21,17 @@ describe('writePackageZip', () => {
     expect(existsSync(target)).toBe(false);
   });
 
+  it('rejects when a file is removed before it is read, and leaves no partial zip', async () => {
+    const target = join(directory, 'removed.zip');
+    await expect(
+      writePackageZip(
+        [{ name: 'gone.bin', path: join(directory, 'gone.bin'), bytes: 10 }],
+        { path: target, maxBytes: 1000 },
+      ),
+    ).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(existsSync(target)).toBe(false);
+  });
+
   it('refuses an oversize package before creating any file', async () => {
     const target = join(directory, 'never.zip');
     await expect(
