@@ -24,6 +24,8 @@ export class ExternalJudgeError extends Error {
     readonly code: ExternalJudgeErrorCode,
     /** The HTTP status the external judge answered, for logs; null for a network failure. */
     readonly status: number | null = null,
+    /** No connection was made, so the request cannot have arrived. */
+    readonly isUnsent = false,
   ) {
     super(MESSAGES[code]);
     this.name = 'ExternalJudgeError';

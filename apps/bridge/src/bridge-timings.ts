@@ -18,7 +18,7 @@ export interface BridgeTimings {
   pinFallbackMs: number;
   /** The external adapter looks for queued external submissions and runs due for a poll at this interval (and at once on a command). */
   externalTickMs: number;
-  /** A run on the external judge is polled this often; failed polls back off ×1.5 each, up to `EXTERNAL_MAX_BACKOFF_MS`. */
+  /** A run on the external judge is polled this often; failed polls and submits back off ×1.5 each, up to `EXTERNAL_MAX_BACKOFF_MS`. */
   externalPollMs: number;
   /** At most one submit to the external judge per this interval. */
   externalSubmitGapMs: number;

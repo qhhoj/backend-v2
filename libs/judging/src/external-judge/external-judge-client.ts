@@ -23,6 +23,15 @@ export type ExternalJudgeFetch = typeof fetch;
 export const SUBMIT_TIMEOUT_MS = 30_000;
 export const READ_TIMEOUT_MS = 10_000;
 export const SEARCH_PAGE_SIZE = 20;
+/** `fetch` failure codes from before a connection was made. */
+const NOT_CONNECTED = new Set([
+  'ECONNREFUSED',
+  'EHOSTUNREACH',
+  'ENETUNREACH',
+  'ENOTFOUND',
+  'EAI_AGAIN',
+  'UND_ERR_CONNECT_TIMEOUT',
+]);
 
 export interface ExternalSubmitRequest {
   oj: string;
@@ -153,8 +162,13 @@ export class ExternalJudgeClient {
         redirect: 'error',
         signal: AbortSignal.timeout(timeoutMs),
       });
-    } catch {
-      throw new ExternalJudgeError('external_judge_unavailable');
+    } catch (error) {
+      const { cause } = error as { cause?: { code?: string } };
+      throw new ExternalJudgeError(
+        'external_judge_unavailable',
+        null,
+        NOT_CONNECTED.has(cause?.code ?? ''),
+      );
     }
     if (!response.ok)
       throw new ExternalJudgeError(
