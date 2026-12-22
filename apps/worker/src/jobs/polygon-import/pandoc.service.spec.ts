@@ -33,6 +33,15 @@ describeWithPandoc('PandocService (pandoc >= 3)', () => {
       await pandoc.texToMarkdown('\\begin{verbatim}\n1 2\n\\end{verbatim}'),
     ).toMatch(/^```[ \t]*\n1 2\n```$/m);
   }, 30000);
+  it('keeps dollar signs in inline code as text, not math', async () => {
+    const span = (text: string) =>
+      `<span style="font-family: courier new,monospace;">${text}</span>`;
+    const markdown = await pandoc.texToMarkdown(
+      '\\texttt{a\\$b} and \\verb|$x$|',
+    );
+    expect(markdown).toContain(span('a<span>$</span>b'));
+    expect(markdown).toContain(span('<span>$</span>x<span>$</span>'));
+  }, 30000);
   it.each([
     ['\\input{SECRET}'],
     ['\\include{SECRET}'],

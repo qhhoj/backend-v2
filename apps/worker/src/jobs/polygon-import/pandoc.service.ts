@@ -51,7 +51,7 @@ local function escape_html_content(text)
     text = text:gsub('>', "&gt;")
     text = text:gsub('*', '\\*')
     text = text:gsub('_', '\\_')
-    text = text:gsub('%$', '<span>%$</span>')
+    text = text:gsub('%$', '<span>$</span>')
     text = text:gsub('~', '<span>~</span>')
     return text
 end
