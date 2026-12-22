@@ -17,72 +17,30 @@
     "baseUrl": "./",
     "incremental": true,
     "skipLibCheck": true,
-    "strictNullChecks": true,
+    "strict": true,
     "forceConsistentCasingInFileNames": true,
-    "noImplicitAny": true,
-    "strictBindCallApply": true,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "@libs/auth": [
-        "libs/auth/src"
-      ],
-      "@libs/auth/*": [
-        "libs/auth/src/*"
-      ],
-      "@libs/common": [
-        "libs/common/src"
-      ],
-      "@libs/common/*": [
-        "libs/common/src/*"
-      ],
-      "@libs/database": [
-        "libs/database/src"
-      ],
-      "@libs/database/*": [
-        "libs/database/src/*"
-      ],
-      "@libs/render": [
-        "libs/render/src"
-      ],
-      "@libs/render/*": [
-        "libs/render/src/*"
-      ],
-      "@libs/problems": [
-        "libs/problems/src"
-      ],
-      "@libs/problems/*": [
-        "libs/problems/src/*"
-      ],
-      "@libs/judging": [
-        "libs/judging/src"
-      ],
-      "@libs/judging/*": [
-        "libs/judging/src/*"
-      ],
-      "@libs/judge-proto": [
-        "libs/judge-proto/src"
-      ],
-      "@libs/judge-proto/*": [
-        "libs/judge-proto/src/*"
-      ],
-      "@libs/contests": [
-        "libs/contests/src"
-      ],
-      "@libs/contests/*": [
-        "libs/contests/src/*"
-      ],
-      "@libs/community": [
-        "libs/community/src"
-      ],
-      "@libs/community/*": [
-        "libs/community/src/*"
-      ],
-      "@libs/settings": [
-        "libs/settings/src"
-      ],
-      "@libs/settings/*": [
-        "libs/settings/src/*"
-      ]
+      "@libs/auth": ["libs/auth/src"],
+      "@libs/auth/*": ["libs/auth/src/*"],
+      "@libs/common": ["libs/common/src"],
+      "@libs/common/*": ["libs/common/src/*"],
+      "@libs/database": ["libs/database/src"],
+      "@libs/database/*": ["libs/database/src/*"],
+      "@libs/render": ["libs/render/src"],
+      "@libs/render/*": ["libs/render/src/*"],
+      "@libs/problems": ["libs/problems/src"],
+      "@libs/problems/*": ["libs/problems/src/*"],
+      "@libs/judging": ["libs/judging/src"],
+      "@libs/judging/*": ["libs/judging/src/*"],
+      "@libs/judge-proto": ["libs/judge-proto/src"],
+      "@libs/judge-proto/*": ["libs/judge-proto/src/*"],
+      "@libs/contests": ["libs/contests/src"],
+      "@libs/contests/*": ["libs/contests/src/*"],
+      "@libs/community": ["libs/community/src"],
+      "@libs/community/*": ["libs/community/src/*"],
+      "@libs/settings": ["libs/settings/src"],
+      "@libs/settings/*": ["libs/settings/src/*"]
     }
   }
 }

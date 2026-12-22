@@ -26,8 +26,8 @@ const solution = () => ({
 describe('automatic publish after the contest', () => {
   let worker: WorkerTest;
   let service: ContestPublishService;
-  let rescoreAdd: jest.SpyInstance<Promise<unknown>, unknown[]>;
-  let contributionAddBulk: jest.SpyInstance<Promise<unknown>, unknown[]>;
+  let rescoreAdd: jest.SpiedFunction<typeof Queue.prototype.add>;
+  let contributionAddBulk: jest.SpiedFunction<typeof Queue.prototype.addBulk>;
   const isPublic = async (problem: Problem) =>
     (await worker.problems.findById(problem._id).lean())!.isPublic;
   const outcomeOf = async (contestId: string) =>

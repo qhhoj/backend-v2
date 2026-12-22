@@ -48,13 +48,12 @@ class FakePcd {
   /** While set, a submit fails with it before any answer. */
   submitError: Error | null = null;
 
-  readonly fetch = (
-    input: URL | string,
-    init?: RequestInit,
-  ): Promise<Response> => Promise.resolve(this.answer(input, init));
+  readonly fetch: typeof fetch = (input, init) =>
+    Promise.resolve(
+      this.answer(new URL(input instanceof Request ? input.url : input), init),
+    );
 
-  private answer(input: URL | string, init?: RequestInit): Response {
-    const url = new URL(String(input));
+  private answer(url: URL, init?: RequestInit): Response {
     if (!url.href.startsWith(BASE_URL))
       throw new Error(`unexpected ${url.href}`);
     if (init?.method === 'POST') return this.submit(init);
