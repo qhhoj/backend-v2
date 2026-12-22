@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import type { Model } from 'mongoose';
+import type { ClientSession, Model } from 'mongoose';
 import { SPECTATE } from '@libs/contests';
 import {
   Contest,
@@ -21,6 +21,7 @@ import {
   UNFINISHED_STATUSES,
   User,
 } from '@libs/database';
+import { JUDGEABLE_PENDING } from '@libs/judging';
 
 /** A contest's own collections, deleted with it (legacy cascades; submissions are kept, like legacy `SET_NULL`). */
 @Injectable()
@@ -58,81 +59,117 @@ export class ContestRemovalRepository {
   ) {}
 
   /** Through the `{contest, user}` index. */
-  async hasRatings(contestId: string): Promise<boolean> {
-    return (await this.ratings.exists({ contest: contestId }).exec()) !== null;
+  async hasRatings(
+    contestId: string,
+    session: ClientSession,
+  ): Promise<boolean> {
+    return (
+      (await this.ratings
+        .exists({ contest: contestId })
+        .session(session)
+        .exec()) !== null
+    );
   }
 
   /** Live or virtual rows (spectator rows hold no results), through the `{contest, virtual}` index. */
-  async hasParticipations(contestId: string): Promise<boolean> {
+  async hasParticipations(
+    contestId: string,
+    session: ClientSession,
+  ): Promise<boolean> {
     return (
       (await this.participations
         .exists({ contest: contestId, virtual: { $ne: SPECTATE } })
+        .session(session)
         .exec()) !== null
     );
   }
 
   /** Queued, judging or pending final submissions (`{status, contest, _id}` index): their results would land on a deleted contest. */
-  async hasUnjudgedSubmissions(contestId: string): Promise<boolean> {
+  async hasUnjudgedSubmissions(
+    contestId: string,
+    session: ClientSession,
+  ): Promise<boolean> {
     return (
       (await this.submissions
         .exists({
-          contest: contestId,
-          status: { $in: [...UNFINISHED_STATUSES, 'PD'] },
+          $or: [
+            { status: { $in: [...UNFINISHED_STATUSES] }, contest: contestId },
+            { ...JUDGEABLE_PENDING, contest: contestId },
+          ],
         })
+        .session(session)
         .exec()) !== null
     );
   }
 
   /** One conditional write: a contest made visible meanwhile is kept. */
-  async deleteHidden(contestId: string): Promise<boolean> {
+  async deleteHidden(
+    contestId: string,
+    session: ClientSession,
+  ): Promise<boolean> {
     const { deletedCount } = await this.contests
-      .deleteOne({ _id: contestId, isVisible: false })
+      .deleteOne({ _id: contestId, isVisible: false }, { session })
       .exec();
     return deletedCount === 1;
   }
 
-  /** After the contest row is gone: current-contest pointers, then every row keyed by the contest; its submissions leave the contest. */
-  async deleteOwnedRows(contestId: string): Promise<void> {
+  /** Current-contest pointers, then every row keyed by the contest; its submissions leave the contest. One after another: a session runs one operation at a time. */
+  async deleteOwnedRows(
+    contestId: string,
+    session?: ClientSession,
+  ): Promise<void> {
     const byContest = { contest: contestId };
-    await this.clearCurrentPointers(contestId);
-    await this.deleteSimilarityRuns(contestId);
-    await Promise.all([
-      this.participations.deleteMany(byContest).exec(),
-      this.contestSubmissions.deleteMany(byContest).exec(),
-      this.announcements.deleteMany(byContest).exec(),
-      this.rankingLinks.deleteMany(byContest).exec(),
-      this.ghosts.deleteMany(byContest).exec(),
-      this.balloons.deleteMany(byContest).exec(),
-      this.feedKeys.deleteMany(byContest).exec(),
-      this.replayChunks.deleteMany(byContest).exec(),
-      this.replayHeads.deleteOne({ _id: contestId }).exec(),
-      this.officialRankings.deleteOne({ _id: contestId }).exec(),
-    ]);
+    const options = { session };
+    await this.clearCurrentPointers(contestId, session);
+    await this.deleteSimilarityRuns(contestId, session);
+    await this.participations.deleteMany(byContest, options).exec();
+    await this.contestSubmissions.deleteMany(byContest, options).exec();
+    await this.announcements.deleteMany(byContest, options).exec();
+    await this.rankingLinks.deleteMany(byContest, options).exec();
+    await this.ghosts.deleteMany(byContest, options).exec();
+    await this.balloons.deleteMany(byContest, options).exec();
+    await this.feedKeys.deleteMany(byContest, options).exec();
+    await this.replayChunks.deleteMany(byContest, options).exec();
+    await this.replayHeads.deleteOne({ _id: contestId }, options).exec();
+    await this.officialRankings.deleteOne({ _id: contestId }, options).exec();
     await this.submissions
-      .updateMany(byContest, { $set: { contest: null } })
+      .updateMany(byContest, { $set: { contest: null } }, options)
       .exec();
   }
 
   /** No index on `users.currentParticipation`: skipped when the contest has no rows. */
-  private async clearCurrentPointers(contestId: string): Promise<void> {
+  private async clearCurrentPointers(
+    contestId: string,
+    session?: ClientSession,
+  ): Promise<void> {
     const ids = await this.participations
       .distinct('_id', { contest: contestId })
+      .session(session ?? null)
       .exec();
     if (!ids.length) return;
     await this.users
       .updateMany(
         { currentParticipation: { $in: ids } },
         { $set: { currentParticipation: null } },
+        { session },
       )
       .exec();
   }
 
-  private async deleteSimilarityRuns(contestId: string): Promise<void> {
+  private async deleteSimilarityRuns(
+    contestId: string,
+    session?: ClientSession,
+  ): Promise<void> {
     const runIds = await this.similarityRuns
       .distinct('_id', { contest: contestId })
+      .session(session ?? null)
       .exec();
     if (!runIds.length) return;
-    await this.similarityPairs.deleteMany({ run: { $in: runIds } }).exec();
-    await this.similarityRuns.deleteMany({ _id: { $in: runIds } }).exec();
+    await this.similarityPairs
+      .deleteMany({ run: { $in: runIds } }, { session })
+      .exec();
+    await this.similarityRuns
+      .deleteMany({ _id: { $in: runIds } }, { session })
+      .exec();
   }
 }

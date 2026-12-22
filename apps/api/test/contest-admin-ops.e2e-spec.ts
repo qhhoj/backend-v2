@@ -192,6 +192,48 @@ describe('deleting a contest', () => {
     const alice = await api.users.findById(users.alice._id).lean();
     expect(alice?.currentParticipation).toBeNull();
   });
+
+  it('keeps the whole contest when a delete fails midway, so it can be repeated', async () => {
+    const contest = await ownedContest({ isVisible: false });
+    await joinParticipation(api, contest._id, users.alice._id);
+    await api.announcements.create({
+      contest: contest._id,
+      title: 'Hi',
+      description: '',
+      descriptionHtml: '',
+    });
+    const failing = jest
+      .spyOn(api.announcements, 'deleteMany')
+      .mockImplementationOnce(() => {
+        throw new Error('Mongo is away');
+      });
+    await remove(contest.key, contest.key, 'staff').expect(500);
+    failing.mockRestore();
+    const rows = () =>
+      Promise.all([
+        api.contests.countDocuments({ _id: contest._id }),
+        api.participations.countDocuments({ contest: contest._id }),
+        api.announcements.countDocuments({ contest: contest._id }),
+      ]);
+    expect(await rows()).toEqual([1, 1, 1]);
+    await remove(contest.key, contest.key, 'staff').expect(204);
+    expect(await rows()).toEqual([0, 0, 0]);
+  });
+
+  it('waits for a pending final submission, but not for a rejected one', async () => {
+    const contest = await ownedContest({
+      isVisible: false,
+      formatName: 'final_submission',
+      formatConfig: { autoJudge: true },
+    });
+    const pending = await seedIn(contest._id, { status: 'PD', result: null });
+    await remove(contest.key, contest.key, 'staff').expect(409);
+    await api.submissions.updateOne(
+      { _id: pending._id },
+      { $set: { result: 'RJ' } },
+    );
+    await remove(contest.key, contest.key, 'staff').expect(204);
+  });
 });
 
 describe('editing participations by hand', () => {
