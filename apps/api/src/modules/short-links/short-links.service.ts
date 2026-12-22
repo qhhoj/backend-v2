@@ -5,6 +5,7 @@ import {
   AppError,
   invalidField,
   isDuplicateKey,
+  limiterAddress,
   Paginated,
   RateLimitService,
   retryOnDuplicateKey,
@@ -204,7 +205,7 @@ export class ShortLinksService {
     visit: { ip: string; now?: Date; isProbe?: boolean },
   ): Promise<string> {
     await this.rateLimit.reserve(
-      [`short-link-visit:ip:${visit.ip}`],
+      [`short-link-visit:ip:${limiterAddress(visit.ip)}`],
       VISIT_LIMIT,
       VISIT_WINDOW_SECONDS,
     );
