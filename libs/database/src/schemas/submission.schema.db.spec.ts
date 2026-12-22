@@ -88,6 +88,34 @@ describe('Submission schemas', () => {
       expect.objectContaining({ position: 1, status: 'AC', batch: null }),
     ]);
   });
+  it('counts the list around hidden contests without reading a submission', async () => {
+    const [viewer, other, hidden] = [newId(), newId(), newId()];
+    const problems = Array.from({ length: 5 }, () => newId());
+    await Submissions.insertMany(
+      Array.from({ length: 1050 }, (unused, row) => ({
+        ...references(),
+        problem: problems[row % 5],
+        user: row % 7 === 0 ? viewer : other,
+        contest: row % 3 === 0 ? hidden : null,
+      })),
+    );
+    const outsideHidden = { contest: { $nin: [hidden] } };
+    // The pipeline `countDocuments` sends.
+    const read = async (clause: object) => {
+      const filter = { $and: [{ problem: { $in: problems } }, clause] };
+      const plan: unknown = await Submissions.aggregate([
+        { $match: Submissions.find().cast(Submissions, filter) as object },
+        { $group: { _id: 1, n: { $sum: 1 } } },
+      ]).explain('executionStats');
+      const [, documents] =
+        /"totalDocsExamined":(\d+)/.exec(JSON.stringify(plan)) ?? [];
+      return [await Submissions.countDocuments(filter), Number(documents)];
+    };
+    expect(await read(outsideHidden)).toEqual([700, 0]);
+    expect(await read({ $or: [outsideHidden, { user: viewer }] })).toEqual([
+      750, 0,
+    ]);
+  });
   it('keys a source by its submission id and caps it at 65536 characters', async () => {
     const id = newId();
     await Sources.create({ _id: id, source: 'x'.repeat(MAX_SOURCE_LENGTH) });

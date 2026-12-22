@@ -195,10 +195,13 @@ export const SubmissionSchema = SchemaFactory.createForClass(Submission);
 // Lists sort by `-_id` (UUIDv7 is time-ordered), so the `_id` indexes replace `{problem, date}` and serve `{user, date}` lists, and `{date}` stays for date-range reports; the heatmap keeps its own `{user, date}`.
 SubmissionSchema.index({ user: 1, _id: -1 });
 SubmissionSchema.index({ problem: 1, _id: -1 });
-// Filtered lists count by `problem $in` plus one more field (result, language, status): these keep that count index-only.
+// Lists filtered by result, language or status count by `problem $in` plus that field: index-only
+// until a contest hides its rows.
 SubmissionSchema.index({ problem: 1, result: 1, _id: -1 });
 SubmissionSchema.index({ problem: 1, language: 1, _id: -1 });
 SubmissionSchema.index({ problem: 1, status: 1, _id: -1 });
+// Counts the unfiltered list index-only while a contest hides its rows from all but their owner.
+SubmissionSchema.index({ problem: 1, contest: 1, user: 1 });
 SubmissionSchema.index({ user: 1, status: 1 });
 SubmissionSchema.index({ user: 1, problem: 1, result: 1 });
 SubmissionSchema.index({ status: 1, priority: 1, _id: 1 });
