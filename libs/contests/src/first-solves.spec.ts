@@ -57,6 +57,20 @@ describe('problemSummaries (legacy get_first_solves_and_total_ac)', () => {
         },
       ]).get('P'),
     ).toEqual({ firstSolve: 'shown', acceptedCount: 2 }));
+
+  it('names no first solve in ioi16, whose cells have no times', () => {
+    const solver = (participationId: string): SolveRow => ({
+      participationId,
+      virtual: 0,
+      cells: { P: { points: 100, time: 0 } },
+    });
+    expect(
+      problemSummaries({ name: 'ioi16', config: { cumtime: true } }, problems, [
+        solver('ranked-first'),
+        solver('ranked-second'),
+      ]).get('P'),
+    ).toEqual({ firstSolve: null, acceptedCount: 2 });
+  });
 });
 
 describe('problemSummaries edge cases', () => {
