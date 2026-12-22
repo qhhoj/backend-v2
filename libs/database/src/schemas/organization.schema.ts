@@ -23,7 +23,7 @@ export class Organization {
   @Prop({ default: false }) isOpen!: boolean;
   /** Legacy default: a new organization stays unlisted until staff lists it. */
   @Prop({ default: true }) isUnlisted!: boolean;
-  /** Most members a private organization takes through approvals; null: unlimited. */
+  /** Most members reached by joins, signups, approvals and new admins; null: unlimited. */
   @Prop({ type: Number, default: null, min: 0 }) slots!: number | null;
   @Prop({ default: '', maxlength: 150 }) logoOverrideImage!: string;
   /** Written only by the `organization-points` job. */

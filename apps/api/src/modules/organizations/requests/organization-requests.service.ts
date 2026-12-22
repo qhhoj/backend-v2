@@ -37,7 +37,6 @@ import {
 import { OrganizationRequestResponse } from './dto/organization-request.response';
 import { requestUsernames } from './request-usernames';
 
-/** A 409 with a stable issue code (documented in docs/decisions.md). */
 const conflict = (message: string, field: string, code: string) =>
   conflictIssue(field, code, message);
 const duplicateRequest = () =>
