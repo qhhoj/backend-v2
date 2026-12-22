@@ -1,14 +1,11 @@
 import type { AnnouncedProblem } from '@libs/community';
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { buildPrincipal, hasPermission, permissionsOf } from '@libs/auth';
-import type { Permission, Principal } from '@libs/auth';
 import { isDocumentTooLarge, isDuplicateKey } from '@libs/common';
 import {
   dataFileNamesOf,
   dataVersionIs,
   emptyProblemData,
-  Group,
   Language,
   Problem,
   PolygonSyncRun,
@@ -20,15 +17,17 @@ import {
   uuidStr,
 } from '@libs/database';
 import type { ImportRunRecord } from '@libs/database';
-import {
-  chargedOrganization,
-  dataChanges,
-  fieldDiff,
-  POLYGON_SYNC_PERMISSION,
-  ProblemAccess,
-} from '@libs/problems';
+import { dataChanges, fieldDiff } from '@libs/problems';
 import type { PolygonImportJob } from '@libs/problems';
 import type { ClientSession, Connection, Model } from 'mongoose';
+import { ActivePrincipalRepository } from '../active-principal.repository';
+import {
+  assertImportable,
+  assertSyncRequester,
+  codeTaken,
+  targetFilter,
+} from './check/check-target';
+import { ImportTargetRepository } from './check/import-target.repository';
 import { PolygonImportError } from './polygon-import.error';
 import type {
   AppliedImport,
@@ -36,11 +35,10 @@ import type {
   ImportedProblem,
   ImportRun,
   ImportTarget,
-  TargetSettings,
 } from './polygon-import.types';
 import type { ImportFailure } from './import-failure';
 import { importedSourceChecks } from './follow-up/import-source-checks';
-import type { SyncedValues } from './read/local-edits';
+import { syncedValuesOf } from './read/local-edits';
 import {
   importComment,
   linkChanges,
@@ -48,34 +46,6 @@ import {
   newLink,
 } from './write/polygon-link-fields';
 import type { SyncedPackage } from './write/polygon-link-fields';
-
-const FULL_MARKUP_PERMISSION: Permission = 'judge.problem_full_markup';
-
-/**
- * A sync runs as its requester, often much later, so the rights are checked
- * again on every run.
- */
-function assertSyncRequester(
-  requester: Principal | null,
-  problem: Problem,
-): void {
-  if (
-    !requester ||
-    !hasPermission(requester, POLYGON_SYNC_PERMISSION) ||
-    !ProblemAccess.canEdit(requester, ProblemAccess.accessView(problem))
-  )
-    throw new PolygonImportError(
-      'the requesting user may no longer sync this problem',
-      'requester_forbidden',
-    );
-}
-
-const valuesOf = (problem: Problem): SyncedValues => ({
-  timeLimit: problem.timeLimit,
-  memoryLimit: problem.memoryLimit,
-  partial: problem.partial,
-  data: problem.data ?? emptyProblemData(),
-});
 
 const definedOnly = <Fields extends object>(fields: Fields): Fields =>
   Object.fromEntries(
@@ -224,28 +194,6 @@ const alreadyLinkedElsewhere = (job: PolygonImportJob) =>
     'polygon_already_linked',
   );
 
-const notImportable = (message: string) =>
-  new PolygonImportError(message, 'problem_not_importable');
-
-const codeTaken = (job: PolygonImportJob) =>
-  new PolygonImportError(
-    `problem with code ${job.code} already exists`,
-    'problem_code_taken',
-  );
-
-/**
- * An update finds its problem by id (a rename may have given its code to
- * another problem); jobs queued before `problemId` existed, and creates, go by
- * code.
- */
-function targetFilter(
-  job: PolygonImportJob,
-): { _id: string } | { code: string } {
-  return job.mode === 'update' && job.problemId
-    ? { _id: job.problemId }
-    : { code: job.code };
-}
-
 @Injectable()
 export class PolygonImportRepository {
   constructor(
@@ -254,12 +202,13 @@ export class PolygonImportRepository {
     @InjectModel(PolygonSyncRun.name)
     private readonly runs: Model<PolygonSyncRun>,
     @InjectModel(User.name) private readonly users: Model<User>,
-    @InjectModel(Group.name) private readonly groups: Model<Group>,
     @InjectModel(ProblemGroup.name)
     private readonly problemGroups: Model<ProblemGroup>,
     @InjectModel(ProblemType.name)
     private readonly problemTypes: Model<ProblemType>,
     @InjectModel(Language.name) private readonly languages: Model<Language>,
+    private readonly targets: ImportTargetRepository,
+    private readonly principals: ActivePrincipalRepository,
     @InjectConnection() private readonly connection: Connection,
   ) {}
 
@@ -268,86 +217,6 @@ export class PolygonImportRepository {
     await this.problems
       .updateOne({ _id: problemId }, { $set: { dataBytes: bytes } })
       .exec();
-  }
-
-  /**
-   * A cheap check before any file is written, repeated by `apply` in the
-   * transaction. It sees deleted problems on purpose, so their codes stay
-   * taken.
-   */
-  async resolveTarget(job: PolygonImportJob): Promise<ImportTarget> {
-    const existing = await this.problems
-      .findOne(targetFilter(job))
-      .select('+data')
-      .exec();
-    this.checkTarget(job, existing);
-    this.checkLink(job, existing);
-    if (!existing) return null;
-    const requester = job.polygon
-      ? await this.activePrincipal(job.requesterId)
-      : null;
-    if (job.polygon?.purpose === 'sync')
-      assertSyncRequester(requester, existing);
-    if (
-      job.expectedDataVersion !== undefined &&
-      existing.dataVersion !== job.expectedDataVersion
-    )
-      throw new PolygonImportError(
-        'Test data changed since the import was queued',
-        'problem_changed',
-      );
-    return {
-      dataVersion: existing.dataVersion,
-      dataBytes: existing.dataBytes ?? 0,
-      storageOrganizationId: chargedOrganization(
-        { isSuperuser: requester?.isSuperuser ?? false },
-        ProblemAccess.accessView(existing),
-      ),
-      settings:
-        job.polygon?.purpose === 'sync'
-          ? await this.settingsOf(existing._id, existing.toObject())
-          : null,
-    };
-  }
-
-  /** The values come from the problem as loaded; the revisions are read only for a link without the record. */
-  private async settingsOf(
-    problemId: string,
-    problem: Problem,
-  ): Promise<TargetSettings> {
-    const imported = problem.polygonLink?.importedSettings ?? null;
-    return {
-      values: valuesOf(problem),
-      imported,
-      revisedFields: imported
-        ? []
-        : await this.fieldsRevisedSinceImport(problemId),
-    };
-  }
-
-  /**
-   * Every field a revision after the problem's newest `import` revision changed
-   * (any revision at all when it has none).
-   */
-  private async fieldsRevisedSinceImport(problemId: string): Promise<string[]> {
-    const scope = { entity: 'problem', entityId: problemId };
-    const lastImport = await this.revisions
-      .findOne({ ...scope, action: 'import' }, { createdAt: 1 })
-      .sort({ createdAt: -1, _id: -1 })
-      .lean()
-      .exec();
-    const later = await this.revisions
-      .find(
-        {
-          ...scope,
-          action: { $ne: 'import' },
-          ...(lastImport && { createdAt: { $gt: lastImport.createdAt } }),
-        },
-        { changes: 1 },
-      )
-      .lean()
-      .exec();
-    return later.flatMap(({ changes }) => Object.keys(changes ?? {}));
   }
 
   /**
@@ -408,7 +277,7 @@ export class PolygonImportRepository {
     const { dataVersion, previousFiles, localEdits } = revision.importRun;
     return {
       applied: { problemId: problem._id, dataVersion, previousFiles },
-      values: valuesOf(problem.toObject()),
+      values: syncedValuesOf(problem.toObject()),
       localEdits,
     };
   }
@@ -428,16 +297,6 @@ export class PolygonImportRepository {
       );
   }
 
-  /** The requester as the api would see them now; null when gone or deactivated. */
-  private async activePrincipal(userId: string): Promise<Principal | null> {
-    const user = await this.users.findById(userId).exec();
-    if (!user?.isActive) return null;
-    return buildPrincipal(
-      user,
-      await this.groups.find({ _id: { $in: user.groups } }).exec(),
-    );
-  }
-
   /** What the new-problem announcement shows, and the creator's username; null when either is gone. */
   async announcementOf(
     problemId: string,
@@ -453,27 +312,6 @@ export class PolygonImportRepository {
     return problem && requester
       ? { problem, username: requester.username }
       : null;
-  }
-
-  /**
-   * The editor's rule: statement text on a full-markup problem needs
-   * `judge.problem_full_markup` from the person who started the import.
-   */
-  async assertFullMarkupWriter(job: PolygonImportJob): Promise<void> {
-    if (!job.isFullMarkup) return;
-    const requester = await this.users.findById(job.requesterId).exec();
-    const groups = requester
-      ? await this.groups.find({ _id: { $in: requester.groups } }).exec()
-      : [];
-    if (
-      !requester?.isActive ||
-      (!requester.isSuperuser &&
-        !permissionsOf(requester, groups).has(FULL_MARKUP_PERMISSION))
-    )
-      throw new PolygonImportError(
-        `Full markup requires ${FULL_MARKUP_PERMISSION}`,
-        'requester_forbidden',
-      );
   }
 
   /**
@@ -503,17 +341,12 @@ export class PolygonImportRepository {
     { jobId, imported, target }: ApplyInput,
     session: ClientSession,
   ): Promise<AppliedImport> {
-    const existing = await this.problems
-      .findOne(targetFilter(job))
-      .select('+data')
-      .session(session)
-      .exec();
-    this.checkTarget(job, existing);
-    this.checkLink(job, existing);
+    const existing = await this.targets.find(job, session);
+    assertImportable(job, existing);
     await this.assertLinkFree(job, session);
     if (existing && job.polygon?.purpose === 'sync')
       assertSyncRequester(
-        await this.activePrincipal(job.requesterId),
+        await this.principals.find(job.requesterId),
         existing,
       );
     const before = existing?.toObject();
@@ -727,21 +560,6 @@ export class PolygonImportRepository {
     };
   }
 
-  /** A sync of a problem that was unlinked (or re-linked elsewhere) after it was queued is refused. */
-  private checkLink(
-    job: PolygonImportJob,
-    existing: { polygonLink?: { problemId: number } | null } | null,
-  ): void {
-    if (
-      job.polygon?.purpose === 'sync' &&
-      existing?.polygonLink?.problemId !== job.polygon.problemId
-    )
-      throw new PolygonImportError(
-        `the problem is no longer linked to Polygon problem ${job.polygon.problemId}`,
-        'problem_unlinked',
-      );
-  }
-
   /**
    * Inside the transaction, so two first imports of one Polygon problem cannot
    * both link it (the unique index is the last guard): no other problem, live
@@ -787,41 +605,5 @@ export class PolygonImportRepository {
         },
       )
       .exec();
-  }
-
-  private checkTarget(
-    job: PolygonImportJob,
-    existing: {
-      code: string;
-      isFullMarkup: boolean;
-      isManuallyManaged: boolean;
-      mirrorOf: string | null;
-      deletedAt?: Date | null;
-    } | null,
-  ): void {
-    if (existing && existing.code !== job.code && job.mode === 'update')
-      throw new PolygonImportError(
-        'The problem was renamed since the import was queued',
-        'problem_changed',
-      );
-    if (existing?.deletedAt)
-      throw notImportable(`problem with code ${job.code} is deleted`);
-    if (job.mode === 'create' && existing) throw codeTaken(job);
-    if (job.mode === 'update' && !existing)
-      throw new PolygonImportError(
-        `problem with code ${job.code} not found`,
-        'problem_not_found',
-      );
-    if (!existing) return;
-    if (existing.mirrorOf !== null)
-      throw notImportable(
-        'a mirror problem takes its test data from the source problem',
-      );
-    if (existing.isManuallyManaged)
-      throw notImportable('the problem is manually managed');
-    if (existing.isFullMarkup !== job.isFullMarkup)
-      throw notImportable(
-        'the problem markup mode changed since the import was queued',
-      );
   }
 }

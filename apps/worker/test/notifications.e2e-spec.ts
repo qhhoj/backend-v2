@@ -20,7 +20,7 @@ import type { PolygonImportJob } from '@libs/problems';
 import { ContestDataRepository } from '../src/jobs/contest-data/contest-data.repository';
 import { ContributionPointsRepository } from '../src/jobs/contribution-points/contribution-points.repository';
 import { PdfRenderRepository } from '../src/jobs/pdf-render/pdf-render.repository';
-import { PolygonImportRepository } from '../src/jobs/polygon-import/polygon-import.repository';
+import { ImportChecks } from '../src/jobs/polygon-import/check/import-checks.service';
 import { ContestResultsRepository } from '../src/jobs/submission-effects/contest-results.repository';
 import { SubmissionEffectsService } from '../src/jobs/submission-effects/submission-effects.service';
 import { softDeleteWorker, undeleteWorker } from './deleted-problem-fixtures';
@@ -578,13 +578,13 @@ afterAll(() => worker.teardown());
     it('refuses a Polygon import into the code of a deleted problem, whatever the mode', async () => {
       const problem = await seedProblem(worker);
       await softDeleteWorker(worker, problem._id);
-      const repository = worker.module.get(PolygonImportRepository);
+      const checks = worker.module.get(ImportChecks);
       for (const mode of ['create', 'update'] as const)
         await expect(
-          repository.resolveTarget({
-            code: problem.code,
-            mode,
-          } as PolygonImportJob),
+          checks.resolveTarget(
+            { code: problem.code, mode } as PolygonImportJob,
+            new Date(),
+          ),
         ).rejects.toThrow(/is deleted/);
     });
   });

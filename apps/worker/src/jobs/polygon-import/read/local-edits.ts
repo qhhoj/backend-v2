@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
 import { canonicalJson } from '@libs/common';
-import { SYNCED_SETTINGS } from '@libs/database';
+import { emptyProblemData, SYNCED_SETTINGS } from '@libs/database';
 import type {
+  Problem,
   ProblemData,
   SyncedSetting,
   SyncedSettingFingerprints,
@@ -46,6 +47,13 @@ export interface SyncedValues {
   partial: boolean;
   data: ProblemData;
 }
+
+export const syncedValuesOf = (problem: Problem): SyncedValues => ({
+  timeLimit: problem.timeLimit,
+  memoryLimit: problem.memoryLimit,
+  partial: problem.partial,
+  data: problem.data ?? emptyProblemData(),
+});
 
 /** The content of the sources `data` names: sha256, null when it names none or the file is gone. */
 export interface SourceHashes {

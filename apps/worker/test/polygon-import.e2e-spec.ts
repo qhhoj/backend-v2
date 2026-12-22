@@ -19,9 +19,9 @@ import type { ProblemRescoreJob } from '@libs/judging';
 import { listZipEntries, ProblemDataFilesService } from '@libs/problems';
 import type { PolygonImportJob } from '@libs/problems';
 import { PNG } from '@libs/problems/testing';
+import { ImportChecks } from '../src/jobs/polygon-import/check/import-checks.service';
 import { PandocService } from '../src/jobs/polygon-import/read/pandoc.service';
 import { PolygonImportProcessor } from '../src/jobs/polygon-import/polygon-import.processor';
-import { PolygonImportRepository } from '../src/jobs/polygon-import/polygon-import.repository';
 import { seedGraded, seedUser } from './effects-fixtures';
 import { buildPolygonPackage, properties } from './polygon-fixtures';
 import type { PolygonFixture } from './polygon-fixtures';
@@ -808,12 +808,12 @@ describe('PolygonImportProcessor', () => {
     const problem = await worker.problems
       .findOne({ code: 'sum' })
       .select('+data');
-    const repository = worker.module.get(PolygonImportRepository);
-    const resolveTarget = repository.resolveTarget.bind(repository);
+    const checks = worker.module.get(ImportChecks);
+    const resolveTarget = checks.resolveTarget.bind(checks);
     const stale = jest
-      .spyOn(repository, 'resolveTarget')
-      .mockImplementationOnce(async (importJob) => {
-        const target = await resolveTarget(importJob);
+      .spyOn(checks, 'resolveTarget')
+      .mockImplementationOnce(async (importJob, queuedAt) => {
+        const target = await resolveTarget(importJob, queuedAt);
         await worker.problems.updateOne(
           { code: 'sum' },
           { $inc: { dataVersion: 1 } },
@@ -881,12 +881,12 @@ describe('PolygonImportProcessor', () => {
       typeIds: [typeId],
       groupId,
     });
-    const repository = worker.module.get(PolygonImportRepository);
-    const resolveTarget = repository.resolveTarget.bind(repository);
+    const checks = worker.module.get(ImportChecks);
+    const resolveTarget = checks.resolveTarget.bind(checks);
     const stale = jest
-      .spyOn(repository, 'resolveTarget')
-      .mockImplementationOnce(async (importJob) => {
-        const target = await resolveTarget(importJob);
+      .spyOn(checks, 'resolveTarget')
+      .mockImplementationOnce(async (importJob, queuedAt) => {
+        const target = await resolveTarget(importJob, queuedAt);
         await worker.problems.updateOne(
           { code: 'nodir' },
           { $inc: { dataVersion: 1 } },

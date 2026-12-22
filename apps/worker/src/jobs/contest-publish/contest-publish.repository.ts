@@ -1,15 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectConnection, InjectModel } from '@nestjs/mongoose';
-import { buildPrincipal } from '@libs/auth';
-import type { Principal } from '@libs/auth';
-import {
-  Contest,
-  Group,
-  Problem,
-  Revision,
-  User,
-  uuidStr,
-} from '@libs/database';
+import { Contest, Problem, Revision, uuidStr } from '@libs/database';
 import type { ContestAutoPublishOutcome } from '@libs/database';
 import type { Connection, Model } from 'mongoose';
 
@@ -36,8 +27,6 @@ export class ContestPublishRepository {
     @InjectModel(Contest.name) private readonly contests: Model<Contest>,
     @InjectModel(Problem.name) private readonly problems: Model<Problem>,
     @InjectModel(Revision.name) private readonly revisions: Model<Revision>,
-    @InjectModel(User.name) private readonly users: Model<User>,
-    @InjectModel(Group.name) private readonly groups: Model<Group>,
     @InjectConnection() private readonly connection: Connection,
   ) {}
 
@@ -76,17 +65,6 @@ export class ContestPublishRepository {
       .lean<Array<{ _id: string }>>()
       .exec();
     return due.map(({ _id }) => uuidStr(_id));
-  }
-
-  /**
-   * The recorded editor, built by the same `buildPrincipal` as the api's
-   * `PrincipalService`; null when the account is gone or inactive.
-   */
-  async actorOf(userId: string): Promise<Principal | null> {
-    const user = await this.users.findById(userId).exec();
-    if (!user?.isActive) return null;
-    const groups = await this.groups.find({ _id: { $in: user.groups } }).exec();
-    return buildPrincipal(user, groups);
   }
 
   /** A trashed problem is returned too: the verdict skips it as `deleted`, and the writes below still refuse it. */

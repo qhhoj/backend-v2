@@ -82,9 +82,13 @@ const PROBLEM_READERS: Record<string, readonly [Treatment, string]> = {
     'F',
     'a deleted problem is not rendered',
   ],
-  'apps/worker/src/jobs/polygon-import/polygon-import.repository.ts': [
+  'apps/worker/src/jobs/polygon-import/check/import-target.repository.ts': [
     'S',
     'the code-collision check must see deleted and tombstoned codes',
+  ],
+  'apps/worker/src/jobs/polygon-import/polygon-import.repository.ts': [
+    'S',
+    'a deleted problem keeps its Polygon link, so another problem may not take it',
   ],
   'apps/worker/src/jobs/polygon-import/check/running-contests.repository.ts': [
     'S',

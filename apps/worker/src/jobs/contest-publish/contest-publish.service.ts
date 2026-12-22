@@ -16,6 +16,7 @@ import {
   publishVerdict,
 } from '@libs/problems';
 import type { PublishOutcome } from '@libs/problems';
+import { ActivePrincipalRepository } from '../active-principal.repository';
 import { ContestPublishRepository } from './contest-publish.repository';
 import type { PublishableContest } from './contest-publish.repository';
 
@@ -55,6 +56,7 @@ export class ContestPublishService {
 
   constructor(
     private readonly repository: ContestPublishRepository,
+    private readonly principals: ActivePrincipalRepository,
     @InjectJob(judgingJobs.problemRescore)
     private readonly rescores: JobProducer<ProblemRescoreJob>,
     @InjectJob(communityJobs.contributionPoints)
@@ -105,7 +107,7 @@ export class ContestPublishService {
     const actor =
       contest.publishAfterEndBy === null
         ? null
-        : await this.repository.actorOf(uuidStr(contest.publishAfterEndBy));
+        : await this.principals.find(uuidStr(contest.publishAfterEndBy));
     if (!actor) return this.fail(contest, 'actor_unavailable', now);
     if (!hasPermission(actor, 'judge.change_public_visibility'))
       return this.fail(contest, 'no_permission', now);

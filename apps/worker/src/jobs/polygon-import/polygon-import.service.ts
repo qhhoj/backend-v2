@@ -4,7 +4,6 @@ import { readFile, rm } from 'node:fs/promises';
 import {
   AppError,
   atomicWrite,
-  DAY_MS,
   InjectJob,
   JobProducer,
   StorageService,
@@ -47,6 +46,7 @@ import type {
   PolygonSource,
 } from '@libs/problems';
 import type { Readable } from 'node:stream';
+import { ImportChecks } from './check/import-checks.service';
 import { importSummaryOf } from './import-summary';
 import {
   editedSince,
@@ -69,7 +69,7 @@ import { helperHeadersOf } from './read/polygon-headers';
 import type { HelperHeader } from './read/polygon-headers';
 import { ImportQuota } from './import-quota.service';
 import { ImportSourceChecks } from './follow-up/import-source-checks';
-import { PolygonImportError, SyncDeferredError } from './polygon-import.error';
+import { PolygonImportError } from './polygon-import.error';
 import { PolygonImportRepository } from './polygon-import.repository';
 import type {
   AppliedImport,
@@ -94,7 +94,6 @@ import {
 } from './read/polygon-statements';
 import { planTests } from './read/polygon-tests';
 import type { PlannedTest, TestPlan } from './read/polygon-tests';
-import { RunningContestsRepository } from './check/running-contests.repository';
 import {
   generatedTestsPathOf,
   StandardPackageTests,
@@ -151,12 +150,6 @@ interface WrittenImport {
   applied: AppliedImport;
   attention: PolygonImportResult['attention'];
 }
-
-/**
- * How long an automatic sync may wait for running contests (from when it was
- * queued) before it fails with `problem_in_running_contest`.
- */
-export const MAX_SYNC_DEFERRAL_MS = 7 * DAY_MS;
 
 export interface ImportTuning {
   /** How long an import waits for an API data write that holds the problem's data lock. */
@@ -341,6 +334,7 @@ export class PolygonImportService {
   private readonly logger = new Logger(PolygonImportService.name);
 
   constructor(
+    private readonly checks: ImportChecks,
     private readonly pandoc: PandocService,
     private readonly storage: StorageService,
     private readonly dataFiles: ProblemDataFilesService,
@@ -350,7 +344,6 @@ export class PolygonImportService {
     private readonly standardTests: StandardPackageTests,
     private readonly quota: ImportQuota,
     private readonly sourceChecks: ImportSourceChecks,
-    private readonly runningContests: RunningContestsRepository,
     @InjectJob(problemJobs.pdf)
     private readonly renders: JobProducer<PdfRenderJob>,
     @InjectJob(judgingJobs.problemRescore)
@@ -374,9 +367,7 @@ export class PolygonImportService {
       const committed = await this.repository.committedBy(run, job);
       if (committed) return await this.finish(committed, run, job, tracker);
       await this.pandoc.assertAvailable();
-      const target = await this.repository.resolveTarget(job);
-      await this.assertNoRunningContest(job, run.queuedAt);
-      await this.repository.assertFullMarkupWriter(job);
+      const target = await this.checks.resolveTarget(job, run.queuedAt);
       if (job.polygon) {
         await this.download(run.id, job.polygon, tracker);
         await this.quota.assertFits(job, target, packagePath);
@@ -419,29 +410,6 @@ export class PolygonImportService {
       await this.refreshAfterCommit(job, problemId);
       return { problemId, code: job.code, attention: dataFilesFailed() };
     }
-  }
-
-  /**
-   * An automatic sync never changes a problem in a running contest. It is
-   * checked before the download and again under the data lock, and waits up to
-   * a week.
-   */
-  private async assertNoRunningContest(
-    job: PolygonImportJob,
-    queuedAt: Date,
-  ): Promise<void> {
-    if (job.polygon?.trigger !== 'auto') return;
-    const now = new Date();
-    const until = await this.runningContests.runningUntil(job.code, now);
-    if (!until) return;
-    const deadline = new Date(queuedAt.getTime() + MAX_SYNC_DEFERRAL_MS);
-    if (now >= deadline)
-      throw new PolygonImportError(
-        'a contest using the problem was still running a week after the automatic sync was queued; sync it by hand',
-        'problem_in_running_contest',
-        { until: until.toISOString() },
-      );
-    throw new SyncDeferredError(until < deadline ? until : deadline);
   }
 
   /** A Polygon failure (refused credentials, package not built for Linux, too large) is shown to the requester. */
@@ -706,7 +674,7 @@ export class PolygonImportService {
     job: PolygonImportJob,
     { read, target, run }: Pick<CommitInput, 'read' | 'target' | 'run'>,
   ): Promise<AppliedImport> {
-    await this.assertNoRunningContest(job, run.queuedAt);
+    await this.checks.assertNoRunningContest(job, run.queuedAt);
     return this.repository.apply(job, {
       jobId: run.id,
       imported: read.imported,
