@@ -304,10 +304,6 @@ export class SubmissionsRepository {
       .exec();
   }
 
-  countMatching(filter: FilterQuery<Submission>): Promise<number> {
-    return this.submissions.countDocuments(filter).exec();
-  }
-
   /** Matching ids in order, `JUDGE_COMMAND_BATCH` at a time, so a problem's whole history is never held in memory. */
   async *idChunks(filter: FilterQuery<Submission>): AsyncGenerator<string[]> {
     let chunk: string[] = [];

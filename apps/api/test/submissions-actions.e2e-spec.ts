@@ -6,6 +6,7 @@ import { getModelToken } from '@nestjs/mongoose';
 import type { Model } from 'mongoose';
 import { Revision } from '@libs/database';
 import type { Submission, SubmissionCase } from '@libs/database';
+import { SubmissionsRepository } from '../src/modules/submissions/core/submissions.repository';
 import {
   createContest,
   hoursFromNow,
@@ -464,6 +465,16 @@ describe('submission actions', () => {
   describe('bulk rejudge', () => {
     const bulk = (who: string, body: object) =>
       post(who, `${SUBMISSIONS}/rejudge`, { problem: 'acts', ...body });
+    const insertGraded = (length: number) => {
+      const template = {
+        user: ids.owner,
+        problem: problemId,
+        language: catalog.languages.cpp,
+        status: 'D',
+        result: 'AC',
+      };
+      return api.submissions.insertMany(Array.from({ length }, () => template));
+    };
 
     it('needs judge.rejudge_submission_lot above 10 submissions and changes nothing without it', async () => {
       const seeded = await Promise.all(
@@ -499,16 +510,7 @@ describe('submission actions', () => {
     });
 
     it('resets and commands in chunks of at most 1000 ids', async () => {
-      const template = {
-        user: ids.owner,
-        problem: problemId,
-        language: catalog.languages.cpp,
-        status: 'D',
-        result: 'AC',
-      };
-      await api.submissions.insertMany(
-        Array.from({ length: 2100 }, () => template),
-      );
+      await insertGraded(2100);
       expect(dataOf(await bulk('lot', {}).expect(200))).toEqual({
         count: 2100,
         dryRun: false,
@@ -548,6 +550,56 @@ describe('submission actions', () => {
       expect(await counted({ results: ['WA'], force: true })).toBe(1);
       expect((await row(locked)).status).toBe('QU');
       expect((await row(running)).status).toBe('G');
+    });
+
+    it('shows an interrupted run among the recent batches with how many it reset', async () => {
+      await insertGraded(2100);
+      const repository = api.app.get(SubmissionsRepository);
+      const reset = repository.resetForJudging.bind(repository);
+      const interrupted = jest
+        .spyOn(repository, 'resetForJudging')
+        .mockImplementationOnce(reset)
+        .mockRejectedValueOnce(new Error('database gone'));
+      try {
+        await bulk('lot', {}).expect(500);
+      } finally {
+        interrupted.mockRestore();
+      }
+      const [latest] = dataOf<unknown[]>(
+        await authed(
+          api.http().get(`${SUBMISSIONS}/batches/recent`),
+          sessions.lot,
+        ).expect(200),
+      );
+      expect(latest).toMatchObject({
+        action: 'rejudge',
+        count: 1000,
+        filter: { problem: 'acts' },
+        user: { username: 'lot' },
+      });
+    });
+
+    it('leaves a submission made after the matches were counted', async () => {
+      await seed();
+      const repository = api.app.get(SubmissionsRepository);
+      const count = repository.count.bind(repository);
+      let late = '';
+      const counting = jest
+        .spyOn(repository, 'count')
+        .mockImplementationOnce(async (filter) => {
+          const matching = await count(filter);
+          late = await seed();
+          return matching;
+        });
+      try {
+        expect(
+          dataOf<{ count: number }>(await bulk('manager', {}).expect(200))
+            .count,
+        ).toBe(1);
+      } finally {
+        counting.mockRestore();
+      }
+      expect((await row(late)).status).toBe('D');
     });
 
     it('leaves queued submissions in their place and does not count them', async () => {
