@@ -39,12 +39,10 @@ export function searchFilter(search: string): FilterQuery<Problem> {
   };
 }
 
-/** Case-insensitive substring of the code or any title (`q` on the lists); the text is escaped, so it never acts as a pattern. */
+/** Case-insensitive substring of the code or any title (`q` on the lists); accents match however they are stored, and the escaped text never acts as a pattern. */
 export function substringFilter(text: string): FilterQuery<Problem> {
-  const inside = new RegExp(escapeRegExp(text), 'i');
-  return {
-    $or: [{ code: inside }, { name: inside }, { 'translations.name': inside }],
-  };
+  const forms = [text.normalize('NFC'), text.normalize('NFD')];
+  return anyTitleMatches(new RegExp(forms.map(escapeRegExp).join('|'), 'i'));
 }
 
 /** In-memory twin of `publicEditorialFilter`. */
