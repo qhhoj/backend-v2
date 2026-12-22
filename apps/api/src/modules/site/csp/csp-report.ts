@@ -1,3 +1,5 @@
+import { redactCredentials } from '@libs/community';
+
 /** One CSP violation, cut down to the fields that tell which rule a page broke. */
 export interface CspViolation {
   directive: string;
@@ -17,10 +19,13 @@ type Fields = Record<string, unknown>;
 const isFields = (value: unknown): value is Fields =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** URLs lose their query and fragment (they can hold share codes and tokens); keywords such as `inline` stay. Everything is cut to a fixed length. */
+/** URLs lose their query, fragment and link credentials; keywords such as `inline` stay. */
 function compact(value: unknown): string {
   if (typeof value !== 'string') return '';
-  return value.replace(/[?#].*$/s, '').slice(0, MAX_FIELD_LENGTH);
+  return redactCredentials(value.replace(/[?#].*$/s, '')).slice(
+    0,
+    MAX_FIELD_LENGTH,
+  );
 }
 
 const lineNumber = (value: unknown): number | null =>
