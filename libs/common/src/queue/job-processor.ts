@@ -105,12 +105,14 @@ export abstract class ContractProcessor<Payload, Result>
   }
 
   /**
-   * BullMQ fails a job that stalled again after its one allowed redelivery (a worker killed twice mid-run) without spending an attempt, and a plain retry would fail at once on the stored stall count. A job with attempts left is added again as a fresh job under the same id, with the attempts it has left, so the limit still holds. Only for contracts with `requeueWhenStalledOut`, whose `run` is safe when two runs overlap: a run that lost its lock may still be live beside the new job. The remove then add is not atomic (the add must wait for the remove, or BullMQ ignores the id), so the payload is logged before the remove: if the process dies in between, the log line is the record.
+   * BullMQ fails a job after its second stall with attempts unspent, and a retry fails at once on
+   * the stored stall count: so it is added as a new job under the same id with the attempts left.
    */
   private async requeueStalled(job: Job<Payload>): Promise<void> {
     const attempts = (job.opts.attempts ?? 1) - job.attemptsMade;
     if (attempts < 1) return;
     try {
+      // Remove then add is not atomic: this line is the record if the process dies in between.
       this.logger.error(
         `${this.contractOf(job).describe(job.data)} stalled out; queueing it again (payload ${JSON.stringify(job.data)})`,
       );

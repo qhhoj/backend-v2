@@ -57,7 +57,7 @@ export interface JobContract<Payload> {
   /** One job at a time across every worker process (a Redis meta key; a flush drops it until the next boot). */
   readonly oneAtATime: boolean;
   readonly schedule?: JobSchedule;
-  /** Consumption starts once these models' indexes exist: Mongo rejects a hint to a missing index (decisions.md:196). */
+  /** Consumption starts once these models' indexes exist: Mongo rejects a hint to a missing index. */
   readonly needsIndexes: readonly IndexedModel[];
   /**
    * Opt-in: a job BullMQ failed as stalled out (worker lost its lock twice, no attempt spent) is queued again while attempts are left. Set it only when `run` is safe when two runs overlap (a run that lost its lock may still be live): compare-and-set or coalesced recomputes. Not for effects that cannot be repeated (a webhook post, a whole import).

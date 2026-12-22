@@ -19,8 +19,8 @@ export class JobProducer<Payload> {
   ) {}
 
   /**
-   * Best effort, for work whose state is already in Mongo: bounded by `ENQUEUE_TIMEOUT_MS`, logged, never thrown, false when not confirmed (a late add is still delivered when Redis returns).
-   * Redis is a hint: the owner's sweep or next trigger repairs a lost job (decisions.md:156).
+   * For work whose state is already in Mongo: its owner's sweep or next trigger repairs a lost job.
+   * Bounded by `ENQUEUE_TIMEOUT_MS`, never throws; false when not confirmed (it may still arrive).
    */
   enqueue(payload: Payload, options: AddOptions = {}): Promise<boolean> {
     return this.bestEffort(
