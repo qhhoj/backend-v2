@@ -367,7 +367,7 @@ export class PolygonImportService {
       await this.repository.assertFullMarkupWriter(job);
       if (job.polygon) {
         await this.download(run.id, job.polygon, tracker);
-        await this.quota.assertPackageFits(job, target, packagePath);
+        await this.quota.assertFits(job, target, packagePath);
       }
       const local = await this.localSettingsOf(job.code, target?.settings);
       return await this.importPackage(packagePath, job, {
@@ -607,8 +607,7 @@ export class PolygonImportService {
     await tracker.progress({ step: 'generating', done: null, total: null });
     const destination = generatedTestsPathOf(packagePath);
     await this.standardTests.generate(pkg, read, destination);
-    if (!committed)
-      await this.quota.assertGeneratedTestsFit(job, target, destination);
+    if (!committed) await this.quota.assertFits(job, target, destination);
     return destination;
   }
 

@@ -34,7 +34,6 @@ async function bootstrap() {
     logger: nestLogLevels(logLevel),
   });
   app.enableShutdownHooks();
-  await app.init();
 }
 
 async function indexes() {
