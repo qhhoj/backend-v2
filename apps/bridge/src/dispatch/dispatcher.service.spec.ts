@@ -302,6 +302,24 @@ describe('DispatcherService', () => {
     expect(judge.assigned).toEqual([]);
   });
 
+  it('names a judge whose slot stays taken long after its run was aborted, and no judge that freed it', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
+    const [stuck, prompt] = [entry(), entry()];
+    const judge = await online(new Target('j1', 3));
+    await queue(stuck, prompt);
+    for (const { id } of [stuck, prompt])
+      dispatcher.windDown(judge, { submissionId: id, generation: 1 });
+    await dispatcher.windingEnded(judge, {
+      submissionId: prompt.id,
+      generation: 1,
+    });
+    jest.advanceTimersByTime(TIMINGS.runMarginMs);
+    const lines = warn.mock.calls.map(([line]) => String(line));
+    warn.mockRestore();
+    expect(lines).toEqual([expect.stringContaining('j1')]);
+    expect(lines[0]).toContain(stuck.id);
+  });
+
   it('voids a run resumed by a session still in its handshake when its row is rejudged: the Abort follows the Welcome and the new generation takes a spare slot', async () => {
     // three slots: the other resumed run is live, the voided one winds down, a rejudge never takes the last opening slot
     const judge = await online(new Target('j1', 3));

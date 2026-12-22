@@ -278,8 +278,20 @@ export class DispatcherService {
     judge.inFlight.delete(ref.submissionId);
     this.abortsRequested.delete(windingKey(ref));
     this.clearDeadline(ref);
-    judge.winding.add(windingKey(ref));
+    this.startWinding(judge, ref);
     return true;
+  }
+
+  /** The slot stays taken until the judge's `Final`; one that does not come is only reported. */
+  private startWinding(judge: DispatchTarget, ref: AssignmentRef): void {
+    const key = windingKey(ref);
+    judge.winding.add(key);
+    setTimeout(() => {
+      if (judge.winding.has(key))
+        this.logger.warn(
+          `Judge ${judge.name} still holds a slot for aborted submission ${runOf(ref)}; reconnecting the judge frees it`,
+        );
+    }, this.timings.runMarginMs).unref();
   }
 
   /** Starts the run's deadline: a judge that keeps answering pings but never sends `Final` would hold the slot and the row for ever. */
@@ -522,7 +534,7 @@ export class DispatcherService {
       );
     if (stored === null) {
       // judge-v2 ends a dropped run with Final{ABORTED}; until then it holds a slot
-      judge.winding.add(windingKey(ref));
+      this.startWinding(judge, ref);
       this.runs.forget(ref);
       this.clearDeadline(ref);
       plan.resume.push({ ref, action: Resume_Action.ACTION_DROP, fromSeq: 0 });
