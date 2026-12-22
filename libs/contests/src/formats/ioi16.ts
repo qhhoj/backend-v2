@@ -20,10 +20,7 @@ import {
 
 export interface Ioi16Config {
   [key: string]: boolean;
-  /**
-   * Scoring ignores it, and every cell's time is 0. It only turns the
-   * first-solve mark on.
-   */
+  /** Has no effect, because this format has no times. Stored contests carry it. */
   cumtime: boolean;
 }
 
@@ -169,6 +166,5 @@ export const ioi16Format: ContestFormat<Ioi16Config> = {
       formatData,
     });
   },
-  firstSolveTime: (cell, config) =>
-    config.cumtime ? (cell.time as number) : null,
+  firstSolveTime: () => null,
 };
