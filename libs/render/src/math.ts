@@ -123,7 +123,10 @@ type TreeWalk = { nodes: number; maxNodes: number };
  * objects, a dimension or `\arraystretch` beyond ±`USER_MAX_SIZE`), or
  * undefined; stops at the first breach.
  */
-const refusalIn = (node: unknown, walk: TreeWalk): string | undefined => {
+export const formulaRefusal = (
+  node: unknown,
+  walk: TreeWalk = { nodes: 0, maxNodes: MAX_USER_FORMULA_NODES },
+): string | undefined => {
   if (typeof node !== 'object' || node === null) return undefined;
   if (++walk.nodes > walk.maxNodes) return FORMULA_TOO_LARGE;
   if (isMeasurement(node) && !(Math.abs(emsOf(node)) <= USER_MAX_SIZE))
@@ -134,14 +137,11 @@ const refusalIn = (node: unknown, walk: TreeWalk): string | undefined => {
     // em); `\arraycolsep` and `\jot` are fixed.
     if (key === 'arraystretch' && !((child as number) <= USER_MAX_SIZE))
       return SIZE_REFUSAL;
-    const refusal = refusalIn(child, walk);
+    const refusal = formulaRefusal(child, walk);
     if (refusal) return refusal;
   }
   return undefined;
 };
-/** Why a user formula's parse tree is refused, or undefined. */
-export const formulaRefusal = (tree: unknown) =>
-  refusalIn(tree, { nodes: 0, maxNodes: MAX_USER_FORMULA_NODES });
 
 /** KaTeX's parse tree, macros expanded: an internal export, safe because `katex` is pinned to an exact version. */
 const parseTree = (
@@ -189,7 +189,7 @@ const userFormulaCheck = (
       nodes: 0,
       maxNodes: Math.min(MAX_USER_FORMULA_NODES, remaining),
     };
-    const refusal = refusalIn(tree, walk);
+    const refusal = formulaRefusal(tree, walk);
     budget.work += walk.nodes;
     if (refusal === FORMULA_TOO_LARGE && walk.maxNodes < MAX_USER_FORMULA_NODES)
       return { spent: true };
