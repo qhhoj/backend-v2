@@ -8,6 +8,7 @@ import type {
   ContestDetailResponse,
   ParticipationSummaryResponse,
 } from '../src/modules/contests/core/dto/contest-detail.response';
+import type { ContestListItemResponse } from '../src/modules/contests/core/dto/contest-list.response';
 import type {
   CurrentParticipationResponse,
   ParticipationResponse,
@@ -352,6 +353,24 @@ describe('contest participation', () => {
         accessCode: 'opensesame',
       }).expect(429);
     });
+
+    it('charges a user nothing while their address is blocked', async () => {
+      await newUser('blocked');
+      const contest = await createContest(api, {
+        accessCodeHash: sha256('opensesame'),
+      });
+      const join = (accessCode: string) =>
+        post('blocked', contest.key, 'join', { accessCode });
+      await join('nope').expect(403);
+      const redis = api.app.get<Redis>(REDIS);
+      const [address] = await redis.keys('rate:contest-code:ip:*');
+      await redis.set(address, 30, 'EX', 600);
+      await join('opensesame').expect(429).expect(errorCode('rate_limited'));
+      expect(
+        await redis.get(`rate:contest-code:user:${users.blocked._id}`),
+      ).toBe('1');
+      await redis.del(address);
+    });
   });
 
   describe('register', () => {
@@ -537,6 +556,13 @@ describe('contest participation', () => {
         ).expect(200),
       );
       expect(detail.viewer.inContest).toBe(false);
+      const listed = dataOf<ContestListItemResponse[]>(
+        await authed(
+          api.http().get(`/api/internal/contests?search=${contest.key}`),
+          sessions.bannedviewer,
+        ).expect(200),
+      ).find(({ key }) => key === contest.key)!;
+      expect(listed.viewer!.isCurrent).toBe(false);
       expect(await pointerOf('bannedviewer')).toBe(joined.id);
     });
 
