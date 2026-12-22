@@ -73,7 +73,9 @@ import { PolygonImportError, SyncDeferredError } from './polygon-import.error';
 import { PolygonImportRepository } from './polygon-import.repository';
 import type {
   AppliedImport,
+  CommittedImport,
   ImportedProblem,
+  ImportRun,
   ImportTarget,
   TargetSettings,
 } from './polygon-import.repository';
@@ -124,29 +126,24 @@ interface ReadPackage {
   imported: ImportedProblem;
 }
 
-/** The queued job's id and when it was queued. */
-export interface ImportRun {
-  id: string;
-  queuedAt: Date;
-}
-
 /** What the job found before it opened the package. */
 interface ImportContext {
   target: ImportTarget;
   /** Syncs only: the settings the setter may have edited since the last import. */
   local: LocalSettings | null;
   tracker: ImportTracker;
-  /** When the job was queued: bounds how long an automatic sync waits for a contest. */
-  queuedAt: Date;
+  run: ImportRun;
+  /** Set when an earlier delivery of this job committed: only its file writes are left. */
+  committed: CommittedImport | null;
 }
 
 /** What `commitWithData` needs beside the job: the read package, its staged files, and where the import goes. */
-interface CommitInput {
+interface CommitInput extends Pick<
+  ImportContext,
+  'target' | 'tracker' | 'run' | 'committed'
+> {
   read: ReadPackage;
   staged: StagedFile[];
-  target: ImportTarget;
-  tracker: ImportTracker;
-  queuedAt: Date;
 }
 
 /** The committed import and, when a data step failed after the commit, why it needs attention. */
@@ -187,6 +184,12 @@ const needsAttention = (
   params,
   message,
 });
+
+const dataFilesFailed = () =>
+  needsAttention(
+    'the problem was imported, but writing its data files failed',
+    { step: 'writing its data files' },
+  );
 
 const isStandard = (job: PolygonImportJob): boolean =>
   job.polygon?.packageType === 'standard';
@@ -356,6 +359,8 @@ export class PolygonImportService {
     if (synced) return { problemId: synced, code: job.code };
     const packagePath = this.dataFiles.importPackagePathOf(run.id);
     try {
+      const committed = await this.repository.committedBy(run, job);
+      if (committed) return await this.finish(committed, run, job, tracker);
       await this.pandoc.assertAvailable();
       const target = await this.repository.resolveTarget(job);
       await this.assertNoRunningContest(job, run.queuedAt);
@@ -369,11 +374,38 @@ export class PolygonImportService {
         target,
         local,
         tracker,
-        queuedAt: run.queuedAt,
+        run,
+        committed: null,
       });
     } finally {
       await rm(packagePath, { force: true });
       await rm(generatedTestsPathOf(packagePath), { force: true });
+    }
+  }
+
+  /** Finishes an import whose worker stopped after the commit. The problem exists, so a failure here
+   * is `attention`, never a failed import. */
+  private async finish(
+    committed: CommittedImport,
+    run: ImportRun,
+    job: PolygonImportJob,
+    tracker: ImportTracker,
+  ): Promise<PolygonImportResult> {
+    const { problemId } = committed.applied;
+    try {
+      if (job.polygon) await this.download(run.id, job.polygon, tracker);
+      return await this.importPackage(
+        this.dataFiles.importPackagePathOf(run.id),
+        job,
+        { target: null, local: null, tracker, run, committed },
+      );
+    } catch (error) {
+      this.logger.error(
+        `Polygon import of ${job.code}: committed, but finishing it failed`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      await this.refreshAfterCommit(job, problemId);
+      return { problemId, code: job.code, attention: dataFilesFailed() };
     }
   }
 
@@ -425,20 +457,24 @@ export class PolygonImportService {
   private async importPackage(
     packagePath: string,
     job: PolygonImportJob,
-    { target, local, tracker, queuedAt }: ImportContext,
+    { target, local, tracker, run, committed }: ImportContext,
   ): Promise<PolygonImportResult> {
     const pkg = await PolygonPackage.open(packagePath);
     const savedImages: string[] = [];
     const staged: StagedFile[] = [];
-    let committed = false;
+    let keepsSaved = false;
     try {
       await tracker.progress({ step: 'statements', done: null, total: null });
-      const read = await this.readPackage(pkg, job, { savedImages, local });
+      const read = await this.readPackage(pkg, job, {
+        savedImages,
+        local,
+        committed,
+      });
       const generated = isStandard(job)
         ? await this.generateStandardTests(
             packagePath,
             { pkg, read },
-            { job, target, tracker },
+            { job, target, tracker, committed },
           )
         : null;
       await tracker.progress({ step: 'tests', done: null, total: null });
@@ -449,15 +485,14 @@ export class PolygonImportService {
       tracker.enter('saving');
       const written = await this.commitWithData(
         job,
-        { read, staged, target, tracker, queuedAt },
-        () => (committed = true),
+        { read, staged, target, tracker, run, committed },
+        // The statements of an earlier commit name the images that commit saved.
+        () => (keepsSaved = committed === null),
       );
       const attention = await this.afterDataWrite(job, written, read);
       return resultOf(job, written.applied, read, attention);
-    } catch (error) {
-      if (!committed) await this.undo(job, savedImages, staged);
-      throw error;
     } finally {
+      if (!keepsSaved) await this.undo(job, savedImages, staged);
       await pkg.close();
     }
   }
@@ -469,7 +504,8 @@ export class PolygonImportService {
     {
       savedImages,
       local,
-    }: { savedImages: string[]; local: LocalSettings | null },
+      committed,
+    }: Pick<ImportContext, 'local' | 'committed'> & { savedImages: string[] },
   ): Promise<ReadPackage> {
     const root = await pkg.problemXml();
     const assets = parseAssets(root);
@@ -484,7 +520,13 @@ export class PolygonImportService {
     );
     const headers = helperHeaders({ root, pkg }, assets, local);
     const sources = await readSources(pkg, assets, headers);
-    const settings = settingsOf(job, { assets, plan, sources }, local);
+    const settings = {
+      ...settingsOf(job, { assets, plan, sources }, local),
+      ...(committed && {
+        values: committed.values,
+        localEdits: committed.localEdits,
+      }),
+    };
     const compiled = this.compile(settings.values.data, plan.tests);
     return {
       root,
@@ -557,12 +599,16 @@ export class PolygonImportService {
       job,
       target,
       tracker,
-    }: { job: PolygonImportJob; target: ImportTarget; tracker: ImportTracker },
+      committed,
+    }: Pick<ImportContext, 'target' | 'tracker' | 'committed'> & {
+      job: PolygonImportJob;
+    },
   ): Promise<string> {
     await tracker.progress({ step: 'generating', done: null, total: null });
     const destination = generatedTestsPathOf(packagePath);
     await this.standardTests.generate(pkg, read, destination);
-    await this.quota.assertGeneratedTestsFit(job, target, destination);
+    if (!committed)
+      await this.quota.assertGeneratedTestsFit(job, target, destination);
     return destination;
   }
 
@@ -595,12 +641,14 @@ export class PolygonImportService {
    */
   private async commitWithData(
     job: PolygonImportJob,
-    { read, staged, target, tracker, queuedAt }: CommitInput,
+    { read, staged, target, tracker, run, committed }: CommitInput,
     onCommitted: () => void,
   ): Promise<WrittenImport> {
     const write = async (): Promise<WrittenImport> => {
-      await this.assertNoRunningContest(job, queuedAt);
-      const applied = await this.repository.apply(job, read.imported, target);
+      if (committed)
+        await this.repository.assertUnchangedSince(committed.applied, job.code);
+      const applied =
+        committed?.applied ?? (await this.commit(job, { read, target, run }));
       onCommitted();
       tracker.enter('finishing');
       const attention = await this.attentionOnFailure(job.code, async () => {
@@ -621,21 +669,39 @@ export class PolygonImportService {
     }
   }
 
-  /** Rescore, drop the cached PDFs (always: the commit changed the statements), then (when the data files are in place) compile the checker and interactor on a judge. */
+  /** What the commit alone makes stale, whether or not the data files are in place. Never throws. */
+  private async refreshAfterCommit(
+    job: PolygonImportJob,
+    problemId: string,
+  ): Promise<PolygonImportResult['attention']> {
+    // A create has no submissions yet.
+    if (job.mode === 'update') await this.rescores.enqueue({ problemId });
+    return this.attentionOnFailure(job.code, () =>
+      this.runSteps(job.code, [
+        ['dropping the cached PDFs', () => this.dropPdfs(job.code)],
+      ]),
+    );
+  }
+
+  private async commit(
+    job: PolygonImportJob,
+    { read, target, run }: Pick<CommitInput, 'read' | 'target' | 'run'>,
+  ): Promise<AppliedImport> {
+    await this.assertNoRunningContest(job, run.queuedAt);
+    return this.repository.apply(job, {
+      jobId: run.id,
+      imported: read.imported,
+      target,
+    });
+  }
+
+  /** The checker and interactor are compiled on a judge only once the data files are in place. */
   private async afterDataWrite(
     job: PolygonImportJob,
     { applied, attention }: WrittenImport,
     read: Pick<ReadPackage, 'imported'>,
   ): Promise<PolygonImportResult['attention']> {
-    // Points, partial and the cases may all have changed; a create has no submissions yet. Never throws: the import stands.
-    if (job.mode === 'update')
-      await this.rescores.enqueue({ problemId: applied.problemId });
-    // The statements were written by the commit itself, so the cached PDFs go even when the data files need attention.
-    const pdfAttention = await this.attentionOnFailure(job.code, () =>
-      this.runSteps(job.code, [
-        ['dropping the cached PDFs', () => this.dropPdfs(job.code)],
-      ]),
-    );
+    const pdfAttention = await this.refreshAfterCommit(job, applied.problemId);
     if (attention || pdfAttention) return attention ?? pdfAttention;
     return this.attentionOnFailure(job.code, async () => {
       await this.sourceChecks.checkAfterImport(applied, read.imported);
@@ -658,10 +724,7 @@ export class PolygonImportService {
         `Polygon import of ${code}: committed, but the data write failed`,
         error instanceof Error ? error.stack : String(error),
       );
-      return needsAttention(
-        'the problem was imported, but writing its data files failed',
-        { step: 'writing its data files' },
-      );
+      return dataFilesFailed();
     }
   }
 
@@ -797,7 +860,7 @@ export class PolygonImportService {
       : null;
   }
 
-  /** The package's checker and interactor are staged only where the problem takes them: a sync that keeps the local one leaves its file alone, whatever its name. Every package header is staged; the headers only a kept source names stay as they are. */
+  /** The package's checker and interactor are staged only where the problem takes them: a sync that keeps the local one leaves its file alone, whatever its name. A package header is staged when the stored data names it; the headers only a kept source names stay as they are. */
   private async stageFiles(
     code: string,
     testsArchive: Readable,
@@ -818,7 +881,8 @@ export class PolygonImportService {
       if (!kept.includes('grader'))
         await stage(INTERACTOR_FILE, sources.customGrader);
       for (const [name, content] of sources.helperHeaders)
-        await stage(name, content);
+        if (imported.data.helperHeaders.includes(name))
+          await stage(name, content);
     } catch (error) {
       await Promise.all(
         staged.map(({ stagedPath }) => rm(stagedPath, { force: true })),
