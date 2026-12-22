@@ -6,7 +6,6 @@ import type { FeedKeyMode } from '@libs/database';
 
 export interface FeedKeyRecord {
   id: string;
-  contest: string;
   keyHash: string;
   mode: FeedKeyMode;
   createdBy: string;
@@ -92,7 +91,6 @@ export class FeedKeysRepository {
   private recordOf(row: ContestFeedKey): FeedKeyRecord {
     return {
       id: uuidStr(row._id),
-      contest: uuidStr(row.contest),
       keyHash: row.keyHash,
       mode: row.mode,
       createdBy: uuidStr(row.createdBy),
