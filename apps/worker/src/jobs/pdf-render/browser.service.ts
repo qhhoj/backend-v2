@@ -1,5 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import type { OnModuleDestroy } from '@nestjs/common';
+import type { OnApplicationShutdown } from '@nestjs/common';
 import { stat } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
@@ -24,7 +24,7 @@ const withTimeout = <Value>(
 
 /** One lazily launched Chromium per worker process; each render is a fresh JavaScript-less context that may only load the page, KaTeX and the statement image folders of `MEDIA_ROOT`. */
 @Injectable()
-export class BrowserService implements OnModuleDestroy {
+export class BrowserService implements OnApplicationShutdown {
   private readonly logger = new Logger(BrowserService.name);
   private browser: Promise<Browser> | null = null;
 
@@ -114,7 +114,8 @@ export class BrowserService implements OnModuleDestroy {
     return this.browser;
   }
 
-  async onModuleDestroy(): Promise<void> {
+  /** After `JobWorkersDrain`: a running render still needs the browser. */
+  async onApplicationShutdown(): Promise<void> {
     const browser = await this.browser?.catch(() => null);
     await browser?.close();
   }
