@@ -1,5 +1,82 @@
 # qhhoj-backend
 
+## 2.43.6
+
+### Patch Changes
+
+- c535caf: Accounts and staff actions:
+
+  - Every former username keeps finding its user after quick renames.
+  - Only an unban lifts a ban.
+  - A refused social signup can be tried again.
+  - The audit log records an impersonation. A staff change to an account is logged before its sessions are cleaned up.
+
+- c535caf: Bridge:
+
+  - Submissions wait in the queue while the external judge is down, until its `maxWaitMinutes` has passed.
+  - A failed database write of a judge's message is tried again. A failed source fetch gets an answer.
+  - The waiting queue is rebuilt from the database on every tick, and one failed resync step no longer stops the others.
+  - A disable reaches a judge that is still in its handshake.
+
+- c535caf: A submission can no longer run on two judges at once when one judge reconnects while another one takes the submission.
+- c535caf: Comments, tickets, shares and organizations:
+
+  - A deleted comment keeps its text in its history.
+  - Ticket notes that changed meanwhile get 409 instead of being overwritten.
+  - The organization admin role follows who administers an organization.
+  - A share link that staff took down stays for review, and an edit checks whether the user is muted.
+  - A comment or share report accepts null as no note.
+  - The activity list filters by every user whose name matches.
+
+- c535caf: Migration `2026-12-22-contest-tag-catalogue`: every tag that a contest carries gets a row in the tag catalogue, so the tag filter lists it. A tag that was deleted but is still on a contest comes back.
+- c535caf: Contests:
+
+  - A contest edit queues its rescore before the save, so saving again repairs a failure. A deletion is one transaction.
+  - An edit gets 409 when the window or the visibility of the contest changed meanwhile.
+  - A disqualification queues its rescore before it answers.
+  - A board that a purge overtook is never cached.
+  - A replay build that failed waits one hour before the next try.
+  - The format ioi16 names no first solve, because its cells have no times.
+
+- c535caf: The api and the worker refuse to start when `PROBLEM_DATA_ROOT` or `PDF_CACHE_ROOT` lies inside `MEDIA_ROOT`, because nginx serves everything in `MEDIA_ROOT`.
+- c535caf: Deploy:
+
+  - The deploy looks for a running contest again just before the restart.
+  - The worker gets two minutes to finish its jobs when it stops.
+  - nginx no longer caches the answer for a missing asset.
+
+- ad541cd: fix(problems): PUT external-judge refuses an active link with 409 external_judge_not_configured while no external judge is configured
+- 06270b6: Share the paged-read helper (findPage) and the guarded JSON parse (jsonObjectOf); drop unused exports.
+- 72472e2: Refactor: one `@IntQuery(min, max)` decorator replaces the stacked integer query-parameter decorators in the query DTOs.
+- c535caf: Package updates: Markdown, the web server, the database client, mail and the similarity engine.
+- c535caf: Problem statements and data:
+
+  - A `$$` formula over several lines renders as one formula. Block rules no longer split it.
+  - A statement save applies to the text that it rendered. A failed save never loses a statement or material file, and the slower of two parallel uploads gets 409.
+  - The title search finds titles that were stored with separate accent marks.
+  - `POST /problems/{code}/data/files/generator` is gone. It always refused the file.
+  - Checker arguments that the judge file cannot hold are refused on save.
+  - A chunked upload survives a rename of the problem. After a writer is killed, the data can be saved again within 60 seconds instead of 15 minutes.
+
+- c535caf: Submissions:
+
+  - A rejudge or a score override takes only judged submissions. One that still waits gets 409.
+  - A bulk rejudge is logged before it starts and keeps to the submissions that it counted.
+  - A rejection records who rejected the submission.
+  - A similarity run whose job is gone shows as abandoned.
+  - The new index `{problem, contest, user}` makes the count of the submission list faster when contests are hidden.
+
+- c535caf: Every list search ignores Vietnamese accents, so `cay khung` finds `Cây khung`. A null character in a search finds nothing instead of failing.
+- fb08ecd: fix(similarity): the engine child watches the worker channel from its first line, so it exits when the worker dies before the config line arrives
+- c535caf: Worker:
+
+  - A file that changes while a package is built fails only that build.
+  - Inline code that holds a dollar sign no longer fails a Polygon import.
+  - An import whose worker stopped after the commit is finished by the next delivery.
+  - A rescore never overwrites the points of a newer verdict.
+  - One contest that fails no longer stops the sweep of the others.
+  - The browser for PDF statements stays open until the running renders finish.
+
 ## 2.43.5
 
 ### Patch Changes
