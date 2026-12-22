@@ -5,6 +5,7 @@ import { AppError, unique, ValidationFailedError } from '@libs/common';
 import { BASE_STATEMENT_LANGUAGE, uuidStr } from '@libs/database';
 import type { Problem } from '@libs/database';
 import { fieldDiff, ProblemDataFilesService } from '@libs/problems';
+import type { FilterQuery } from 'mongoose';
 import { DiscordWebhooksService } from '@libs/community';
 import {
   chargedOrganization,
@@ -150,6 +151,44 @@ function renderStatementsInto(
   if (isMarkupFlipped)
     fields.translations = rerenderedTranslations(translations, mode);
   return true;
+}
+
+/** Matches a stored field that still reads as `value`; a row without the field reads as its `fallback`. */
+const storedAs = <Value>(value: Value | undefined, fallback: Value) =>
+  (value ?? fallback) === fallback ? { $in: [fallback, null] } : value;
+
+/** A save of the description or markup mode applies only over the text, trust and mode it was rendered from. */
+function statementGuard(
+  original: ProblemDocument,
+  fields: ProblemFields,
+): FilterQuery<Problem> {
+  if (fields.description === undefined && fields.isFullMarkup === undefined)
+    return {};
+  const guard: FilterQuery<Problem> = {
+    description: storedAs(original.description, ''),
+    isDescriptionMarkupTrusted: storedAs(
+      original.isDescriptionMarkupTrusted,
+      false,
+    ),
+    isFullMarkup: storedAs(original.isFullMarkup, false),
+  };
+  if (fields.translations)
+    guard.$and = [
+      ...original.translations.map((translation) => ({
+        translations: {
+          $elemMatch: {
+            language: translation.language,
+            name: translation.name,
+            description: storedAs(translation.description, ''),
+            isMarkupTrusted: storedAs(translation.isMarkupTrusted, false),
+          },
+        },
+      })),
+      {
+        [`translations.${original.translations.length}`]: { $exists: false },
+      },
+    ];
+  return guard;
 }
 
 /** Stable code (and log prefix) of a rename whose save failed and whose data could not be put back: the problem cannot be judged until an operator moves the directory to the stored code. */
@@ -392,36 +431,28 @@ export class ProblemEditingService {
     );
   }
 
-  /**
-   * Without `judge.change_public_visibility`, an edit of a visibility flag saves only while both are as its gates
-   * read them, so two concurrent edits cannot combine into a site publish neither may make alone (a members-only
-   * `isPublic` and a privacy flip); the loser gets a 409 and its charge is refunded. A holder may publish anyway, so
-   * their edits (contest publish, bulk visibility) never conflict. A rename saves only while the code is still the
-   * one it moved the data directory from, else 409 (and `save` moves the directory back).
-   */
+  /** Saves only while what the edit was checked against or rendered from is still stored, else 409. A holder of `judge.change_public_visibility` may publish anyway, so their flag edits never conflict. */
   private async guardedUpdate(
     principal: Principal,
     original: ProblemDocument,
     fields: ProblemFields,
   ): Promise<void> {
-    const isGuarded =
+    const guard: FilterQuery<Problem> = statementGuard(original, fields);
+    // Two concurrent edits must not combine into a site publish that neither may make alone.
+    if (
       (fields.isPublic !== undefined ||
         fields.isOrganizationPrivate !== undefined) &&
-      !hasPermission(principal, 'judge.change_public_visibility');
-    const guard = isGuarded
-      ? {
-          isPublic: original.isPublic,
-          isOrganizationPrivate: original.isOrganizationPrivate,
-        }
-      : {};
-    // A rename writes only over the code its directory move started from (another rename may have won the lock first).
-    const isRenamed =
-      fields.code !== undefined && fields.code !== original.code;
-    const isSaved = await this.repository.update(original._id, fields, {
-      ...guard,
-      ...(isRenamed ? { code: original.code } : {}),
-    });
-    if (!isSaved && (isGuarded || isRenamed))
+      !hasPermission(principal, 'judge.change_public_visibility')
+    )
+      Object.assign(guard, {
+        isPublic: original.isPublic,
+        isOrganizationPrivate: original.isOrganizationPrivate,
+      });
+    // Another rename may have won the lock first: write only over the code the directory move started from.
+    if (fields.code !== undefined && fields.code !== original.code)
+      guard.code = original.code;
+    const isSaved = await this.repository.update(original._id, fields, guard);
+    if (!isSaved && Object.keys(guard).length > 0)
       throw new AppError(
         'conflict',
         409,
