@@ -71,12 +71,5 @@ import { TicketStreamsService } from './streams/ticket-streams.service';
     TicketStaffRepository,
     TicketNotificationsService,
   ],
-  exports: [
-    TicketsRepository,
-    TicketContextService,
-    TicketResponsesService,
-    TicketEventsService,
-    TicketGateService,
-  ],
 })
 export class TicketsApiModule {}
