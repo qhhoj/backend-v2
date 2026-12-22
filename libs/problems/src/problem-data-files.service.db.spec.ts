@@ -14,7 +14,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Redis from 'ioredis';
 import { TEST_REDIS_URL } from '@libs/common/testing';
-import { ProblemDataFilesService } from './problem-data-files.service';
+import {
+  problemDataLockKey,
+  ProblemDataFilesService,
+} from './problem-data-files.service';
 
 describe('ProblemDataFilesService', () => {
   const root = mkdtempSync(join(tmpdir(), 'qhhoj-problem-data-'));
@@ -100,22 +103,21 @@ describe('ProblemDataFilesService', () => {
       expect(existsSync(markerOf('shared'))).toBe(false);
       await otherProcess.withDataWrite('shared', () => Promise.resolve());
     });
-    it('is swept when stale and its lock is gone, kept when fresh or while a writer holds the lock', async () => {
+    it('of a killed writer is swept, so judging resumes; the one of a live writer stays', async () => {
       mkdirSync(join(root, 'dead'), { recursive: true });
       writeFileSync(markerOf('dead'), '');
-      await files.stageUpload('dead');
-      expect(existsSync(markerOf('dead'))).toBe(true);
-      const longAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
-      utimesSync(markerOf('dead'), longAgo, longAgo);
-      await files.stageUpload('dead');
-      expect(existsSync(markerOf('dead'))).toBe(false);
-    });
-    it('is not swept from under a live writer', async () => {
       await files.withDataWrite('live', async () => {
-        const longAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
-        utimesSync(markerOf('live'), longAgo, longAgo);
-        await files.stageUpload('live');
+        await otherProcess.dropDeadMarkers();
         expect(existsSync(markerOf('live'))).toBe(true);
+      });
+      expect(existsSync(markerOf('dead'))).toBe(false);
+      await files.withDataWrite('dead', () => Promise.resolve());
+    });
+    it('does not block the next writer for long when its process is killed', async () => {
+      await files.withDataWrite('killed', async () => {
+        const seconds = await redis.ttl(problemDataLockKey('killed'));
+        expect(seconds).toBeGreaterThan(0);
+        expect(seconds).toBeLessThanOrEqual(60);
       });
     });
   });

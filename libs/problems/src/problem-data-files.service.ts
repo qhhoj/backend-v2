@@ -15,7 +15,6 @@ import { basename, dirname, resolve } from 'node:path';
 import type { Readable } from 'node:stream';
 import type Redis from 'ioredis';
 import {
-  AppError,
   assertRealPathInside,
   conflictIssue,
   atomicWrite,
@@ -38,8 +37,8 @@ export const DATA_WRITING_MARKER = '.data-version.writing';
 const IMPORTS_DIRECTORY = '.imports';
 /** Dot-prefixed: `safeName` refuses leading dots, so no client file can ever be named like a staged upload. */
 const UPLOAD_PREFIX = '.upload-';
-/** Covers the largest upload plus its recompile; the lock is not renewed, so a write must finish within it. */
-const DATA_WRITE_LOCK_SECONDS = 15 * 60;
+/** Renewed while a write runs, so a killed process blocks the next write for at most this long. */
+const DATA_WRITE_LOCK_SECONDS = 60;
 const STALE_UPLOAD_MS = HOUR_MS;
 /** Creating a missing problem directory: a rename holds the lock for a move and one Mongo write. */
 const STAGE_DIRECTORY_LOCK_SECONDS = 10;
@@ -49,21 +48,12 @@ const STALE_IMPORT_MS = 2 * DAY_MS;
 /** Whether the problem a write was started for still has the code it read; run under that code's data lock, where no rename can change it. */
 export type HoldsCode = () => Promise<boolean>;
 
-const PROBLEM_RENAMED = 'problem_renamed';
-
 /** A write whose problem was renamed after it read the code (409 `conflict`, issue `problem_renamed`): it must not create a directory at the old code. */
 const codeChanged = () =>
   conflictIssue(
     'code',
-    PROBLEM_RENAMED,
+    'problem_renamed',
     'The problem was renamed meanwhile; reload it and try again.',
-  );
-
-/** Whether `error` is the refusal of a write whose problem was renamed meanwhile. */
-export const isProblemRenamed = (error: unknown): boolean =>
-  error instanceof AppError &&
-  ((error.extra?.issues ?? []) as Array<{ code: string }>).some(
-    (issue) => issue.code === PROBLEM_RENAMED,
   );
 
 /** Whether `<code>/` holds a finished data write of `dataVersion`: `writing` while a write's marker is up; `unsaved` when the stamp is behind (a write stopped after its Mongo write, so files may be half moved; the next save heals it). A stamp ahead (a database-only restore) is finished, as judges read it. No stamp means no save ever finished there (production 2026-11-19: 7 folders, each a bare `init.yml`); it counts as finished here (a package holds what is there), and submits are refused by `hasTests`. */
@@ -129,7 +119,12 @@ export class ProblemDataFilesService {
     return this.removeFile(code, INIT_FILE);
   }
 
-  /** Runs one data change under the problem's cross-process lock (api and worker both write data) and the judge's marker; the marker is removed on success and on every error path. A writer that finds the lock taken gets the 409 `busy` conflict, at once unless it waits up to `waitSeconds`. With `holdsCode`, a problem renamed since the caller read its code is the 409 `conflict` before the marker, so no marker write recreates the old code's directory. */
+  /**
+   * Runs one data change. Its order is the contract with the judges: the lock, the writing marker,
+   * Mongo (`dataVersion` + 1), `init.yml`, the other files, and the version stamp last.
+   * A judge waits while the marker is up or the stamp is older than the version it was given.
+   * With `holdsCode`, a problem renamed since the caller read it is refused before any file is made.
+   */
   withDataWrite<T>(
     code: string,
     work: () => Promise<T>,
@@ -147,6 +142,7 @@ export class ProblemDataFilesService {
         busyMessage:
           "Another change to this problem's data is in progress, try again",
         waitSeconds,
+        renew: true,
       },
       async () => {
         await assertHoldsCode(holdsCode);
@@ -160,7 +156,7 @@ export class ProblemDataFilesService {
     );
   }
 
-  /** Runs a code rename (`work`: `rename`, then its Mongo write, then `rename` back if that write fails) under the data locks of both codes, so no data write runs on either side of the move. A write holding either lock refuses the rename at once with the 409 `busy` conflict. */
+  /** Runs a code rename under the data locks of both codes, so no data write runs on either side. */
   withRenameLocks<T>(
     oldCode: string,
     newCode: string,
@@ -171,13 +167,14 @@ export class ProblemDataFilesService {
       ttlSeconds: DATA_WRITE_LOCK_SECONDS,
       busyMessage:
         "A change to this problem's data is in progress; rename it once that is done",
+      renew: true,
     });
     return withRedisLock(this.redis, lockOf(oldCode), () =>
       withRedisLock(this.redis, lockOf(newCode), work),
     );
   }
 
-  /** Written atomically after every other file of a data change (init.yml, committed uploads, removals), so a judge that reads version N sees N's files; a judge that sees an older stamp waits for the newer one. Never lowers the stamp; callers hold the data lock, so the read-compare-rename does not interleave. */
+  /** The last step of a data write (see `withDataWrite`); never lowers the stamp. */
   async writeDataVersion(code: string, version: number): Promise<void> {
     const current = await this.readDataVersion(code);
     if (current !== null && current >= version) return;
@@ -360,19 +357,40 @@ export class ProblemDataFilesService {
     );
   }
 
-  /** Staged files left by a crashed request, and a writing marker whose lock is gone (its process was killed): dropped once an hour old, so abandoned uploads never pile up and no problem waits on a dead marker. */
+  /** Drops the staged files an hour old, left by crashed requests. */
   private async sweepStaleUploads(code: string): Promise<void> {
-    const directory = this.directoryOf(code);
     const oldest = Date.now() - STALE_UPLOAD_MS;
-    const locked = (await this.redis.exists(this.lockKey(code))) === 1;
-    for (const entry of await readdir(directory)) {
-      const staleMarker = entry === DATA_WRITING_MARKER && !locked;
-      if (!entry.startsWith(UPLOAD_PREFIX) && !staleMarker) continue;
+    for (const entry of await readdir(this.directoryOf(code))) {
+      if (!entry.startsWith(UPLOAD_PREFIX)) continue;
       const path = this.resolveInside(`${code}/${entry}`);
       const stats = await lstat(path).catch(() => null);
       if (stats?.isFile() && stats.mtimeMs < oldest)
         await rm(path, { force: true });
     }
+  }
+
+  /** Removes the writing markers of killed processes: judges would wait on them until the next save. */
+  async dropDeadMarkers(): Promise<void> {
+    for (const entry of await readdir(this.root, { withFileTypes: true }))
+      if (entry.isDirectory() && PROBLEM_CODE_PATTERN.test(entry.name))
+        await this.dropDeadMarker(entry.name);
+  }
+
+  /** A marker is dead when its lock is free; the lock is held meanwhile, so no new writer loses its own. */
+  private async dropDeadMarker(code: string): Promise<void> {
+    const marker = this.markerPath(code);
+    if (!(await lstat(marker).catch(() => null))) return;
+    const key = this.lockKey(code);
+    if (await this.redis.exists(key)) return;
+    await withRedisLock(
+      this.redis,
+      {
+        key,
+        ttlSeconds: DATA_WRITE_LOCK_SECONDS,
+        busyMessage: `A data write of ${code} has just started`,
+      },
+      () => rm(marker, { force: true }),
+    );
   }
 
   /** Only a regular file at a path handed out by `stageUpload` for this code can be committed. */
