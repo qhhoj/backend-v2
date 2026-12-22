@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { createReadStream } from 'node:fs';
-import { readFile, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
+import type { Readable } from 'node:stream';
 import {
   AppError,
   atomicWrite,
@@ -9,76 +10,43 @@ import {
   StorageService,
   TUNING,
 } from '@libs/common';
-import {
-  dataFileNamesOf,
-  emptyProblemData,
-  newId,
-  STATEMENT_LANGUAGES,
-} from '@libs/database';
-import type {
-  JsonObject,
-  ProblemData,
-  SyncedSettingFingerprints,
-} from '@libs/database';
+import { dataFileNamesOf, STATEMENT_LANGUAGES } from '@libs/database';
 import { judgingJobs } from '@libs/judging';
 import type { ProblemRescoreJob } from '@libs/judging';
 import {
-  compileInitYaml,
-  extensionOf,
   PdfCacheService,
-  importOptionsOf,
-  ARCHIVE_MAX_BYTES,
-  PolygonApiError,
-  PolygonClient,
-  ProblemDataError,
   ProblemDataFilesService,
   problemJobs,
-  SOURCE_MAX_BYTES,
-  variantOf,
 } from '@libs/problems';
 import type {
   ImportErrorParams,
-  ImportOptions,
-  LocalEdits,
   PdfRenderJob,
   PolygonImportJob,
   PolygonImportResult,
-  PolygonSource,
 } from '@libs/problems';
-import type { Readable } from 'node:stream';
 import { ImportChecks } from './check/import-checks.service';
-import { importSummaryOf } from './import-summary';
-import {
-  editedSince,
-  fingerprintsOf,
-  mergeLocalEdits,
-  settingsNamedIn,
-  sourceHashOf,
-} from './read/local-edits';
-import type {
-  LocalSettings,
-  SettingsState,
-  SourceHashes,
-  SyncedValues,
-} from './read/local-edits';
-import { ImportTracker } from './import-tracker';
-import { PandocService } from './read/pandoc.service';
-import { parseAssets } from './read/polygon-assets';
-import type { PolygonAssets } from './read/polygon-assets';
-import { helperHeadersOf } from './read/polygon-headers';
-import type { HelperHeader } from './read/polygon-headers';
-import { ImportQuota } from './import-quota.service';
 import { ImportSourceChecks } from './follow-up/import-source-checks';
+import {
+  generatedTestsPathOf,
+  StandardPackageTests,
+} from './generate/standard-package-tests';
+import { ImportQuota } from './import-quota.service';
+import { importSummaryOf } from './import-summary';
+import { ImportTracker } from './import-tracker';
 import { PolygonImportError } from './polygon-import.error';
 import { PolygonImportRepository } from './polygon-import.repository';
 import type {
   AppliedImport,
   CommittedImport,
-  ImportedProblem,
   ImportRun,
   ImportTarget,
-  TargetSettings,
+  ReadPackage,
 } from './polygon-import.types';
+import type { LocalSettings } from './read/local-edits';
+import { LocalSettingsReader } from './read/local-settings-reader.service';
+import { PackageDownload } from './read/package-download.service';
+import { isStandard, PackageReader } from './read/package-reader.service';
+import { PandocService } from './read/pandoc.service';
 import {
   CHECKER_FILE,
   INTERACTOR_FILE,
@@ -86,43 +54,12 @@ import {
   repackTests,
   TESTS_ARCHIVE,
 } from './read/polygon-package';
-import {
-  mainSolution,
-  parseStatements,
-  renderStatement,
-  withMainSolution,
-} from './read/polygon-statements';
-import { planTests } from './read/polygon-tests';
-import type { PlannedTest, TestPlan } from './read/polygon-tests';
-import {
-  generatedTestsPathOf,
-  StandardPackageTests,
-} from './generate/standard-package-tests';
-import type { XmlElement } from '@libs/problems';
+import { SavedImages } from './read/saved-images';
 
 /** A data file written beside the final one and renamed into place only after the transaction matched. */
 interface StagedFile {
   name: string;
   stagedPath: string;
-}
-
-/** The checker, interactor and header sources a package ships, read once. */
-interface PackageSources {
-  customChecker: Buffer | null;
-  customGrader: Buffer | null;
-  /** Each header's content by its name in the data directory. */
-  helperHeaders: Map<string, Buffer>;
-}
-
-interface ReadPackage {
-  /** problem.xml, for the plan of a standard package's generation. */
-  root: XmlElement;
-  plan: TestPlan;
-  tests: PlannedTest[];
-  assets: PolygonAssets;
-  sources: PackageSources;
-  yaml: string | null;
-  imported: ImportedProblem;
 }
 
 /** What the job found before it opened the package. */
@@ -187,111 +124,7 @@ const dataFilesFailed = () =>
     { step: 'writing its data files' },
   );
 
-const isStandard = (job: PolygonImportJob): boolean =>
-  job.polygon?.packageType === 'standard';
-
-/**
- * Headers are only for the package's checker and interactor. A sync never takes
- * a header named like another data file, so a kept local checker stays intact.
- */
-const helperHeaders = (
-  { root, pkg }: { root: XmlElement; pkg: PolygonPackage },
-  assets: PolygonAssets,
-  local: LocalSettings | null,
-): HelperHeader[] =>
-  assets.checkerSource || assets.interactorSource
-    ? helperHeadersOf(root, pkg, nonHeaderFilesOf(local))
-    : [];
-
-/** The local data files a package header must not replace: every file the problem names except its headers. */
-const nonHeaderFilesOf = (local: LocalSettings | null): Set<string> =>
-  new Set(
-    local ? dataFileNamesOf({ ...local.state.data, helperHeaders: [] }) : [],
-  );
-
-/** Grader arguments from the tests (file io) and from the assets (interactor points); null when neither has any. */
-const joinArgs = (
-  first: JsonObject | null,
-  second: JsonObject | null,
-): JsonObject | null => (first || second ? { ...first, ...second } : null);
-
-const dataOf = (
-  assets: PolygonAssets,
-  plan: TestPlan,
-  sources: PackageSources,
-): ProblemData => ({
-  ...emptyProblemData(),
-  archive: TESTS_ARCHIVE,
-  checker: assets.checker,
-  checkerArgs: assets.checkerArgs,
-  customChecker: assets.checkerSource ? CHECKER_FILE : null,
-  grader: assets.grader,
-  customGrader: assets.interactorSource ? INTERACTOR_FILE : null,
-  helperHeaders: [...sources.helperHeaders.keys()],
-  interactiveChecker: Boolean(assets.interactorSource),
-  graderArgs: joinArgs(plan.graderArgs, assets.graderArgs),
-  cases: plan.cases,
-});
-
-/** The checker, interactor and header sources the package ships. */
-async function readSources(
-  pkg: PolygonPackage,
-  assets: PolygonAssets,
-  headers: HelperHeader[],
-): Promise<PackageSources> {
-  const read = (path: string | null) =>
-    path ? pkg.read(path, SOURCE_MAX_BYTES) : Promise.resolve(null);
-  const helperHeaders = new Map<string, Buffer>();
-  for (const { path, name } of headers)
-    helperHeaders.set(name, await pkg.read(path, SOURCE_MAX_BYTES));
-  return {
-    customChecker: await read(assets.checkerSource),
-    customGrader: await read(assets.interactorSource),
-    helperHeaders,
-  };
-}
-
-const packageSourceHashes = (sources: PackageSources): SourceHashes => ({
-  customChecker: sourceHashOf(sources.customChecker),
-  customGrader: sourceHashOf(sources.customGrader),
-  helperHeaders: Object.fromEntries(
-    [...sources.helperHeaders].map(([name, content]) => [
-      name,
-      sourceHashOf(content),
-    ]),
-  ),
-});
-
-/**
- * The package's settings with a sync's local edits kept (see
- * `mergeLocalEdits`); the link records the package's own.
- */
-function settingsOf(
-  job: PolygonImportJob,
-  { assets, plan, sources }: Pick<ReadPackage, 'assets' | 'plan' | 'sources'>,
-  local: LocalSettings | null,
-): {
-  values: SyncedValues;
-  localEdits: LocalEdits | null;
-  recorded: SyncedSettingFingerprints;
-} {
-  const values: SyncedValues = {
-    timeLimit: plan.timeLimit,
-    memoryLimit: plan.memoryLimit,
-    partial: plan.partial,
-    data: dataOf(assets, plan, sources),
-  };
-  const incoming: SettingsState = {
-    ...values,
-    sourceHashes: packageSourceHashes(sources),
-  };
-  return local
-    ? mergeLocalEdits(incoming, local, job.overwriteLocalEdits === true)
-    : { values, localEdits: null, recorded: fingerprintsOf(incoming) };
-}
-
 /** The job's result: the problem, the conversion summary, what a sync kept, and whether it needs a repair. */
-
 function resultOf(
   job: PolygonImportJob,
   applied: AppliedImport,
@@ -308,39 +141,20 @@ function resultOf(
   };
 }
 
-/** A full package carries every test and answer; a standard one has them generated. */
-function assertTestsShipped(
-  pkg: PolygonPackage,
-  plan: TestPlan,
-  job: PolygonImportJob,
-): void {
-  if (
-    !isStandard(job) &&
-    !plan.tests.every(
-      (test) => pkg.has(test.inputPath) && pkg.has(test.answerPath),
-    )
-  )
-    throw new PolygonImportError('not full package', 'package_incomplete');
-}
-
-/** An update that does not import the tutorial leaves the problem's editorial as it is. */
-const keepsEditorial = (
-  job: PolygonImportJob,
-  options: ImportOptions,
-): boolean => !options.importTutorial && job.mode === 'update';
-
 @Injectable()
 export class PolygonImportService {
   private readonly logger = new Logger(PolygonImportService.name);
 
   constructor(
     private readonly checks: ImportChecks,
+    private readonly downloads: PackageDownload,
+    private readonly localSettings: LocalSettingsReader,
     private readonly pandoc: PandocService,
+    private readonly reader: PackageReader,
     private readonly storage: StorageService,
     private readonly dataFiles: ProblemDataFilesService,
     private readonly pdfCache: PdfCacheService,
     private readonly repository: PolygonImportRepository,
-    private readonly polygon: PolygonClient,
     private readonly standardTests: StandardPackageTests,
     private readonly quota: ImportQuota,
     private readonly sourceChecks: ImportSourceChecks,
@@ -369,10 +183,10 @@ export class PolygonImportService {
       await this.pandoc.assertAvailable();
       const target = await this.checks.resolveTarget(job, run.queuedAt);
       if (job.polygon) {
-        await this.download(run.id, job.polygon, tracker);
+        await this.downloads.run(run.id, job.polygon, tracker);
         await this.quota.assertFits(job, target, packagePath);
       }
-      const local = await this.localSettingsOf(job.code, target?.settings);
+      const local = await this.localSettings.read(job.code, target?.settings);
       return await this.importPackage(packagePath, job, {
         target,
         local,
@@ -396,7 +210,7 @@ export class PolygonImportService {
   ): Promise<PolygonImportResult> {
     const { problemId } = committed.applied;
     try {
-      if (job.polygon) await this.download(run.id, job.polygon, tracker);
+      if (job.polygon) await this.downloads.run(run.id, job.polygon, tracker);
       return await this.importPackage(
         this.dataFiles.importPackagePathOf(run.id),
         job,
@@ -412,28 +226,6 @@ export class PolygonImportService {
     }
   }
 
-  /** A Polygon failure (refused credentials, package not built for Linux, too large) is shown to the requester. */
-  private async download(
-    jobId: string,
-    source: PolygonSource,
-    tracker: ImportTracker,
-  ): Promise<void> {
-    const destination = await this.dataFiles.importPackagePath(jobId);
-    await tracker.progress({ step: 'downloading', done: 0, total: null });
-    try {
-      await this.polygon.downloadPackage(source, destination, {
-        maxBytes: ARCHIVE_MAX_BYTES,
-        type: variantOf(source.packageType ?? 'full'),
-        onProgress: (done, total) =>
-          void tracker.progress({ step: 'downloading', done, total }),
-      });
-    } catch (error) {
-      if (error instanceof PolygonApiError)
-        throw new PolygonImportError(`Polygon: ${error.message}`, error.code);
-      throw error;
-    }
-  }
-
   /**
    * Does everything that can fail before the database write. Before the commit
    * a failure removes saved files, but after it Mongo is the truth and they
@@ -445,13 +237,13 @@ export class PolygonImportService {
     { target, local, tracker, run, committed }: ImportContext,
   ): Promise<PolygonImportResult> {
     const pkg = await PolygonPackage.open(packagePath);
-    const savedImages: string[] = [];
+    const images = new SavedImages(this.storage);
     const staged: StagedFile[] = [];
     let keepsSaved = false;
     try {
       await tracker.progress({ step: 'statements', done: null, total: null });
-      const read = await this.readPackage(pkg, job, {
-        savedImages,
+      const read = await this.reader.read(pkg, job, {
+        images,
         local,
         committed,
       });
@@ -465,7 +257,7 @@ export class PolygonImportService {
       await tracker.progress({ step: 'tests', done: null, total: null });
       const testsArchive = generated
         ? createReadStream(generated)
-        : repackTests(pkg, read.tests);
+        : repackTests(pkg, read.plan.tests);
       staged.push(...(await this.stageFiles(job.code, testsArchive, read)));
       tracker.enter('saving');
       const written = await this.commitWithData(
@@ -477,106 +269,9 @@ export class PolygonImportService {
       const attention = await this.afterDataWrite(job, written, read);
       return resultOf(job, written.applied, read, attention);
     } finally {
-      if (!keepsSaved) await this.undo(job, savedImages, staged);
+      if (!keepsSaved) await this.undo(job, images, staged);
       await pkg.close();
     }
-  }
-
-  /** Everything that can fail before a file is staged. */
-  private async readPackage(
-    pkg: PolygonPackage,
-    job: PolygonImportJob,
-    {
-      savedImages,
-      local,
-      committed,
-    }: Pick<ImportContext, 'local' | 'committed'> & { savedImages: string[] },
-  ): Promise<ReadPackage> {
-    const root = await pkg.problemXml();
-    const assets = parseAssets(root);
-    const options = importOptionsOf(job);
-    const plan = planTests(root, options);
-    assertTestsShipped(pkg, plan, job);
-    const { tutorial, ...statement } = await this.readStatements(
-      root,
-      pkg,
-      { job, options },
-      savedImages,
-    );
-    const headers = helperHeaders({ root, pkg }, assets, local);
-    const sources = await readSources(pkg, assets, headers);
-    const settings = {
-      ...settingsOf(job, { assets, plan, sources }, local),
-      ...(committed && {
-        values: committed.values,
-        localEdits: committed.localEdits,
-      }),
-    };
-    const compiled = this.compile(settings.values.data, plan.tests);
-    return {
-      root,
-      plan,
-      tests: plan.tests,
-      assets,
-      sources,
-      yaml: compiled.yaml,
-      imported: {
-        ...statement,
-        ...settings.values,
-        ...this.editorialOf(tutorial, keepsEditorial(job, options)),
-        data: { ...settings.values.data, cases: compiled.cases },
-        settings: settings.recorded,
-        localEdits: settings.localEdits,
-      },
-    };
-  }
-
-  /**
-   * A sync's view of the current settings and which the setter edited since the
-   * last import. Null for other imports.
-   */
-  private async localSettingsOf(
-    code: string,
-    settings: TargetSettings | null | undefined,
-  ): Promise<LocalSettings | null> {
-    if (!settings) return null;
-    const { values, imported, revisedFields } = settings;
-    const state: SettingsState = {
-      ...values,
-      sourceHashes: await this.storedSourceHashes(code, values.data),
-    };
-    return {
-      state,
-      edited: imported
-        ? editedSince(imported, state)
-        : settingsNamedIn(revisedFields),
-    };
-  }
-
-  private async storedSourceHashes(
-    code: string,
-    data: ProblemData,
-  ): Promise<SourceHashes> {
-    const helperHeaders: SourceHashes['helperHeaders'] = {};
-    for (const name of data.helperHeaders ?? [])
-      helperHeaders[name] = await this.storedSourceHash(code, name);
-    return {
-      customChecker: await this.storedSourceHash(code, data.customChecker),
-      customGrader: await this.storedSourceHash(code, data.customGrader),
-      helperHeaders,
-    };
-  }
-
-  /** A missing file reads as none: the setter's configuration names a file the problem lost. */
-  private async storedSourceHash(
-    code: string,
-    name: string | null,
-  ): Promise<string | null> {
-    if (!name) return null;
-    const content = await readFile(this.dataFiles.pathOf(code, name)).catch(
-      () => null,
-    );
-    return sourceHashOf(content);
   }
 
   /** A standard package has no generated tests: a judge makes them, and the result zip becomes `tests.zip`. */
@@ -597,29 +292,6 @@ export class PolygonImportService {
     await this.standardTests.generate(pkg, read, destination);
     if (!committed) await this.quota.assertFits(job, target, destination);
     return destination;
-  }
-
-  private async readStatements(
-    root: XmlElement,
-    pkg: PolygonPackage,
-    { job, options }: { job: PolygonImportJob; options: ImportOptions },
-    savedImages: string[],
-  ) {
-    const statements = await parseStatements(root, {
-      pkg,
-      job,
-      texToMarkdown: (tex) => this.pandoc.texToMarkdown(tex),
-      saveImage: this.imageSaver(savedImages),
-    });
-    if (options.appendMainSolution && !keepsEditorial(job, options)) {
-      const solution = await mainSolution(root, pkg);
-      statements.tutorial = withMainSolution(
-        statements.tutorial,
-        solution.code,
-        solution.sourceType,
-      );
-    }
-    return statements;
   }
 
   /**
@@ -800,69 +472,18 @@ export class PolygonImportService {
       }
   }
 
-  /** Images the statement references are saved as they are found, so a failed job must take them back. */
   private async undo(
     job: PolygonImportJob,
-    savedImages: string[],
+    images: SavedImages,
     staged: StagedFile[],
   ): Promise<void> {
-    await Promise.all([
-      ...savedImages.map((relativePath) => this.storage.delete(relativePath)),
-      ...staged.map(({ stagedPath }) => rm(stagedPath, { force: true })),
-    ]).catch(() => undefined);
+    await images.removeAll();
+    await Promise.all(
+      staged.map(({ stagedPath }) => rm(stagedPath, { force: true })),
+    ).catch(() => undefined);
     await this.dataFiles
       .removeDirectoryIfEmpty(job.code)
       .catch(() => undefined);
-  }
-
-  /** `rehostImages` has already sniffed the bytes and sanitised SVG; the extension follows the sniffed type. */
-  private imageSaver(savedImages: string[]) {
-    return async (bytes: Buffer, name: string): Promise<string> => {
-      const relativePath = `images/${newId()}.${extensionOf(name)}`;
-      const url = await this.storage.save(relativePath, bytes);
-      savedImages.push(relativePath);
-      return url;
-    };
-  }
-
-  private compile(data: ProblemData, tests: PlannedTest[]) {
-    try {
-      return compileInitYaml(
-        data,
-        new Set(tests.flatMap((test) => [test.inputName, test.outputName])),
-      );
-    } catch (error) {
-      if (error instanceof ProblemDataError)
-        throw new PolygonImportError(`init.yml: ${error.message}`);
-      throw error;
-    }
-  }
-
-  /**
-   * An update that does not import the tutorial leaves the editorial alone,
-   * whatever else is ticked.
-   */
-  private editorialOf(
-    tutorial: string,
-    keepsCurrent: boolean,
-  ): Pick<ImportedProblem, 'solution'> {
-    if (keepsCurrent) return {};
-    return { solution: this.renderTutorial(tutorial) };
-  }
-
-  /**
-   * The appended solution source is text `parseStatements` never saw, so the
-   * finished editorial gets the editor's limits and the sanitising `solution`
-   * style here.
-   */
-  private renderTutorial(markdown: string): ImportedProblem['solution'] {
-    const content = markdown.trim();
-    return content
-      ? {
-          content,
-          contentHtml: renderStatement(content, 'solution', 'tutorial'),
-        }
-      : null;
   }
 
   /**

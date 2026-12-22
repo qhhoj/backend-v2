@@ -11,6 +11,9 @@ import { ActivePrincipalRepository } from '../active-principal.repository';
 import { TestGenerationModule } from '../test-generation/test-generation.module';
 import { ImportQuota } from './import-quota.service';
 import { ImportSourceChecks } from './follow-up/import-source-checks';
+import { LocalSettingsReader } from './read/local-settings-reader.service';
+import { PackageDownload } from './read/package-download.service';
+import { PackageReader } from './read/package-reader.service';
 import { PandocService } from './read/pandoc.service';
 import { PolygonImportProcessor } from './polygon-import.processor';
 import { PolygonImportRepository } from './polygon-import.repository';
@@ -45,6 +48,9 @@ import { StandardPackageTests } from './generate/standard-package-tests';
     PolygonImportRepository,
     PolygonSyncRunsRepository,
     RunningContestsRepository,
+    LocalSettingsReader,
+    PackageDownload,
+    PackageReader,
     PandocService,
     StandardPackageTests,
   ],

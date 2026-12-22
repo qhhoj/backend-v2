@@ -2,8 +2,11 @@ import type {
   ProblemTranslation,
   SyncedSettingFingerprints,
 } from '@libs/database';
-import type { LocalEdits } from '@libs/problems';
+import type { LocalEdits, XmlElement } from '@libs/problems';
 import type { SyncedValues } from './read/local-edits';
+import type { PackageSources } from './read/package-sources';
+import type { PolygonAssets } from './read/polygon-assets';
+import type { TestPlan } from './read/polygon-tests';
 
 /** The queued job's id and when it was queued. */
 export interface ImportRun {
@@ -47,6 +50,18 @@ export interface ImportedProblem extends SyncedValues {
   settings: SyncedSettingFingerprints;
   /** A sync's report of the settings it kept and updated; null on other imports. */
   localEdits: LocalEdits | null;
+}
+
+/** A package that was read in full, and nothing of it written yet except its images. */
+export interface ReadPackage {
+  /** problem.xml, for the plan of a standard package's generation. */
+  root: XmlElement;
+  plan: TestPlan;
+  assets: PolygonAssets;
+  sources: PackageSources;
+  /** init.yml; null when the problem needs none. */
+  yaml: string | null;
+  imported: ImportedProblem;
 }
 
 /** What the commit left for the data files to follow. */
