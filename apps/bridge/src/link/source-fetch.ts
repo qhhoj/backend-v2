@@ -67,10 +67,20 @@ export class SourceFetch {
         status.PERMISSION_DENIED,
         'not a run of this session',
       );
-    const path = await this.pathOf(ref.submissionId);
+    try {
+      await this.send(call, ref.submissionId);
+    } catch (error) {
+      this.logger.error(
+        `FetchSource of submission ${ref.submissionId} failed: ${(error as Error).message}`,
+      );
+      this.refuse(call, status.INTERNAL, 'reading the file failed');
+    }
+  }
+
+  private async send(call: SourceCall, submissionId: string): Promise<void> {
+    const path = await this.pathOf(submissionId);
     const upload = path ? await this.openUpload(path) : null;
-    if (!path || !upload)
-      return this.refuse(call, status.NOT_FOUND, 'no uploaded file');
+    if (!upload) return this.refuse(call, status.NOT_FOUND, 'no uploaded file');
     const { handle, size } = upload;
     try {
       if (size > MAX_UPLOAD_BYTES)
@@ -79,7 +89,7 @@ export class SourceFetch {
           status.FAILED_PRECONDITION,
           'file over the upload cap',
         );
-      await this.stream(call, handle, path);
+      await this.stream(call, handle);
     } finally {
       await handle.close();
     }
@@ -105,29 +115,23 @@ export class SourceFetch {
       constants.O_RDONLY | constants.O_NOFOLLOW,
     ).catch(missing);
     if (!handle) return null;
-    const stats = await handle.stat();
+    const stats = await handle.stat().catch(async (error: unknown) => {
+      await handle.close();
+      throw error;
+    });
     if (stats.isFile()) return { handle, size: stats.size };
     await handle.close();
     return null;
   }
 
   /** The caller closes `handle`. */
-  private async stream(
-    call: SourceCall,
-    handle: FileHandle,
-    path: string,
-  ): Promise<void> {
+  private async stream(call: SourceCall, handle: FileHandle): Promise<void> {
     const file = handle.createReadStream({
       highWaterMark: SOURCE_CHUNK_BYTES,
       autoClose: false,
     });
     try {
       await streamToCall(call, file as AsyncIterable<Buffer>);
-    } catch (error) {
-      this.logger.error(
-        `FetchSource of ${path} failed: ${(error as Error).message}`,
-      );
-      this.refuse(call, status.INTERNAL, 'reading the file failed');
     } finally {
       await destroyed(file);
     }
