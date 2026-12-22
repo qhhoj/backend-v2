@@ -216,6 +216,8 @@ describe('Polygon link, sync and auto-sync', () => {
 
   const dataFile = (code: string, name: string) =>
     readFile(join(worker.problemDataRoot, code, name), 'utf8');
+  /** Each ends a run that `runKilledThenAgain` stopped, so that it closes its package and drops its lock. */
+  const endKilledRuns: Array<() => Promise<unknown>> = [];
   /** Runs `data` twice under one job id: the first worker stops between the commit and the file
    * writes, and its lock expires; `between` runs before the queue hands the job out again. */
   const runKilledThenAgain = async (
@@ -226,14 +228,19 @@ describe('Polygon link, sync and auto-sync', () => {
     const queuedAt = Date.now();
     const id = newId();
     const commitUpload = jest.spyOn(files, 'commitUpload');
+    let fail!: (error: Error) => void;
     const stopped = new Promise<void>((resolve) => {
       commitUpload.mockImplementationOnce(() => {
         resolve();
-        return new Promise(() => undefined);
+        return new Promise((_resolve, reject) => (fail = reject));
       });
     });
-    void runJob({ ...data }, undefined, queuedAt, id);
+    const killed = runJob({ ...data }, undefined, queuedAt, id);
     await stopped;
+    endKilledRuns.push(() => {
+      fail(new Error('the worker stopped'));
+      return killed;
+    });
     commitUpload.mockRestore();
     const redis = new Redis(TEST_REDIS_URL);
     await redis.del(problemDataLockKey(data.code));
@@ -291,7 +298,10 @@ describe('Polygon link, sync and auto-sync', () => {
     // One QHHOJ problem per Polygon problem: every test links POLYGON_ID afresh.
     await worker.problems.updateMany({}, { $set: { polygonLink: null } });
   });
-  afterAll(() => worker.teardown());
+  afterAll(async () => {
+    for (const end of endKilledRuns) await end();
+    await worker.teardown();
+  });
 
   it('downloads the package from Polygon, imports it and links the problem, reporting each step', async () => {
     polygon.reply('problem.package', {
