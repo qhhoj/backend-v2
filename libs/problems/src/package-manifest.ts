@@ -162,7 +162,7 @@ export function buildManifest(problem: Problem): PackageManifest {
   };
 }
 
-/** `<dataVersion>.<hash>`: the hash covers the manifest, every statement text, the two upload URLs and the cached PDFs (language, size, mtime), so the key moves when a PDF is rendered or replaced, whichever step ran first. A re-uploaded PDF gets a new URL (`pdf/<newId>.pdf`), so the URL moves the key; a same-named material keeps its URL, so `ProblemUploadsService.replaceFile` also drops the problem's cached packages. A build already running during an upload can still write one stale zip under the old key until the next request: accepted. `pdfs` is the same listing the build zips. */
+/** `<dataVersion>.<hash>`; every upload gets a new URL, so any change to what the package holds moves the key. */
 export function packageKey(
   problem: Problem,
   pdfs: readonly Omit<CachedPdf, 'path'>[],

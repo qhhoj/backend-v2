@@ -103,7 +103,7 @@ export class ProblemDataStore {
       (await this.repository.idByCode(problem.code)) === problem._id;
   }
 
-  /** Last step of every data change, after init.yml and every file move or removal: stamps `<code>/.data-version` with the version `compileAndStore` wrote (`expected + 1`), the judges' cache key, then records `dataBytes` from the directory (the storage quota's meter). If a step fails after the Mongo write the stamp stays old, so judges wait and the problem fails closed until the next save. Call it inside `withDataWrite`, so the measured directory is not changing. */
+  /** The last step inside `withDataWrite`: the judges' stamp, then the storage meter, while the directory is still. */
   async finishDataWrite(
     problem: ProblemDocument,
     expected: number,
@@ -112,7 +112,7 @@ export class ProblemDataStore {
     await this.recordDataBytes(problem);
   }
 
-  /** The files and the stamp are already in place, so a failed meter write is logged and not thrown: throwing would refund credits for work that was done. `dataBytes` stays stale until the next write (the nightly job only logs drift). */
+  /** Logged, not thrown: the data is stored, and an error would refund the credits for it. */
   private async recordDataBytes(problem: ProblemDocument): Promise<void> {
     try {
       await this.repository.setDataBytes(
@@ -140,10 +140,8 @@ export class ProblemDataStore {
   }
 
   /**
-   * Compiles, then persists with a compare-and-set on `version` and on the code the files are written under, and only then writes or removes init.yml, so Mongo stays authoritative.
-   * A 409 means another writer won, or the problem was renamed in between; either way nothing was written. A staged upload that already moved with a renamed directory is left to the hourly stale-upload sweep.
-   * A configuration or archive problem becomes `feedback`, never an error; writers that can add a setting call `assertJudgeAccepts` first.
-   * Residual window: two sequential winners can still write init.yml out of order (A persists, B persists, B writes, A writes).
+   * Mongo first, only over `version`, then init.yml; a 409 (another writer or a rename won) wrote nothing.
+   * A configuration or archive problem becomes `feedback`, never an error.
    */
   async compileAndStore(
     problem: ProblemDocument,
