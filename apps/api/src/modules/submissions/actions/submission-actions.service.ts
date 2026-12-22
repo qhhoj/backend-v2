@@ -155,7 +155,7 @@ export class SubmissionActionsService {
     await this.commands.judge([id]);
   }
 
-  /** `judge.reject_submission` on an editable problem, with no contest scope, once judging is over. */
+  /** `judge.reject_submission` on an editable problem, with no contest scope, once judging is over. Logged as a `submission` revision. */
   async reject(principal: Principal, id: string): Promise<void> {
     const { submission, problem } = await this.visibility.visible(
       principal,
@@ -171,6 +171,17 @@ export class SubmissionActionsService {
         409,
         'The submission is still being judged',
       );
+    await this.revisions.append({
+      entity: 'submission',
+      entityId: id,
+      action: 'reject',
+      userId: principal.userId,
+      changes: {
+        result: { before: submission.result, after: 'RJ' },
+        points: { before: submission.points, after: 0 },
+      },
+      comment: '',
+    });
     await this.notifyGraded(submission);
     await this.events.publish(
       submissionEvent(gradedJobOf(submission), 'done', submission.status),
