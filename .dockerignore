@@ -5,3 +5,9 @@ coverage
 .superpowers
 docs/superpowers
 *.log
+.env
+media
+problem-data
+pdf-cache
+contest-data
+user-data

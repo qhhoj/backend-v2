@@ -5,3 +5,8 @@ dist
 .env
 coverage
 scratch.log
+/media/
+/problem-data/
+/pdf-cache/
+/contest-data/
+/user-data/
