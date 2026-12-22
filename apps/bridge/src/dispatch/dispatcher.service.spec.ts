@@ -285,6 +285,23 @@ describe('DispatcherService', () => {
     expect(judge.inFlight.get(submission.id)).toBe(1);
   });
 
+  it('gives no work to a judge disabled during its handshake', async () => {
+    const read = entry();
+    let open: () => void = () => undefined;
+    resumeGates.set(read.id, new Promise((resolve) => (open = resolve)));
+    const judge = new Target('j1');
+    const resuming = dispatcher.resume(judge, [
+      { ref: { submissionId: read.id, generation: 1 }, lastSeqSent: 1 },
+    ]);
+    await dispatcher.setDisabled('j1', true);
+    open();
+    await resuming;
+    judge.winding.clear();
+    await dispatcher.register(judge);
+    await queue(entry());
+    expect(judge.assigned).toEqual([]);
+  });
+
   it('voids a run resumed by a session still in its handshake when its row is rejudged: the Abort follows the Welcome and the new generation takes a spare slot', async () => {
     // three slots: the other resumed run is live, the voided one winds down, a rejudge never takes the last opening slot
     const judge = await online(new Target('j1', 3));
