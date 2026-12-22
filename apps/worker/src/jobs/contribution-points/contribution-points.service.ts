@@ -17,11 +17,16 @@ export class ContributionPointsService {
 
   async recompute(userId: string): Promise<void> {
     await clearContributionPointsPending(this.redis, userId);
-    await runCoalesced(this.redis, `effects:contribution:${userId}`, async () =>
-      this.repository.setPoints(
-        userId,
-        contributionPoints(await this.repository.totals(userId)),
-      ),
+    const isDone = await runCoalesced(
+      this.redis,
+      `effects:contribution:${userId}`,
+      async () =>
+        this.repository.setPoints(
+          userId,
+          contributionPoints(await this.repository.totals(userId)),
+        ),
     );
+    // The other owner may be a stopped worker, and no sweep recomputes these points.
+    if (!isDone) throw new Error('another worker holds this recompute');
   }
 }

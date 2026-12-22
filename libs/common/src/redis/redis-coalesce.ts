@@ -9,13 +9,13 @@ import {
 
 const logger = new Logger('RedisCoalesce');
 
-/** How long a crashed owner keeps the key; a live owner extends the lock and the pending mark every third of this while `work` runs, so no recompute length lets a second owner in. Its pending mark expires with it (the effects sweep catches up). */
+/** How long a crashed owner keeps the key; a live owner extends the lock and the pending mark every third of this while `work` runs, so no recompute length lets a second owner in. Its pending mark expires with it. */
 export const COALESCE_TTL_SECONDS = 60;
 
 /**
  * Runs `work` for `key` so it never runs twice at once, across processes, and always runs once more after the last call: a caller marks the key dirty, then either becomes the owner, which reruns `work` until nobody marked it again, or leaves the work to the current owner and returns.
  * Recomputes are reads followed by `$set`; without this, two interleaved recomputes could write the older result last. Bursts collapse: 100 graded submissions on one problem cost a few stats recomputes, not 100. While marks keep arriving the owner keeps looping, so its caller (a queue job) stays busy; that is a hot key, not a hang.
- * Resolves false when the work was left to another owner: a caller that must know its change was applied (a due stamp it clears) keeps its stamp then, since that owner may still die.
+ * Resolves false when the work was left to another owner, which may still die with the mark: a caller whose work nothing else repeats must try again after `COALESCE_TTL_SECONDS`.
  */
 export async function runCoalesced(
   redis: Redis,
