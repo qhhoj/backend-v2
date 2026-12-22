@@ -55,7 +55,6 @@ export PROBLEM_DATA_ROOT=$RUN/problem-data
 export PDF_CACHE_ROOT=$RUN/pdf
 export CONTEST_DATA_ROOT=$RUN/contest-data
 export USER_DATA_ROOT=$RUN/user-data
-export E2E_PORT=$PORT_PREVIEW
 export E2E_REAL_API=http://127.0.0.1:$PORT_API
 export E2E_ADMIN_PASSWORD=$(openssl rand -hex 12)
 export E2E_USER_PASSWORD=$(openssl rand -hex 12)
@@ -97,4 +96,5 @@ start preview "$RUN/preview.log" env API_ORIGIN="$E2E_REAL_API" node node_module
 wait_for preview curl -sf "http://127.0.0.1:$PORT_PREVIEW/api/internal/problems/meta"
 
 echo "RUN=$RUN"
-echo "stack is up (judge: $STACK_JUDGE); run: source $RUN/env && (cd $FRONTEND && npx playwright test --project=real-backend --workers=1)"
+echo "stack is up (judge: $STACK_JUDGE): http://127.0.0.1:$PORT_PREVIEW"
+echo "sign in as e2e_admin or e2e_user; their passwords are in $RUN/env"
