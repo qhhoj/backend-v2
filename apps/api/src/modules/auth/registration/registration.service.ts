@@ -253,7 +253,8 @@ export class RegistrationService {
     }
   }
 
-  /** Single-use: the key is consumed atomically, and only unexpired keys issued at the user's current credential epoch match. Activation proves the mailbox, not a password chosen before it: such a password is voided in the activating write (`UsersRepository.activate`), and the owner is mailed a reset link to set one (`passwordResetSent`; `passwordVoided` is true whenever the password was voided, mail or not; a mail that fails is logged, and the owner can ask for a link with the reset form). */
+  /** Activation proves the mailbox, not a password chosen before it: that one is voided and the owner is mailed a reset
+   *  link. A failed mail is only logged: the reset form sends another. */
   async activate(key: string): Promise<ActivationResponse> {
     const record = await this.activationKeys
       .findOneAndDelete({

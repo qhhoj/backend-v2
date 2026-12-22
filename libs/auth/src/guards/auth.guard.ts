@@ -108,9 +108,8 @@ export class AuthGuard implements CanActivate {
     return true;
   }
 
-  /**
-   * A `@ServiceOnly()` route takes an integration client and no user credential. A session cookie or a non-`qhi_` bearer is a user (403, even a valid one: a user is never turned into a client); no credential, or a key that is malformed, unknown, revoked or expired, is 401. CSRF and the origin check do not apply: the scheme carries no cookie. The key is looked up on every request, so a revocation is immediate.
-   */
+  /** A user credential is 403 even when valid: a user is never turned into a client. No CSRF or origin check, as the
+   *  key is not a cookie. */
   private async authenticateServiceClient(
     request: FastifyRequest,
     readRouteMetadata: RouteMetadataReader,
@@ -144,9 +143,8 @@ export class AuthGuard implements CanActivate {
     return true;
   }
 
-  /**
-   * Failed lookups are counted per address: the key is 256 bits, so this is about load, not guessing. Over the limit (20 in 10 minutes) the answer is 429 before the database is asked, for valid keys from that address too: whoever sends 20 junk keys locks out every client sharing its address for the window. Behind a proxy `request.ip` is the proxy unless `TRUST_PROXY` lists it, which would make that every client, so a deploy behind nginx must set `TRUST_PROXY` (the API warns at boot otherwise).
-   */
+  /** Counted to limit load, not guessing (a key is 256 bits). Clients behind one address share the count, so an API
+   *  behind a proxy needs `TRUST_PROXY`. */
   private async findServiceClient(
     token: string,
     address: string,
