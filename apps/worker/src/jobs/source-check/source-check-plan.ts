@@ -61,6 +61,9 @@ export function compileCheckPlan({
   };
 }
 
+/** What a check row takes from a finished check. */
+export type CheckResult = Pick<SourceCheck, 'status' | 'log' | 'checkedAt'>;
+
 const UNAVAILABLE: Record<
   Exclude<GenerationEnd['kind'], 'done' | 'failed'>,
   string
@@ -72,13 +75,8 @@ const UNAVAILABLE: Record<
 };
 
 /** What a finished run means for the editor: a compile error is the teacher's to fix, anything else is the judges'. */
-export function checkOf(
-  end: GenerationEnd,
-  file: string,
-  now = new Date(),
-): SourceCheck {
-  const check = (status: SourceCheck['status'], log = ''): SourceCheck => ({
-    file,
+export function checkOf(end: GenerationEnd, now = new Date()): CheckResult {
+  const check = (status: SourceCheck['status'], log = ''): CheckResult => ({
     status,
     log: log.slice(0, MAX_LOG_CHARS),
     checkedAt: now,

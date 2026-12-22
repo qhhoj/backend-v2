@@ -10,7 +10,10 @@ import type {
 } from '@libs/database';
 import { problemJobs } from '@libs/problems';
 import type { SourceCheckJob } from '@libs/problems';
-import type { ImportedProblem } from './polygon-import.repository';
+import type {
+  AppliedImport,
+  ImportedProblem,
+} from './polygon-import.repository';
 
 /** The sync setting a checked source belongs to (see `local-edits.ts`). */
 const SETTING_OF_KIND: Record<CheckedSourceKind, SyncedSetting> = {
@@ -18,11 +21,12 @@ const SETTING_OF_KIND: Record<CheckedSourceKind, SyncedSetting> = {
   customGrader: 'grader',
 };
 
-const pending = (file: string): SourceCheck => ({
+const pending = (file: string, dataVersion: number): SourceCheck => ({
   file,
   status: 'pending',
   log: '',
   checkedAt: null,
+  dataVersion,
 });
 
 /** The file a judge compiles alone for `kind`: the checker, or the interactor of an interactive problem. */
@@ -47,11 +51,12 @@ function writtenSources({ data, localEdits }: WrittenSources) {
 /** The compile check state an import writes in its own transaction, so no result of a replaced file outlives the commit: `pending` for each source it wrote, null where it wrote none; a kept source keeps its check. */
 export function importedSourceChecks(
   imported: WrittenSources,
+  dataVersion: number,
 ): Partial<Record<CheckedSourceKind, SourceCheck | null>> {
   return Object.fromEntries(
     writtenSources(imported).map(({ kind, file }) => [
       kind,
-      file && pending(file),
+      file && pending(file, dataVersion),
     ]),
   );
 }
@@ -64,16 +69,17 @@ export class ImportSourceChecks {
     private readonly checks: JobProducer<SourceCheckJob>,
   ) {}
 
-  /** The transaction already marked these checks pending (`importedSourceChecks`); a later upload in the editor wins, because the check job runs only while its file is still the problem's and records only over its own pending check. Never throws: the import stands, and the editor shows the check as pending. */
+  /** The transaction already marked these checks pending (`importedSourceChecks`); a later upload in the editor wins, because the job acts only on the check of its own `dataVersion`. Never throws: the import stands, and the editor shows the check as pending. */
   async checkAfterImport(
-    problemId: string,
+    { problemId, dataVersion }: AppliedImport,
     imported: WrittenSources,
   ): Promise<void> {
     await this.checks.bestEffort(
       `Polygon import of ${problemId}: compile checks not queued`,
       async () => {
         for (const { kind, file } of writtenSources(imported))
-          if (file) await this.checks.add({ problemId, kind, file });
+          if (file)
+            await this.checks.add({ problemId, kind, file, dataVersion });
       },
     );
   }

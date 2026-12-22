@@ -15,4 +15,15 @@ export class SourceCheckProcessor extends JobProcessor<SourceCheckJob, void>(
   run(job: SourceCheckJob): Promise<void> {
     return this.checks.check(job);
   }
+
+  /** Also after an attempt that is retried: the next one records its own result over this. */
+  protected async onFailure(job: SourceCheckJob): Promise<void> {
+    try {
+      await this.checks.recordFailure(job);
+    } catch (recordError) {
+      this.logger.error(
+        `Could not record the failed compile check of problem ${job.problemId}: ${(recordError as Error).message}`,
+      );
+    }
+  }
 }

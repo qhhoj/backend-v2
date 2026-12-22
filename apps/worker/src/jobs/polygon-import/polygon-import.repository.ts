@@ -216,13 +216,17 @@ const unchangedSinceQueued = (
   }),
 });
 
+/** The `dataVersion` a create writes, and the one an update of `target` leaves. */
+const FIRST_DATA_VERSION = 1;
+const versionAfter = (target: ImportTarget): number =>
+  (target?.dataVersion ?? 0) + 1;
+
 /** `$set` paths of the compile checks the import resets (see `importedSourceChecks`). */
-const sourceCheckPaths = (imported: ImportedProblem) =>
+const sourceCheckPaths = (imported: ImportedProblem, dataVersion: number) =>
   Object.fromEntries(
-    Object.entries(importedSourceChecks(imported)).map(([kind, check]) => [
-      `sourceChecks.${kind}`,
-      check,
-    ]),
+    Object.entries(importedSourceChecks(imported, dataVersion)).map(
+      ([kind, check]) => [`sourceChecks.${kind}`, check],
+    ),
   );
 
 /** The code of the other problem is not told: the requester may not be allowed to see it. */
@@ -514,7 +518,7 @@ export class PolygonImportRepository {
       );
     const otherPaths = {
       ...linkChanges(job, synced),
-      ...sourceCheckPaths(imported),
+      ...sourceCheckPaths(imported, versionAfter(target)),
     };
     return this.updateIfDataVersionUnchanged(
       job,
@@ -549,7 +553,7 @@ export class PolygonImportRepository {
     return {
       problemId,
       after: { ...before, ...changes },
-      dataVersion: (target?.dataVersion ?? 0) + 1,
+      dataVersion: versionAfter(target),
     };
   }
 
@@ -571,12 +575,12 @@ export class PolygonImportRepository {
       sourceChecks: {
         customChecker: null,
         customGrader: null,
-        ...importedSourceChecks(imported),
+        ...importedSourceChecks(imported, FIRST_DATA_VERSION),
       },
       code: job.code,
       isFullMarkup: job.isFullMarkup,
       date: new Date(),
-      dataVersion: 1,
+      dataVersion: FIRST_DATA_VERSION,
       polygonLink: job.polygon ? newLink(job, job.polygon, synced) : null,
       ...(await this.createCatalog(job, session)),
       ...(job.organizationId && {
