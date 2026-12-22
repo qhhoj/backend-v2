@@ -8,6 +8,7 @@ import type { TicketEvent } from '@libs/community';
 import { uuidStr } from '@libs/database';
 import type { User } from '@libs/database';
 import type { TicketDetailResponse } from '../src/modules/tickets/core/dto/ticket.response';
+import { TicketsRepository } from '../src/modules/tickets/core/tickets.repository';
 import { clearContributionQueue } from './community-fixtures';
 import { authed, createProblem, seedCatalog } from './problem-fixtures';
 import type { TestSession } from './problem-fixtures';
@@ -117,6 +118,28 @@ describe('ticket updates', () => {
     expect(new Set((await queuedUsers()).map((job) => job.userId))).toEqual(
       new Set([people.creator.id]),
     );
+  });
+
+  it('refuses notes that would overwrite the ones another reader saved meanwhile', async () => {
+    const ticket = await createTicket(api, { creator: people.creator.id });
+    const tickets = api.app.get(TicketsRepository);
+    const update = tickets.update.bind(tickets);
+    const spy = jest
+      .spyOn(tickets, 'update')
+      .mockImplementationOnce(async (...args) => {
+        await api.tickets.updateOne(
+          { _id: ticket._id },
+          { $set: { notes: 'theirs' } },
+        );
+        return update(...args);
+      });
+    await patch('staff', ticket._id, { notes: 'mine' })
+      .expect(409)
+      .expect(errorCode('conflict'));
+    spy.mockRestore();
+    expect((await stored(ticket._id))!.notes).toBe('theirs');
+    await patch('staff', ticket._id, { notes: 'both' }).expect(200);
+    expect((await stored(ticket._id))!.notes).toBe('both');
   });
 
   it('shows the good-contribution timeline only to those who may mark it', async () => {
