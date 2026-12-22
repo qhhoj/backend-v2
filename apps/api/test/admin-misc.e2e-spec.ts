@@ -2018,6 +2018,31 @@ const afterTargetRead = (change: () => PromiseLike<unknown>) => {
       });
     });
 
+    it('names a site config key in its entries, not its value', async () => {
+      const editor = await loginAs(
+        api,
+        (
+          await createUserWith(api, 'configeditor', {
+            permissions: ['judge.change_miscconfig'],
+          })
+        )._id,
+      );
+      await authed(
+        api.http().put('/api/internal/admin/site/config/home_banner'),
+        editor,
+      )
+        .send({ value: 'Welcome back' })
+        .expect(200);
+      const { body } = await feed({ type: 'miscConfig' });
+      expect(body.items).toHaveLength(1);
+      expect(body.items[0]).toMatchObject({
+        object: { label: 'home_banner', deleted: false },
+        changedFields: ['value'],
+      });
+      expect(JSON.stringify(body)).not.toContain('Welcome back');
+      await api.revisions.deleteMany({ entity: 'miscConfig' });
+    });
+
     it('names an organization only to a viewer who may edit every organization', async () => {
       const organization = await createOrganization(api, {
         slug: 'quiet-org',
