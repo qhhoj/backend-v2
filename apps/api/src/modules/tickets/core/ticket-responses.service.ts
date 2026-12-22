@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { UsersRepository } from '@libs/auth';
 import type { Principal } from '@libs/auth';
 import { mergeTimeline } from '@libs/community';
-import { unique } from '@libs/common';
+import { AppError, unique } from '@libs/common';
 import { uuidStr } from '@libs/database';
 import type {
   TicketMessage,
@@ -21,6 +21,7 @@ import { TicketAccess } from './ticket-access';
 import type { TicketAccessView } from './ticket-access';
 import { TicketContextService } from './ticket-context.service';
 import type { TicketSubject } from './ticket-context.service';
+import { TicketsRepository } from './tickets.repository';
 import type { TicketDocument } from './tickets.repository';
 
 type People = Map<string, UserSummaryResponse>;
@@ -35,6 +36,7 @@ const GOOD_MARK_EVENTS: ReadonlySet<TicketTimelineType> = new Set([
 @Injectable()
 export class TicketResponsesService {
   constructor(
+    private readonly tickets: TicketsRepository,
     private readonly users: UsersRepository,
     private readonly context: TicketContextService,
   ) {}
@@ -48,6 +50,22 @@ export class TicketResponsesService {
       this.context.subjects(principal, tickets),
     ]);
     return tickets.map((ticket) => this.item(ticket, people, subjects));
+  }
+
+  /** The ticket as stored now, for the answer to a write. */
+  async freshDetail(
+    principal: Principal,
+    ticketId: string,
+  ): Promise<TicketDetailResponse> {
+    const ticket = await this.tickets.findById(ticketId, {
+      withMessages: true,
+    });
+    if (!ticket) throw new AppError('not_found', 404, 'No such ticket');
+    return this.detail(
+      principal,
+      ticket,
+      await this.context.accessView(ticket),
+    );
   }
 
   async detail(

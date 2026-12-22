@@ -80,14 +80,7 @@ export class TicketUpdatesService {
       );
     await this.recordMove(principal, ticket, changes);
     await this.afterUpdate({ principal, ticket, view, changes });
-    const fresh = (await this.tickets.findById(ticketId, {
-      withMessages: true,
-    }))!;
-    return this.responses.detail(
-      principal,
-      fresh,
-      await this.context.accessView(fresh),
-    );
+    return this.responses.freshDetail(principal, ticketId);
   }
 
   private assertAllowed(
