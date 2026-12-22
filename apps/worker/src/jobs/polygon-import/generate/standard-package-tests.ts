@@ -1,13 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { ZipArchive, ZipError } from '@libs/problems';
 import type { XmlElement } from '@libs/problems';
-import { TestGenerationService } from '../test-generation/test-generation.service';
+import { TestGenerationService } from '../../test-generation/test-generation.service';
 import { buildGenerationPlan } from './polygon-generation-plan';
 import { generationBundle } from './polygon-generation-bundle';
-import { PolygonImportError } from './polygon-import.error';
-import type { PolygonPackage } from './polygon-package';
-import { shown } from './polygon-package';
-import type { PlannedTest, TestPlan } from './polygon-tests';
+import { PolygonImportError } from '../polygon-import.error';
+import type { PolygonPackage } from '../read/polygon-package';
+import { shown } from '../read/polygon-package';
+import type { PlannedTest, TestPlan } from '../read/polygon-tests';
 import { generationError } from './test-generation-failure';
 
 /** Where the generated `tests.zip` of a job waits, beside its package. */

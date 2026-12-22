@@ -36,15 +36,15 @@ import type { LocalEdits, PolygonImportJob } from '@libs/problems';
 import type { ClientSession, Connection, Model } from 'mongoose';
 import { PolygonImportError } from './polygon-import.error';
 import type { ImportFailure } from './import-failure';
-import { importedSourceChecks } from './import-source-checks';
-import type { SyncedValues } from './local-edits';
+import { importedSourceChecks } from './follow-up/import-source-checks';
+import type { SyncedValues } from './read/local-edits';
 import {
   importComment,
   linkChanges,
   linkSummary,
   newLink,
-} from './polygon-link-fields';
-import type { SyncedPackage } from './polygon-link-fields';
+} from './write/polygon-link-fields';
+import type { SyncedPackage } from './write/polygon-link-fields';
 
 export interface ImportedProblem {
   name: string;

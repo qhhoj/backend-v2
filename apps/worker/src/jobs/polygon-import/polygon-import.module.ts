@@ -9,14 +9,14 @@ import {
 } from '@libs/problems';
 import { TestGenerationModule } from '../test-generation/test-generation.module';
 import { ImportQuota } from './import-quota.service';
-import { ImportSourceChecks } from './import-source-checks';
-import { PandocService } from './pandoc.service';
+import { ImportSourceChecks } from './follow-up/import-source-checks';
+import { PandocService } from './read/pandoc.service';
 import { PolygonImportProcessor } from './polygon-import.processor';
 import { PolygonImportRepository } from './polygon-import.repository';
 import { PolygonImportService } from './polygon-import.service';
 import { PolygonSyncRunsRepository } from './polygon-sync-runs.repository';
-import { RunningContestsRepository } from './running-contests.repository';
-import { StandardPackageTests } from './standard-package-tests';
+import { RunningContestsRepository } from './check/running-contests.repository';
+import { StandardPackageTests } from './generate/standard-package-tests';
 
 @Module({
   imports: [

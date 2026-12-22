@@ -1,6 +1,6 @@
 import { parseXml } from '@libs/problems';
-import { buildProblemXml } from '../../../test/polygon-fixtures';
-import type { PolygonFixture } from '../../../test/polygon-fixtures';
+import { buildProblemXml } from '../../../../test/polygon-fixtures';
+import type { PolygonFixture } from '../../../../test/polygon-fixtures';
 import { headerPathsOf, helperHeadersOf } from './polygon-headers';
 
 const oneTest = { tests: [{ input: '1', answer: '1' }] };

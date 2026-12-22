@@ -11,7 +11,7 @@ import { emptyProblemData, newId, toUuid } from '@libs/database';
 import { judgingJobs } from '@libs/judging';
 import { failureOf } from '@libs/common';
 import { ProblemDataFilesService, problemJobs } from '@libs/problems';
-import { PandocService } from '../src/jobs/polygon-import/pandoc.service';
+import { PandocService } from '../src/jobs/polygon-import/read/pandoc.service';
 import mainJobs from './job-contracts/main-jobs.json';
 import problemJobsFixture from './job-contracts/problem-jobs.json';
 import { buildPolygonPackage, properties } from './polygon-fixtures';

@@ -13,7 +13,7 @@ import type { SourceCheckJob } from '@libs/problems';
 import type {
   AppliedImport,
   ImportedProblem,
-} from './polygon-import.repository';
+} from '../polygon-import.repository';
 
 /** The sync setting a checked source belongs to (see `local-edits.ts`). */
 const SETTING_OF_KIND: Record<CheckedSourceKind, SyncedSetting> = {

@@ -9,7 +9,7 @@ import {
   syncJobOf,
 } from '@libs/problems';
 import type { PolygonImportJob } from '@libs/problems';
-import { RunningContestsRepository } from '../polygon-import/running-contests.repository';
+import { RunningContestsRepository } from '../polygon-import/check/running-contests.repository';
 import { PolygonAutoSyncRepository } from './polygon-autosync.repository';
 import type { AutoSyncProblem } from './polygon-autosync.repository';
 

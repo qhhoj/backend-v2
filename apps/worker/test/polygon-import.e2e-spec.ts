@@ -19,7 +19,7 @@ import type { ProblemRescoreJob } from '@libs/judging';
 import { listZipEntries, ProblemDataFilesService } from '@libs/problems';
 import type { PolygonImportJob } from '@libs/problems';
 import { PNG } from '@libs/problems/testing';
-import { PandocService } from '../src/jobs/polygon-import/pandoc.service';
+import { PandocService } from '../src/jobs/polygon-import/read/pandoc.service';
 import { PolygonImportProcessor } from '../src/jobs/polygon-import/polygon-import.processor';
 import { PolygonImportRepository } from '../src/jobs/polygon-import/polygon-import.repository';
 import { seedGraded, seedUser } from './effects-fixtures';

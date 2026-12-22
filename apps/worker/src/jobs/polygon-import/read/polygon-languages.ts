@@ -1,4 +1,4 @@
-import { PolygonImportError } from './polygon-import.error';
+import { PolygonImportError } from '../polygon-import.error';
 import { shown } from './polygon-package';
 
 const CPP_DEFAULT_STANDARD = '17';

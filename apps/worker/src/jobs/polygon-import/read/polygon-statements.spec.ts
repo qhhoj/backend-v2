@@ -4,8 +4,8 @@ import { join } from 'node:path';
 import {
   buildPolygonPackage,
   properties,
-} from '../../../test/polygon-fixtures';
-import { PolygonImportError } from './polygon-import.error';
+} from '../../../../test/polygon-fixtures';
+import { PolygonImportError } from '../polygon-import.error';
 import { PolygonPackage } from './polygon-package';
 import {
   buildDescription,

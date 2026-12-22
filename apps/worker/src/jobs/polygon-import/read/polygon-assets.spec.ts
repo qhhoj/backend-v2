@@ -4,9 +4,9 @@ import {
   emptyProblemData,
 } from '@libs/database';
 import { compileInitYaml } from '@libs/problems';
-import { buildProblemXml } from '../../../test/polygon-fixtures';
+import { buildProblemXml } from '../../../../test/polygon-fixtures';
 import { parseAssets } from './polygon-assets';
-import { PolygonImportError } from './polygon-import.error';
+import { PolygonImportError } from '../polygon-import.error';
 import { parseXml } from '@libs/problems';
 
 const assets = (fixture: Parameters<typeof buildProblemXml>[0]) =>

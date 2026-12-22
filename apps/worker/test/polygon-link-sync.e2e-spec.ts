@@ -30,14 +30,14 @@ import type {
 } from '@libs/problems';
 import { FakePolygon } from '@libs/problems/testing';
 import { ImportQuota } from '../src/jobs/polygon-import/import-quota.service';
-import { PandocService } from '../src/jobs/polygon-import/pandoc.service';
+import { PandocService } from '../src/jobs/polygon-import/read/pandoc.service';
 import { PolygonImportError } from '../src/jobs/polygon-import/polygon-import.error';
 import { PolygonImportProcessor } from '../src/jobs/polygon-import/polygon-import.processor';
 import { PolygonImportService } from '../src/jobs/polygon-import/polygon-import.service';
 import {
   fingerprintsOf,
   sourceHashOf,
-} from '../src/jobs/polygon-import/local-edits';
+} from '../src/jobs/polygon-import/read/local-edits';
 import { ProblemPurgeService } from '../src/jobs/problem-purge/problem-purge.service';
 import { PolygonAutoSyncService } from '../src/jobs/polygon-autosync/polygon-autosync.service';
 import { seedContest, seedProblem } from './effects-fixtures';

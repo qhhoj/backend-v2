@@ -1,12 +1,12 @@
 import { parseXml } from '@libs/problems';
-import { PolygonImportError } from './polygon-import.error';
+import { PolygonImportError } from '../polygon-import.error';
 import {
   buildGenerationPlan,
   deadlineOf,
   solutionLimitsOf,
 } from './polygon-generation-plan';
-import { languageKeyOf } from './polygon-languages';
-import { planTests } from './polygon-tests';
+import { languageKeyOf } from '../read/polygon-languages';
+import { planTests } from '../read/polygon-tests';
 
 const PLAN_OPTIONS = {
   ignoreZeroPointBatches: false,

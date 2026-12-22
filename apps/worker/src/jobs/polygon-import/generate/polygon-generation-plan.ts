@@ -13,11 +13,11 @@ import {
 } from '@libs/problems';
 import type { XmlElement } from '@libs/problems';
 import { GIB, KIB, MIB, MINUTE_S } from '@libs/common';
-import { PolygonImportError } from './polygon-import.error';
-import { languageKeyOf } from './polygon-languages';
-import { resolveMemberPath, shown } from './polygon-package';
-import { fileIoNamesOf, testNodesOf } from './polygon-tests';
-import type { PlannedTest, TestPlan } from './polygon-tests';
+import { PolygonImportError } from '../polygon-import.error';
+import { languageKeyOf } from '../read/polygon-languages';
+import { resolveMemberPath, shown } from '../read/polygon-package';
+import { fileIoNamesOf, testNodesOf } from '../read/polygon-tests';
+import type { PlannedTest, TestPlan } from '../read/polygon-tests';
 
 /** Generators and the validator: 10 s CPU, 20 s wall, 1 GiB. */
 const AUXILIARY_LIMITS: ProgramLimits = {

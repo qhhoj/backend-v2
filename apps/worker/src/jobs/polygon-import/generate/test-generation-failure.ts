@@ -5,10 +5,10 @@ import type {
   ProgramLimits,
 } from '@libs/judging';
 import { GIB, KIB, MIB, MINUTE_S } from '@libs/common';
-import { waitLimitS } from '../test-generation/test-generation.service';
-import type { GenerationEnd } from '../test-generation/test-generation.service';
-import { PolygonImportError } from './polygon-import.error';
-import { shown } from './polygon-package';
+import { waitLimitS } from '../../test-generation/test-generation.service';
+import type { GenerationEnd } from '../../test-generation/test-generation.service';
+import { PolygonImportError } from '../polygon-import.error';
+import { shown } from '../read/polygon-package';
 
 /** The first lines of a compile log or stderr are enough to find the mistake. */
 const SHOWN_LOG_LINES = 5;

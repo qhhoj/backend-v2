@@ -7,8 +7,8 @@ import { buildZip } from '@libs/problems/testing';
 import {
   buildPolygonPackage,
   properties,
-} from '../../../test/polygon-fixtures';
-import { PolygonImportError } from './polygon-import.error';
+} from '../../../../test/polygon-fixtures';
+import { PolygonImportError } from '../polygon-import.error';
 import {
   PolygonPackage,
   repackTests,

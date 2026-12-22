@@ -1,7 +1,7 @@
 import type { ImportSummary } from '@libs/problems';
-import type { SyncedValues } from './local-edits';
-import type { PolygonAssets } from './polygon-assets';
-import type { TestPlan } from './polygon-tests';
+import type { SyncedValues } from './read/local-edits';
+import type { PolygonAssets } from './read/polygon-assets';
+import type { TestPlan } from './read/polygon-tests';
 
 /**
  * What the setter checks against Polygon after an import: the checker mapping,

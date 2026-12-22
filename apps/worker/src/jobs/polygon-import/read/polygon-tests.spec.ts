@@ -1,7 +1,7 @@
 import { emptyProblemData } from '@libs/database';
 import { compileInitYaml } from '@libs/problems';
-import { buildProblemXml } from '../../../test/polygon-fixtures';
-import { PolygonImportError } from './polygon-import.error';
+import { buildProblemXml } from '../../../../test/polygon-fixtures';
+import { PolygonImportError } from '../polygon-import.error';
 import { formatPathPattern, planTests } from './polygon-tests';
 import type { TestPlan } from './polygon-tests';
 import { parseXml } from '@libs/problems';

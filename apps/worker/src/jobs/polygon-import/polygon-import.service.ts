@@ -54,21 +54,21 @@ import {
   mergeLocalEdits,
   settingsNamedIn,
   sourceHashOf,
-} from './local-edits';
+} from './read/local-edits';
 import type {
   LocalSettings,
   SettingsState,
   SourceHashes,
   SyncedValues,
-} from './local-edits';
+} from './read/local-edits';
 import { ImportTracker } from './import-tracker';
-import { PandocService } from './pandoc.service';
-import { parseAssets } from './polygon-assets';
-import type { PolygonAssets } from './polygon-assets';
-import { helperHeadersOf } from './polygon-headers';
-import type { HelperHeader } from './polygon-headers';
+import { PandocService } from './read/pandoc.service';
+import { parseAssets } from './read/polygon-assets';
+import type { PolygonAssets } from './read/polygon-assets';
+import { helperHeadersOf } from './read/polygon-headers';
+import type { HelperHeader } from './read/polygon-headers';
 import { ImportQuota } from './import-quota.service';
-import { ImportSourceChecks } from './import-source-checks';
+import { ImportSourceChecks } from './follow-up/import-source-checks';
 import { PolygonImportError, SyncDeferredError } from './polygon-import.error';
 import { PolygonImportRepository } from './polygon-import.repository';
 import type {
@@ -85,20 +85,20 @@ import {
   PolygonPackage,
   repackTests,
   TESTS_ARCHIVE,
-} from './polygon-package';
+} from './read/polygon-package';
 import {
   mainSolution,
   parseStatements,
   renderStatement,
   withMainSolution,
-} from './polygon-statements';
-import { planTests } from './polygon-tests';
-import type { PlannedTest, TestPlan } from './polygon-tests';
-import { RunningContestsRepository } from './running-contests.repository';
+} from './read/polygon-statements';
+import { planTests } from './read/polygon-tests';
+import type { PlannedTest, TestPlan } from './read/polygon-tests';
+import { RunningContestsRepository } from './check/running-contests.repository';
 import {
   generatedTestsPathOf,
   StandardPackageTests,
-} from './standard-package-tests';
+} from './generate/standard-package-tests';
 import type { XmlElement } from '@libs/problems';
 
 /** A data file written beside the final one and renamed into place only after the transaction matched. */

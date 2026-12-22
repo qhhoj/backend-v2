@@ -14,7 +14,7 @@ import { importOptionsOf } from '@libs/problems';
 import type { ImportOptions, PolygonImportJob } from '@libs/problems';
 import { renderMarkdown, RenderLimitError, sanitizeSvg } from '@libs/render';
 import type { RenderStyle } from '@libs/render';
-import { PolygonImportError } from './polygon-import.error';
+import { PolygonImportError } from '../polygon-import.error';
 import { resolveMemberPath } from './polygon-package';
 import type { PolygonPackage } from './polygon-package';
 import { childOf, descendant, descendants } from '@libs/problems';

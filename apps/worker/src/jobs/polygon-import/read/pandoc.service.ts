@@ -4,7 +4,7 @@ import { spawn } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PolygonImportError } from './polygon-import.error';
+import { PolygonImportError } from '../polygon-import.error';
 
 /**
  * util-linux `prlimit` is part of the worker image; without it conversion fails

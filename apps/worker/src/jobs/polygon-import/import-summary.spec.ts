@@ -1,8 +1,8 @@
 import { emptyProblemData } from '@libs/database';
 import type { Checker, ProblemTestCase } from '@libs/database';
 import { importSummaryOf } from './import-summary';
-import type { PolygonAssets } from './polygon-assets';
-import type { TestPlan } from './polygon-tests';
+import type { PolygonAssets } from './read/polygon-assets';
+import type { TestPlan } from './read/polygon-tests';
 
 const assets = (overrides: Partial<PolygonAssets> = {}): PolygonAssets => ({
   grader: 'standard',

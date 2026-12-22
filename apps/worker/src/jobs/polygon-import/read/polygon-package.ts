@@ -2,7 +2,7 @@ import { posix } from 'node:path';
 import type { Readable } from 'node:stream';
 import { ZipFile } from 'yazl';
 import { ZipArchive, ZipError } from '@libs/problems';
-import { PolygonImportError } from './polygon-import.error';
+import { PolygonImportError } from '../polygon-import.error';
 import { parseXml, XML_LIMITS, XmlError } from '@libs/problems';
 import type { XmlElement } from '@libs/problems';
 import type { PlannedTest } from './polygon-tests';

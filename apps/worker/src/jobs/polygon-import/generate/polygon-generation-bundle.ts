@@ -4,10 +4,10 @@ import { ARCHIVE_MAX_BYTES } from '@libs/problems';
 import type { GenerationPlan } from '@libs/judging';
 import type { XmlElement } from '@libs/problems';
 import { MIB } from '@libs/common';
-import { headerPathsOf } from './polygon-headers';
-import { PolygonImportError } from './polygon-import.error';
-import { repackMembers, shown } from './polygon-package';
-import type { PolygonPackage, RepackMember } from './polygon-package';
+import { headerPathsOf } from '../read/polygon-headers';
+import { PolygonImportError } from '../polygon-import.error';
+import { repackMembers, shown } from '../read/polygon-package';
+import type { PolygonPackage, RepackMember } from '../read/polygon-package';
 
 /**
  * Headers are copied into each program's directory, so `#include "testlib.h"`
