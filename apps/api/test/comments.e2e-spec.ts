@@ -442,7 +442,10 @@ describe('comment preview, post blocks, hidden listings, delete, reports, locate
       await report(comment._id, session, { reason: 'abuse' })
         .expect(409)
         .expect(errorCode('conflict'));
-      await report(comment._id, second, { reason: 'offTopic' }).expect(204);
+      await report(comment._id, second, {
+        reason: 'offTopic',
+        note: null,
+      }).expect(204);
 
       await authed(
         api.http().get('/api/internal/comments/reports'),
@@ -455,6 +458,7 @@ describe('comment preview, post blocks, hidden listings, delete, reports, locate
         page: { type: 'blog', key: page._id },
         reporterCount: 2,
       });
+      expect(item?.reports.map((entry) => entry.note)).toEqual(['ads', '']);
       expect(item?.reports[0]).toMatchObject({
         reporter: { id: reporter._id },
         reason: 'spam',
