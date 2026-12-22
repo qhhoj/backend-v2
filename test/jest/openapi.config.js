@@ -16,8 +16,8 @@ module.exports = {
   },
   testRegex: '.*\\.openapi-spec\\.ts$',
   transform: {
-    '^.+\\.js$': shared.transform['^.+\\.(t|j)s$'],
-    '^.+\\.ts$': [
+    // One entry for our files and the ESM packages: ts-jest applies the options of its first entry to every entry.
+    '\\.ts$|/node_modules/.+\\.js$': [
       'ts-jest',
       {
         tsconfig: 'tsconfig.openapi.json',
