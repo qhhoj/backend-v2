@@ -147,14 +147,17 @@ const shiftHeaders = (html: string) =>
     (_match, slash: string, level: string) =>
       `<${slash}h${Math.min(Number(level) + 2, MAX_HEADER_LEVEL)}>`,
   );
-/** Legacy `add_table_class`/`end_table_class`: a string replace, so raw-HTML tables are wrapped too. */
-const wrapTables = (html: string) =>
-  html
-    .replaceAll(
-      '<table>',
-      '<div class="h-scrollable-table"><table class="table">',
-    )
-    .replaceAll('</table>', '</table></div>');
+/** A bare `<table>`, raw HTML included, gets the scroll wrapper; its own `</table>` closes the wrapper. */
+const wrapTables = (html: string) => {
+  const isWrapped: boolean[] = [];
+  return html.replace(/<table>|<table(?=[\s/])|<\/table>/g, (tag) => {
+    if (tag === '</table>') return isWrapped.pop() ? `${tag}</div>` : tag;
+    isWrapped.push(tag === '<table>');
+    return tag === '<table>'
+      ? '<div class="h-scrollable-table"><table class="table">'
+      : tag;
+  });
+};
 
 function createMarkdown({
   allowsHtml,

@@ -179,6 +179,22 @@ describe('renderMarkdown', () => {
       expectLinear((count) => full('- $$ a\n'.repeat(count)), 2_000);
     });
   });
+  it('closes a table wrapper only for the tables it wrapped', () => {
+    expect(
+      full(
+        '<div class="note">\n<table border="1"><tr><td>1</td></tr></table>\nafter\n</div>',
+      ),
+    ).toBe(
+      '<div class="note">\n<table border="1"><tr><td>1</td></tr></table>\nafter\n</div>',
+    );
+    expect(
+      full(
+        '<table><tr><td><table border="1"><tr><td>1</td></tr></table></td></tr></table>',
+      ),
+    ).toBe(
+      '<div class="h-scrollable-table"><table class="table"><tr><td><table border="1"><tr><td>1</td></tr></table></td></tr></table></div>',
+    );
+  });
   it('renders spoilers as spoiler blockquotes', () => {
     expect(full('>! hidden\n>! more\n\n> quote')).toBe(
       '<blockquote class="spoiler">\n<p>hidden\nmore</p>\n</blockquote>\n<blockquote>\n<p>quote</p>\n</blockquote>\n',

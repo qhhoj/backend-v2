@@ -42,14 +42,6 @@ export function formatKilobytes(kilobytes: number): string {
   return `${Math.round(value)}${UNITS[unit]}`;
 }
 
-/** Legacy `clean_markdown_table`: the scrollable wrapper is for screens. */
-const unwrapTables = (html: string) =>
-  html
-    .replaceAll(
-      '<div class="h-scrollable-table"><table class="table">',
-      '<table class="table">',
-    )
-    .replaceAll('</table></div>', '</table>');
 /** Chromium loads media straight from the shared volume (no network from a PDF render): `src` and `<link href>` take the file path, in double-quoted, single-quoted and unquoted form. An anchor would be a dead link naming the server's directory, so it gets the site URL instead. `//host` links become https like legacy. */
 const absolutify = (
   html: string,
@@ -122,7 +114,7 @@ export function buildPdfHtml(input: PdfTemplateInput): string {
 <div class="problem-info-entry"><b>Memory limit:</b> ${formatKilobytes(input.memoryLimit)}${limitRows(input.languageLimits, (limit) => formatKilobytes(limit.memoryLimit))}</div>
 </div>
 <hr>
-<div class="content-description printing">${absolutify(unwrapTables(input.descriptionHtml), input)}</div>
+<div class="content-description printing">${absolutify(input.descriptionHtml, input)}</div>
 ${materials}
 </body></html>`;
 }
