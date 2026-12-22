@@ -48,4 +48,7 @@ describe('isInsideReal', () => {
 
   it('refuses a sibling whose name starts with the root name', () =>
     expect(isInsideReal(root, `${root}2/f`)).toBe(false));
+
+  it('tells apart folders right under / that do not exist yet', () =>
+    expect(isInsideReal('/qhhoj-missing', '/qhhoj-absent')).toBe(false));
 });
