@@ -69,10 +69,6 @@ export class UserStreamsService implements EventChannel {
     }
   }
 
-  openCounts() {
-    return { userStreams: this.open };
-  }
-
   deliver(raw: string): void {
     const event = parseNotificationEvent(raw);
     if (!event) return;

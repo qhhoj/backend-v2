@@ -104,15 +104,6 @@ export class TicketStreamsService implements EventChannel {
     }
   }
 
-  openCounts() {
-    return {
-      tickets: [...this.byTicket.values()].reduce(
-        (sum, set) => sum + set.size,
-        this.feed.size,
-      ),
-    };
-  }
-
   deliver(raw: string): void {
     const event = parseTicketEvent(raw);
     if (!event) return;

@@ -180,10 +180,6 @@ export class SubmissionStreamsService implements EventChannel, OnModuleInit {
     }
   }
 
-  openCounts() {
-    return { submissions: this.bySubmission.size, feed: this.feed.size };
-  }
-
   /** One frame per event, written to every matching stream: viewers of the submission get every event (progress only with `caseEvents`); the feed gets ids and status of what the anonymous submission list shows (public, non-organisation-private problems, no contest whose list is hidden), without progress. */
   deliver(raw: string): void {
     const event = parseSubmissionEvent(raw);

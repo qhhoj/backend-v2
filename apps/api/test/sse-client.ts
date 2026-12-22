@@ -7,7 +7,7 @@ import { TicketStreamsService } from '../src/modules/tickets/streams/ticket-stre
 import { UserStreamsService } from '../src/modules/notifications/streams/user-streams.service';
 import type { ApiTest } from './setup';
 
-/** Open stream counts of the hub and both channels, and whether Redis confirmed the subscription. */
+/** Open stream counts of the hub and every channel, and whether Redis confirmed the subscription. */
 export const streamsOf = ({ app }: ApiTest) => {
   const hub = app.get(EventStreamHubService);
   const submissions = app.get(SubmissionStreamsService);
@@ -17,10 +17,14 @@ export const streamsOf = ({ app }: ApiTest) => {
   return {
     openCounts: () => ({
       ...hub.openCounts(),
-      ...submissions.openCounts(),
-      ...contests.openCounts(),
-      ...tickets.openCounts(),
-      ...users.openCounts(),
+      submissions: submissions['bySubmission'].size,
+      feed: submissions['feed'].size,
+      contests: contests['open'],
+      tickets: [...tickets['byTicket'].values()].reduce(
+        (sum, set) => sum + set.size,
+        tickets['feed'].size,
+      ),
+      userStreams: users['open'],
     }),
     isSubscribed: () => hub.isSubscribed(),
     onModuleDestroy: () => hub.onModuleDestroy(),

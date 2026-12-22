@@ -75,10 +75,6 @@ export class ContestStreamsService implements EventChannel {
     }
   }
 
-  openCounts() {
-    return { contests: this.open };
-  }
-
   deliver(raw: string): void {
     const event = parseContestEvent(raw);
     if (!event) return;
