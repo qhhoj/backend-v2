@@ -8,7 +8,7 @@ import { REDIS } from '@libs/common';
 import { waitUntil } from '@libs/common/testing';
 import { newId, PolygonSyncRun, uuidStr } from '@libs/database';
 import type { PolygonLink } from '@libs/database';
-import { syncJobId, problemJobs } from '@libs/problems';
+import { PolygonClient, syncJobId, problemJobs } from '@libs/problems';
 import type { PolygonImportJob } from '@libs/problems';
 import { buildZip, FakePolygon } from '@libs/problems/testing';
 import {
@@ -325,9 +325,34 @@ describe('Polygon routes', () => {
       sharedProblems().reply('problem.package', {
         zip: packageRecording(undefined),
       });
-      await resolve(SUM_LINK)
-        .expect(404)
-        .expect(errorCode('polygon_link_refused'));
+      for (let check = 0; check < 2; check += 1)
+        await resolve(SUM_LINK)
+          .expect(404)
+          .expect(errorCode('polygon_link_refused'));
+      expect(polygon.callsOf('problem.package')).toHaveLength(1);
+      const secondsKept = await redis.ttl('polygon:link-token:1');
+      expect(secondsKept).toBeGreaterThan(0);
+      expect(secondsKept).toBeLessThanOrEqual(600);
+    });
+
+    it('leaves the lock of a later check alone when its own has expired', async () => {
+      const lock = 'polygon:link-token-check:1';
+      sharedProblems();
+      const client = api.app.get(PolygonClient);
+      const download = client.downloadPackage.bind(client);
+      const slow = jest
+        .spyOn(client, 'downloadPackage')
+        .mockImplementationOnce(async (...args) => {
+          await redis.set(lock, 'later-check', 'EX', 60);
+          return download(...args);
+        });
+      try {
+        await resolve(SUM_LINK).expect(200);
+        expect(await redis.get(lock)).toBe('later-check');
+      } finally {
+        slow.mockRestore();
+        await redis.del(lock);
+      }
     });
 
     it('says the package cannot be downloaded, not that Polygon is unreachable, when Polygon answers the download with an HTTP error', async () => {

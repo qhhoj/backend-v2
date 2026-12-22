@@ -44,7 +44,12 @@ export * from './text/csv';
 export * from './text/clip-bytes';
 export * from './log-levels';
 export * from './data-export-state';
-export { withRedisLock } from './redis/redis-lock';
+export {
+  newLockToken,
+  releaseLock,
+  tryLock,
+  withRedisLock,
+} from './redis/redis-lock';
 export * from './redis/redis-coalesce';
 export * from './collections/unique';
 export * from './collections/chunked';
