@@ -24,6 +24,7 @@ import {
 import type { AuthContext } from '@libs/auth';
 import { ENV, MINUTE_S } from '@libs/common';
 import type { ApiConfig } from '@libs/common';
+import { ImpersonationService } from '../impersonation/impersonation.service';
 import { AuthService } from './auth.service';
 import {
   FAILURE_IP_LIMIT,
@@ -44,6 +45,7 @@ export class AuthController {
     private readonly auth: AuthService,
     private readonly sessionResponses: SessionResponses,
     private readonly sessions: SessionService,
+    private readonly impersonation: ImpersonationService,
     @Inject(ENV) private readonly env: ApiConfig,
   ) {}
 
@@ -101,6 +103,7 @@ export class AuthController {
     @CurrentAuth() auth: AuthContext,
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<void> {
+    await this.impersonation.recordEnd(auth);
     if (auth.sessionId) await this.sessions.destroy(auth.sessionId);
     clearSessionCookie(reply, this.env);
   }

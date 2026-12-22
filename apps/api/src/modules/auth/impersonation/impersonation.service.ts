@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { isActiveSuperuser, UsersRepository } from '@libs/auth';
 import type { AuthContext } from '@libs/auth';
 import { AppError } from '@libs/common';
+import { RevisionsRepository } from '../../shared/revisions.repository';
 import { AuthService } from '../core/auth.service';
 
 @Injectable()
@@ -11,6 +12,7 @@ export class ImpersonationService {
   constructor(
     private readonly users: UsersRepository,
     private readonly auth: AuthService,
+    private readonly revisions: RevisionsRepository,
   ) {}
 
   /** Replaces the superuser's session with one for `targetId`; the target's lastLogin is not touched. The new session carries the epoch the superuser's session was checked at, so a later revocation by the superuser ends it. */
@@ -24,6 +26,7 @@ export class ImpersonationService {
       throw new AppError('not_found', 404, 'User not found');
     if (target.isSuperuser)
       throw new AppError('forbidden', 403, 'Cannot impersonate a superuser');
+    await this.record('impersonate_start', auth.user._id, target._id);
     const opened = await this.auth.openSession(
       target,
       {
@@ -53,6 +56,7 @@ export class ImpersonationService {
         401,
         'Impersonator is no longer authorized',
       );
+    await this.recordEnd(auth);
     const opened = await this.auth.openSession(
       impersonator,
       {
@@ -66,5 +70,30 @@ export class ImpersonationService {
       `Impersonation stopped: ${impersonator._id} as ${auth.user._id}`,
     );
     return opened;
+  }
+
+  /** Nothing is recorded for a session that is not an impersonation. */
+  async recordEnd({ session, user }: AuthContext): Promise<void> {
+    if (session?.impersonatorId)
+      await this.record('impersonate_stop', session.impersonatorId, user._id);
+  }
+
+  /** Written before the session changes: nobody acts as a user without an audit row. */
+  private record(
+    action: 'impersonate_start' | 'impersonate_stop',
+    impersonatorId: string,
+    targetId: string,
+  ): Promise<void> {
+    return this.revisions.append({
+      entity: 'user',
+      entityId: targetId,
+      action,
+      userId: impersonatorId,
+      changes: {},
+      comment:
+        action === 'impersonate_start'
+          ? 'Impersonation started'
+          : 'Impersonation ended',
+    });
   }
 }
