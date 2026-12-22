@@ -29,6 +29,9 @@ import { ContestResultsRepository } from './contest-results.repository';
 import type { ScoringContest } from './contest-results.repository';
 import { SubmissionEffectsRepository } from './submission-effects.repository';
 
+/** Users recomputed at once. */
+const USER_PARALLELISM = 8;
+
 /** The only place a user's points, a problem's stats or a contest participation's results are recomputed (graded jobs, the sweep, rescores). Each recompute reads Mongo and `$set`s, serialised per key across processes. */
 @Injectable()
 export class SubmissionEffectsService {
@@ -169,6 +172,15 @@ export class SubmissionEffectsService {
           previous.organizations,
         );
     });
+  }
+
+  async recomputeUsers(userIds: readonly string[]): Promise<void> {
+    for (let start = 0; start < userIds.length; start += USER_PARALLELISM)
+      await Promise.all(
+        userIds
+          .slice(start, start + USER_PARALLELISM)
+          .map((userId) => this.recomputeUser(userId)),
+      );
   }
 
   recomputeProblem(problemId: string): Promise<boolean> {
