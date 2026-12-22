@@ -87,6 +87,8 @@ export class ShareTakedown {
   @Prop({ type: Date, required: true }) at!: Date;
   @Prop({ type: UUID, default: null }) by!: string | null;
   @Prop({ default: '', maxlength: 500 }) reason!: string;
+  /** The link's own expiry, given back on restore. */
+  @Prop({ type: Date, default: null }) expiresAt?: Date | null;
 }
 export const ShareTakedownSchema = SchemaFactory.createForClass(ShareTakedown);
 
@@ -102,7 +104,7 @@ export class Share {
   language!: ShareLanguage;
   /** Loaded only by the reads that show it. */
   @Prop({ type: String, default: '', select: false }) source!: string;
-  /** Removed by the TTL index; null never expires. */
+  /** Removed by the TTL index; null never expires, as while taken down: it stays for staff review. */
   @Prop({ type: Date, default: null }) expiresAt!: Date | null;
   @Prop({ type: ShareTakedownSchema, default: null })
   takenDown!: ShareTakedown | null;
