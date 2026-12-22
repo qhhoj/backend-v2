@@ -72,9 +72,8 @@ export class PackageCacheService {
   async open(code: string, key: string): Promise<FileHandle | null> {
     const path = this.pathOf(code, key);
     await assertRealPathInside(this.root, path);
-    const handle = await open(path, 'r').catch(ignoreMissing(null));
-    if (handle) await this.touch(path);
-    return handle;
+    await this.touch(path);
+    return open(path, 'r').catch(ignoreMissing(null));
   }
 
   /**
