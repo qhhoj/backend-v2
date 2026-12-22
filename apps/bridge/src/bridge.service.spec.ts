@@ -163,6 +163,18 @@ describe('BridgeService', () => {
     await bridge.onModuleDestroy();
   });
 
+  it('still reads the queue when an earlier step fails on every tick, and names that step', async () => {
+    const { bridge, services } = setup();
+    services.submissions.inFlightRuns.mockRejectedValue(new Error('bad row'));
+    await bridge.onApplicationBootstrap();
+    await tick(2);
+    expect(services.dispatch.resyncQueue).toHaveBeenCalledTimes(2);
+    expect(logged).toHaveBeenCalledWith(
+      'Resync step "stranded runs" failed: bad row',
+    );
+    await bridge.onModuleDestroy();
+  });
+
   describe('P/G rows no judge holds', () => {
     const ghost = { id: 'ghost', judgedOn: 'gone', generation: 1 };
     const held = { id: 'held', judgedOn: 'busy', generation: 2 };
