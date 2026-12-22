@@ -10,6 +10,7 @@ import {
   PROGRESS_EVENT_INTERVAL_MS,
   RunsService,
 } from '../src/submissions/runs.service';
+import { RunWritesRepository } from '../src/submissions/run-writes.repository';
 import { SubmissionsRepository } from '../src/submissions/submissions.repository';
 import { seedCatalog, seedProblem, seedSubmission } from './fixtures';
 import type { BridgeCatalog } from './fixtures';
@@ -112,6 +113,46 @@ describe('RunsService (events and graded jobs of a run)', () => {
     );
     const jobs = await bridge.graded.getJobs(['waiting']);
     expect(jobs.map((job) => job.id)).toEqual([`${id}.1`]);
+  });
+
+  it('still tells the submitter how a run ended when the answer to the storing write was lost', async () => {
+    const writes = bridge.module.get(RunWritesRepository);
+    const loseAnswerOnce = (method: 'finishGraded' | 'retry') => {
+      const original = writes[method].bind(writes) as (
+        ...args: unknown[]
+      ) => Promise<never>;
+      jest.spyOn(writes, method).mockImplementationOnce(async (...args) => {
+        await original(...args);
+        throw new Error('connection lost');
+      });
+    };
+    const graded = await newRun();
+    await runs.accepted(graded.key(1));
+    loseAnswerOnce('finishGraded');
+    await expect(runs.final(graded.key(2), final())).rejects.toThrow();
+    expect(await runs.final(graded.key(2), final())).toBe('duplicate');
+
+    const retried = await newRun();
+    await runs.accepted(retried.key(1));
+    loseAnswerOnce('retry');
+    const retry = final({ kind: 'retry', log: 'no data' });
+    await expect(runs.final(retried.key(2), retry)).rejects.toThrow();
+    expect(await runs.final(retried.key(2), retry)).toBe('duplicate');
+
+    await recorder.waitFor(
+      () => eventsOf(graded.id).length >= 2 && eventsOf(retried.id).length >= 2,
+    );
+    expect(typesAndStatuses(graded.id)).toEqual([
+      ['processing', 'P'],
+      ['done', 'D'],
+    ]);
+    expect(typesAndStatuses(retried.id)).toEqual([
+      ['processing', 'P'],
+      ['queued', 'QU'],
+    ]);
+    expect(
+      (await bridge.graded.getJobs(['waiting'])).map((job) => job.id),
+    ).toEqual([`${graded.id}.1`]);
   });
 
   it('publishes queued for a RETRY (a replay of it is a duplicate), and done IE with one graded job for the third', async () => {

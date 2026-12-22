@@ -476,7 +476,7 @@ export class JudgeSession implements DispatchTarget {
     if (outcome !== 'applied' && outcome !== 'duplicate') return;
     remember(this.ended, windingKey(ref));
     await this.services.dispatch.runEnded(this, ref, {
-      retried: isRequeuedByJudge(report) && outcome === 'applied',
+      retried: isRequeuedByJudge(report),
     });
   }
 
