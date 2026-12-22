@@ -402,32 +402,17 @@ export class DispatcherService {
       ?.disconnect({ isForced, reason: 'disconnected by an admin' });
   }
 
-  /** Resync tick: judges that answered RETRY may take those rows again. */
-  async clearRetryBans(): Promise<void> {
-    for (const entry of this.queue.ordered())
-      if (entry.retryBannedJudges.length)
-        this.queue.replace({ ...entry, retryBannedJudges: [] });
-    for (const judge of this.connected()) await this.offerWork(judge);
-  }
-
-  /** Resync tick: a queued entry takes the judge features its problem needs now and its data version (a sync or a data edit may have changed them since the row was read; a new version lifts older refusals); its other fields stay, as some come only from a command. */
-  async refreshRequiredFeatures(rows: QueuedSubmission[]): Promise<void> {
-    const changed = rows.flatMap((row) => {
-      const queued = this.queue.get(row.id);
-      return queued &&
-        (queued.requiredFeatures.join() !== row.requiredFeatures.join() ||
-          queued.dataVersion !== row.dataVersion)
-        ? [
-            {
-              ...queued,
-              requiredFeatures: row.requiredFeatures,
-              dataVersion: row.dataVersion,
-            },
-          ]
-        : [];
-    });
-    if (!changed.length) return;
-    for (const entry of changed) this.queue.replace(entry);
+  /** Resync tick: the queue becomes what Mongo holds now, which also ends RETRY bans; then every
+   * judge is offered work, as a row's backoff may have passed. */
+  async resyncQueue(): Promise<void> {
+    const waiting = [...this.queue.ordered()];
+    const rows = await this.submissions.loadQueued();
+    const stored = new Set(rows.map((row) => row.id));
+    // an entry queued during the read is newer than the read, so it stays
+    for (const entry of waiting)
+      if (!stored.has(entry.id) && this.queue.get(entry.id) === entry)
+        this.queue.remove(entry.id);
+    await this.enqueue(rows);
     for (const judge of this.connected()) await this.offerWork(judge);
   }
 

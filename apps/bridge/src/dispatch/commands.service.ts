@@ -156,12 +156,7 @@ export class CommandsService {
         const queued = await this.submissions.loadQueued(command.submissionIds);
         // submissions of external problems are not in `queued`: the adapter claims them
         this.external.wake();
-        return this.dispatch.enqueue(
-          queued.map((submission) => ({
-            ...submission,
-            judgeName: command.judgeName ?? submission.judgeName,
-          })),
-        );
+        return this.dispatch.enqueue(queued);
       }
       case 'abort':
         this.dispatch.abort(command.submissionId);
