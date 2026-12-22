@@ -295,6 +295,7 @@ describe('share links', () => {
     const report = (session: TestSession) =>
       authed(api.http().post(at('/reports')), session).send({
         reason: 'contest',
+        note: null,
       });
     await report(reader).expect(204);
     await report(reader).expect(409);
