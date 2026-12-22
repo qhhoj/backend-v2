@@ -242,25 +242,12 @@ function visibleFilter(principal: Principal | null): FilterQuery<Contest> {
   };
 }
 
-/** Whether the viewer may see the board of one contest, by its scoreboard visibility and the viewer's roles. */
-function boardVisible(
+/** Whether the viewer may see the board of one contest by its scoreboard visibility and their roles alone, whatever they took part in. */
+const boardVisible = (
   principal: Principal | null,
   contest: ContestAccessView,
   now: Date,
-): boolean {
-  if (seesEveryContest(principal)) return true;
-  if (
-    principal &&
-    (isEditor(principal, contest) ||
-      contest.viewContestScoreboard.includes(principal.userId))
-  )
-    return true;
-  const { scoreboardVisibility } = contest;
-  if (scoreboardVisibility === 'V') return contest.startTime <= now;
-  if (scoreboardVisibility === 'C' || scoreboardVisibility === 'P')
-    return contest.endTime < now;
-  return false;
-}
+): boolean => canSeeFullScoreboard(principal, contest, now, NO_FACTS);
 
 /** Whether the viewer may read results derived from the board (ranks, performances, ratings): visible to them and not frozen for them. */
 function boardReadable(
@@ -307,7 +294,7 @@ function canSeeOwnScoreboard(
 ): boolean {
   if (canSeeFullScoreboard(principal, contest, now, facts)) return true;
   if (contestPhase(contest, now) === 'upcoming') return false;
-  return showScoreboard(contest, now) || facts.inContest || facts.completedLive;
+  return facts.inContest || facts.completedLive;
 }
 
 /** Legacy `can_see_full_submission_list`: never during a freeze for non-editors (legacy's own comment: the list has no freeze logic). */
@@ -345,9 +332,7 @@ function hidesProblemsBeforeStart(
 ): boolean {
   return (
     contestPhase(contest, now) === 'upcoming' &&
-    !isEditor(principal, contest) &&
-    !canEdit(principal, contest) &&
-    !isTester(principal, contest)
+    !isContestStaff(principal, contest)
   );
 }
 
