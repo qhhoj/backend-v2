@@ -11,11 +11,11 @@ describe('viewerProblemResults', () => {
       problems,
       cells: { p1: { time: 60, points: 100 } },
       submissions: [
-        { problem: 'p1', status: 'D' },
-        { problem: 'p1', status: 'CE' },
-        { problem: 'p1', status: 'IE' },
-        { problem: 'p1', status: 'PD' },
-        { problem: 'p2', status: 'D' },
+        { problem: 'p1', status: 'D', result: null },
+        { problem: 'p1', status: 'CE', result: null },
+        { problem: 'p1', status: 'IE', result: null },
+        { problem: 'p1', status: 'PD', result: null },
+        { problem: 'p2', status: 'D', result: null },
       ],
     });
     expect(results.get('p1')).toEqual({
@@ -39,10 +39,19 @@ describe('viewerProblemResults', () => {
         viewerProblemResults({
           problems,
           cells: {},
-          submissions: [{ problem: 'p2', status }],
+          submissions: [{ problem: 'p2', status, result: null }],
         }).get('p2')!.hasPendingSubmission,
       ).toBe(true),
   );
+
+  it('no longer waits for a pending row an editor rejected', () =>
+    expect(
+      viewerProblemResults({
+        problems,
+        cells: {},
+        submissions: [{ problem: 'p2', status: 'PD', result: 'RJ' }],
+      }).get('p2')!.hasPendingSubmission,
+    ).toBe(false));
 
   it('solves a problem only with a cell worth its full points', () =>
     expect(

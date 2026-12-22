@@ -15,6 +15,7 @@ import {
   SubmissionEventsService,
 } from '@libs/judging';
 import type { SubmissionGradedJob } from '@libs/judging';
+import { ContestsRepository } from '../../contests/core/contests.repository';
 import { ProblemAccess } from '../../problems/core/problem-access';
 import { ProblemsService } from '../../problems/core/problems.service';
 import { RevisionsRepository } from '../../shared/revisions.repository';
@@ -88,6 +89,7 @@ export class SubmissionActionsService {
     private readonly submissions: SubmissionsRepository,
     private readonly problems: ProblemsService,
     private readonly visibility: SubmissionsService,
+    private readonly contests: ContestsRepository,
     private readonly commands: BridgeCommandsService,
     private readonly events: SubmissionEventsService,
     private readonly revisions: RevisionsRepository,
@@ -132,6 +134,8 @@ export class SubmissionActionsService {
     assertProblemLive(problem);
     if (isSubmissionLocked(submission.lockedAfter))
       throw new AppError('conflict', 409, 'The submission is locked');
+    if (submission.status === 'PD' && submission.result === 'RJ')
+      return this.rejudgeRejectedPending(submission);
     if (submission.status === 'PD')
       throw new AppError(
         'conflict',
@@ -149,6 +153,22 @@ export class SubmissionActionsService {
         409,
         'The submission is still queued or being judged',
       );
+    await this.events.publish(
+      submissionEvent(gradedJobOf(submission), 'queued', 'QU'),
+    );
+    await this.commands.judge([id]);
+  }
+
+  /** Back to waiting for its contest's final judging, or judged now when the contest no longer has one. */
+  private async rejudgeRejectedPending(submission: Submission): Promise<void> {
+    const id = uuidStr(submission._id);
+    await this.submissions.restorePending(id);
+    const contest =
+      submission.contest &&
+      (await this.contests.findById(uuidStr(submission.contest)));
+    if (contest && contest.formatName === 'final_submission') return;
+    if (!(await this.submissions.queuePending(id, SUBMISSION_PRIORITY.rejudge)))
+      return;
     await this.events.publish(
       submissionEvent(gradedJobOf(submission), 'queued', 'QU'),
     );
