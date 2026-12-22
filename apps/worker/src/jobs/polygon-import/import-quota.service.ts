@@ -4,7 +4,7 @@ import type { PolygonSyncStep } from '@libs/database';
 import { QuotaLedger, quotaRefusalOf } from '@libs/problems';
 import type { PolygonImportJob } from '@libs/problems';
 import { PolygonImportError } from './polygon-import.error';
-import type { ImportTarget } from './polygon-import.repository';
+import type { ImportTarget } from './polygon-import.types';
 
 /**
  * The organization quota for Polygon imports: the storage check for a

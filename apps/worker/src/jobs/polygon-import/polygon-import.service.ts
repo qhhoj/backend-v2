@@ -78,7 +78,7 @@ import type {
   ImportRun,
   ImportTarget,
   TargetSettings,
-} from './polygon-import.repository';
+} from './polygon-import.types';
 import {
   CHECKER_FILE,
   INTERACTOR_FILE,

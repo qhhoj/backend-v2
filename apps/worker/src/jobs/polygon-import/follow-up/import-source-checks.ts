@@ -10,10 +10,7 @@ import type {
 } from '@libs/database';
 import { problemJobs } from '@libs/problems';
 import type { SourceCheckJob } from '@libs/problems';
-import type {
-  AppliedImport,
-  ImportedProblem,
-} from '../polygon-import.repository';
+import type { AppliedImport, ImportedProblem } from '../polygon-import.types';
 
 /** The sync setting a checked source belongs to (see `local-edits.ts`). */
 const SETTING_OF_KIND: Record<CheckedSourceKind, SyncedSetting> = {

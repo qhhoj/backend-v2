@@ -19,12 +19,7 @@ import {
   User,
   uuidStr,
 } from '@libs/database';
-import type {
-  ImportRunRecord,
-  ProblemData,
-  ProblemTranslation,
-  SyncedSettingFingerprints,
-} from '@libs/database';
+import type { ImportRunRecord } from '@libs/database';
 import {
   chargedOrganization,
   dataChanges,
@@ -32,9 +27,17 @@ import {
   POLYGON_SYNC_PERMISSION,
   ProblemAccess,
 } from '@libs/problems';
-import type { LocalEdits, PolygonImportJob } from '@libs/problems';
+import type { PolygonImportJob } from '@libs/problems';
 import type { ClientSession, Connection, Model } from 'mongoose';
 import { PolygonImportError } from './polygon-import.error';
+import type {
+  AppliedImport,
+  CommittedImport,
+  ImportedProblem,
+  ImportRun,
+  ImportTarget,
+  TargetSettings,
+} from './polygon-import.types';
 import type { ImportFailure } from './import-failure';
 import { importedSourceChecks } from './follow-up/import-source-checks';
 import type { SyncedValues } from './read/local-edits';
@@ -45,73 +48,6 @@ import {
   newLink,
 } from './write/polygon-link-fields';
 import type { SyncedPackage } from './write/polygon-link-fields';
-
-export interface ImportedProblem {
-  name: string;
-  description: string;
-  descriptionHtml: string;
-  translations: ProblemTranslation[];
-  /**
-   * The editorial: null removes it, absent leaves the problem's own untouched
-   * (an update that does not import the tutorial).
-   */
-  solution?: { content: string; contentHtml: string } | null;
-  timeLimit: number;
-  memoryLimit: number;
-  partial: boolean;
-  data: ProblemData;
-  /** The package's own editable settings, recorded on the link (kept local values never are). */
-  settings: SyncedSettingFingerprints;
-  /** A sync's report of the settings it kept and updated; null on other imports. */
-  localEdits: LocalEdits | null;
-}
-
-/**
- * A sync's view of the settings a setter may edit: the problem's values, and
- * what the last import recorded to compare them with.
- */
-export interface TargetSettings {
-  values: SyncedValues;
-  /** The link's record; null on links written before it existed. */
-  imported: SyncedSettingFingerprints | null;
-  /** Fields the revisions since the last import changed; read only when `imported` is null. */
-  revisedFields: string[];
-}
-
-/**
- * What the job found at its start, or null when the problem does not exist yet.
- */
-export type ImportTarget = {
-  dataVersion: number;
-  dataBytes: number;
-  storageOrganizationId: string | null;
-  /** Syncs only: the local settings it may keep (see `TargetSettings`). */
-  settings: TargetSettings | null;
-} | null;
-
-export interface AppliedImport {
-  problemId: string;
-  /**
-   * Data files the previous configuration named. The caller removes those that
-   * the new one does not use.
-   */
-  previousFiles: string[];
-  /** The problem's `dataVersion` after the import; the caller stamps the data directory with it. */
-  dataVersion: number;
-}
-
-/** The queued job's id and when it was queued. */
-export interface ImportRun {
-  id: string;
-  queuedAt: Date;
-}
-
-/** An import that an earlier delivery of the same job committed, with the settings it stored. */
-export interface CommittedImport {
-  applied: AppliedImport;
-  values: SyncedValues;
-  localEdits: LocalEdits | null;
-}
 
 const FULL_MARKUP_PERMISSION: Permission = 'judge.problem_full_markup';
 
