@@ -342,6 +342,34 @@ export function findDollarMath(
   return { tex, isDisplay, end, after: end + markerOf(isDisplay).length };
 }
 
+/**
+ * Block rule that matches nothing: a `$$` that starts a line and closes before a blank line gets its other lines marked
+ * as paragraph continuation (negative indent, as markdown-it's blockquote does), so no block rule reads them.
+ */
+export function displayMathLinesRule(
+  state: MarkdownIt.StateBlock,
+  startLine: number,
+  endLine: number,
+): boolean {
+  if (state.sCount[startLine] - state.blkIndent >= 4) return false;
+  const textOf = (line: number) =>
+    state.src.slice(
+      state.bMarks[line] + state.tShift[line],
+      state.eMarks[line],
+    );
+  if (!textOf(startLine).startsWith(DISPLAY_MARKER)) return false;
+  let from = DISPLAY_MARKER.length;
+  for (let line = startLine; line < endLine; line++) {
+    if (state.isEmpty(line) || state.sCount[line] < state.blkIndent) break;
+    if (indexOfUnescaped(textOf(line), DISPLAY_MARKER, from) !== -1) {
+      state.sCount.fill(-1, startLine + 1, line + 1);
+      break;
+    }
+    from = 0;
+  }
+  return false;
+}
+
 /** Start index of the last backtick run of each length in `src`. */
 function lastBacktickRuns(src: string): Map<number, number> {
   const runs = new Map<number, number>();
