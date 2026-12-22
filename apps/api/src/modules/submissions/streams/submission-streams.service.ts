@@ -107,11 +107,12 @@ export class SubmissionStreamsService implements EventChannel, OnModuleInit {
   }
 
   onModuleInit(): void {
+    const forget = (problemId: string) => {
+      this.feedProblems.delete(problemId);
+    };
+    this.problemEvents.on('publicityChanged', forget);
     // `pointsChanged` also covers the organisation-private flag.
-    for (const name of ['publicityChanged', 'pointsChanged'] as const)
-      this.problemEvents.on(name, (problemId) =>
-        this.feedProblems.delete(problemId),
-      );
+    this.problemEvents.on('pointsChanged', forget);
   }
 
   /**

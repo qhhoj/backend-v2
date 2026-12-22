@@ -1,4 +1,5 @@
 import type { Model } from 'mongoose';
+import type { User, UserActivity, UserSession } from '@libs/database';
 import { ActivityWriterRepository } from './activity-writer.repository';
 import type { ActivityRow } from './activity-row';
 
@@ -22,9 +23,9 @@ describe('ActivityWriterRepository', () => {
     new ActivityWriterRepository(
       {
         insertMany: jest.fn().mockResolvedValue([]),
-      } as unknown as Model<never>,
-      { bulkWrite } as unknown as Model<never>,
-      {} as Model<never>,
+      } as unknown as Model<UserActivity>,
+      { bulkWrite } as unknown as Model<UserSession>,
+      {} as Model<User>,
     );
 
   it('retries the session upsert once when another process created the session first', async () => {
