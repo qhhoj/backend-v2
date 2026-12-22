@@ -22,7 +22,7 @@ export interface UploadedForm extends UploadedFile {
 /** Text fields carry ids and names, never content. */
 const FIELD_MAX_BYTES = 256;
 
-/** A 400 on field `file` with a stable snake_case `code` in `issues` (documented in docs/decisions.md); the English message stays. */
+/** A 400 on field `file` with a stable snake_case `code` in `issues` next to the English message. */
 export const rejectFile = (message: string, code: string) =>
   new ValidationFailedError(message, [{ field: 'file', code, message }]);
 export const tooLarge = (maxBytes: number) =>

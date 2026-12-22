@@ -44,7 +44,7 @@ export interface SeedSummary {
   judge: string;
 }
 
-/** Mailpit from docker-compose.yml, the URL CONTRIBUTING gives for local mail. */
+/** Mailpit from docker-compose.yml. */
 const MAILPIT_SMTP_URL = 'smtp://localhost:1025';
 
 /** The seed writes known passwords: only a throwaway database may get them. */
