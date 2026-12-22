@@ -233,6 +233,20 @@ describe('submission actions', () => {
       expect((await row(id)).status).toBe('D');
     });
 
+    it('leaves a submission no judge has finished yet in its place in the queue', async () => {
+      const waiting = { status: 'QU', result: null, priority: 0 } as const;
+      const id = await seed({ ...waiting, pinnedJudge: 'judge-9' });
+      await post('manager', `${SUBMISSIONS}/${id}/rejudge`)
+        .expect(409)
+        .expect(errorCode('conflict'));
+      expect(await row(id)).toMatchObject({
+        ...waiting,
+        rejudgedDate: null,
+        pinnedJudge: 'judge-9',
+      });
+      expect(await bridgeCommands(api)).toEqual([]);
+    });
+
     it('rejects a finished submission: RJ, no points, cases cleared, graded', async () => {
       const id = await seed({
         points: 100,
@@ -534,6 +548,20 @@ describe('submission actions', () => {
       expect(await counted({ results: ['WA'], force: true })).toBe(1);
       expect((await row(locked)).status).toBe('QU');
       expect((await row(running)).status).toBe('G');
+    });
+
+    it('leaves queued submissions in their place and does not count them', async () => {
+      const waiting = { status: 'QU', result: null, priority: 0 } as const;
+      const queued = await seed(waiting);
+      const finished = await seed();
+      expect(
+        dataOf<{ count: number }>(await bulk('manager', {}).expect(200)).count,
+      ).toBe(1);
+      expect(await row(queued)).toMatchObject({
+        ...waiting,
+        rejudgedDate: null,
+      });
+      expect((await row(finished)).status).toBe('QU');
     });
 
     it('leaves pending final-submission rows to contest judging', async () => {

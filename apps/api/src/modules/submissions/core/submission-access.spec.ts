@@ -459,6 +459,19 @@ describe('submissionActions', () => {
       },
     },
     {
+      label: 'a queued submission can neither be rejudged nor rejected',
+      principal: withPermissions(...EDITOR_PERMISSIONS),
+      facts: actionFacts({ canEditProblem: true, status: 'QU' }),
+      expected: {
+        canAbort: false,
+        canRejudge: false,
+        canReject: false,
+        canLock: false,
+        canOverrideScore: false,
+        canShare: false,
+      },
+    },
+    {
       label:
         'the owner aborts without any permission; rejudge and reject still need theirs despite edit rights',
       principal: viewer({ userId: 'owner' }),

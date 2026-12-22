@@ -57,13 +57,13 @@ describe('mayRunBatch', () => {
 });
 
 describe('rejudgeFilter', () => {
-  it('never resets rows a judge holds or pending final rows, and skips locked rows unless forced', () => {
+  it('resets only rows judging has finished, and skips locked rows unless forced', () => {
     expect(rejudgeFilter({}, {}, NOW)).toEqual({
-      status: { $nin: ['P', 'G', 'PD'] },
+      status: { $nin: ['QU', 'P', 'G', 'PD'] },
       $or: [{ lockedAfter: null }, { lockedAfter: { $gte: NOW } }],
     });
     expect(rejudgeFilter({}, { force: true }, NOW)).toEqual({
-      status: { $nin: ['P', 'G', 'PD'] },
+      status: { $nin: ['QU', 'P', 'G', 'PD'] },
     });
   });
 

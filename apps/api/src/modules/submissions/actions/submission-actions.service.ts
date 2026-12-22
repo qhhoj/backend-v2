@@ -120,7 +120,7 @@ export class SubmissionActionsService {
     await this.commands.publish({ type: 'abort', submissionId: id });
   }
 
-  /** `judge.rejudge_submission` on an editable problem, with no contest scope (legacy checks none); a locked submission or one a judge holds is a conflict. */
+  /** `judge.rejudge_submission` on an editable problem, with no contest scope (legacy checks none); a locked submission or one not judged yet is a conflict. */
   async rejudge(principal: Principal, id: string): Promise<void> {
     const { submission, problem } = await this.visibility.visible(
       principal,
@@ -144,7 +144,11 @@ export class SubmissionActionsService {
         SUBMISSION_PRIORITY.rejudge,
       ))
     )
-      throw new AppError('conflict', 409, 'The submission is being judged');
+      throw new AppError(
+        'conflict',
+        409,
+        'The submission is still queued or being judged',
+      );
     await this.events.publish(
       submissionEvent(gradedJobOf(submission), 'queued', 'QU'),
     );

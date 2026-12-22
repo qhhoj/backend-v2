@@ -41569,7 +41569,7 @@
     },
     "/api/internal/submissions/rejudge": {
       "post": {
-        "description": "Needs `judge.rejudge_submission` plus edit rights on the scope: the contest\nnamed by `contest` (its submissions only), else the problem named by\n`problem`, else `judge.edit_all_problem` for a site-wide batch (403\n`forbidden`). Narrow it with `user`, `ids`, `idFrom`/`idTo`,\n`dateFrom`/`dateTo`, `languages`, `results` and `judgedOn`. Submissions a\njudge currently holds and pending final-submission rows are skipped, and\nlocked ones unless `force` is set. More than 10 matches also need\n`judge.rejudge_submission_lot` (403 `forbidden`). With `dryRun` nothing\nchanges: `count`, `allowed` and a `sample` of the newest matches report what\nwould happen. Otherwise the matches are queued at batch priority, the run is\nlogged and `count` is how many were reset. 404 `not_found` for an unknown\ncontest or user or a problem the caller cannot see.",
+        "description": "Needs `judge.rejudge_submission` plus edit rights on the scope: the contest\nnamed by `contest` (its submissions only), else the problem named by\n`problem`, else `judge.edit_all_problem` for a site-wide batch (403\n`forbidden`). Narrow it with `user`, `ids`, `idFrom`/`idTo`,\n`dateFrom`/`dateTo`, `languages`, `results` and `judgedOn`. Submissions\nstill queued or being judged and pending final-submission rows are skipped, and\nlocked ones unless `force` is set. More than 10 matches also need\n`judge.rejudge_submission_lot` (403 `forbidden`). With `dryRun` nothing\nchanges: `count`, `allowed` and a `sample` of the newest matches report what\nwould happen. Otherwise the matches are queued at batch priority, the run is\nlogged and `count` is how many were reset. 404 `not_found` for an unknown\ncontest or user or a problem the caller cannot see.",
         "operationId": "SubmissionBatchController_rejudge",
         "parameters": [],
         "requestBody": {
@@ -41977,7 +41977,7 @@
     },
     "/api/internal/submissions/{id}/rejudge": {
       "post": {
-        "description": "Needs `judge.rejudge_submission` and edit rights on the problem (403\n`forbidden`). Resets the submission and queues it again at rejudge priority.\nResponds 409 `conflict` when the submission is locked after a contest, is a\npending final submission or is being judged, and 409 `problem_deleted` when\nthe problem is deleted. Answers 204.",
+        "description": "Needs `judge.rejudge_submission` and edit rights on the problem (403\n`forbidden`). Resets the submission and queues it again at rejudge priority.\nResponds 409 `conflict` when the submission is locked after a contest, is a\npending final submission or is still queued or being judged, and 409\n`problem_deleted` when the problem is deleted. Answers 204.",
         "operationId": "SubmissionActionsController_rejudge",
         "parameters": [
           {

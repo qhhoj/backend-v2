@@ -1,6 +1,6 @@
 import { hasPermission } from '@libs/auth';
 import type { Principal } from '@libs/auth';
-import { IN_FLIGHT_STATUSES, UNFINISHED_STATUSES } from '@libs/database';
+import { UNFINISHED_STATUSES } from '@libs/database';
 import type {
   CaseStatus,
   Submission,
@@ -288,18 +288,14 @@ export const mayOverrideSubmissionScore = (
 ): boolean =>
   canEditProblem && hasPermission(principal, 'judge.change_submission');
 
-/** Queued, judged or a pending final submission: no manual score may replace what judging will write. */
-export const NOT_OVERRIDABLE_STATUSES: readonly SubmissionStatus[] = [
+/** Judging still has to write these: a rejudge would only cost them their place in the queue. */
+export const UNJUDGED_STATUSES: readonly SubmissionStatus[] = [
   ...UNFINISHED_STATUSES,
   'PD',
 ];
 
-export const isScoreOverridable = (status: SubmissionStatus): boolean =>
-  !NOT_OVERRIDABLE_STATUSES.includes(status);
-
-/** A rejudge is refused for pending final-submission rows and for submissions a judge holds. */
-const isRejudgeableStatus = (status: SubmissionStatus): boolean =>
-  status !== 'PD' && !IN_FLIGHT_STATUSES.includes(status);
+const isJudged = (status: SubmissionStatus): boolean =>
+  !UNJUDGED_STATUSES.includes(status);
 
 /** The share route's synchronous rules (owner only, judged or compile error, text source); the contest and source-visibility refusals come from the route itself. */
 const mayShareSubmission = ({
@@ -331,14 +327,14 @@ export function submissionActions(
     canRejudge:
       mayRejudgeSubmission(principal, facts.canEditProblem) &&
       !isSubmissionLocked(facts.lockedAfter, now) &&
-      isRejudgeableStatus(facts.status),
+      isJudged(facts.status),
     canReject:
       mayRejectSubmission(principal, facts.canEditProblem) &&
       !UNFINISHED_STATUSES.includes(facts.status),
     canLock: mayLockSubmission(principal, facts.canEditProblem),
     canOverrideScore:
       mayOverrideSubmissionScore(principal, facts.canEditProblem) &&
-      isScoreOverridable(facts.status),
+      isJudged(facts.status),
     canShare: mayShareSubmission(facts),
   };
 }
