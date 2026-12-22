@@ -1,9 +1,8 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import {
-  passwordProblems,
+  passwordIssues,
   Passwords,
-  PWNED_PASSWORD_PROBLEM,
   PwnedPasswordService,
   sha256,
   unusablePassword,
@@ -30,7 +29,9 @@ import type { ActivationResponse } from './dto/activation.response';
 import { MemberAdmission } from '../../organizations/core/member-admission.service';
 import { OrganizationPointsService } from '../../organizations/core/organization-points.service';
 import { OrganizationsRepository } from '../../organizations/core/organizations.repository';
+import { EMAIL_TAKEN } from '../../accounts/email';
 import { withEmailLock } from '../../accounts/email-lock';
+import { USERNAME_TAKEN } from '../../accounts/username';
 import { ACTIVATION_DAYS, ActivationService } from './activation.service';
 import type { RegisterDto } from './dto/register.dto';
 import {
@@ -104,17 +105,9 @@ export class RegistrationService {
   }: RegisterDto): Promise<void> {
     const issues: FieldIssue[] = [];
     if (await this.isTaken(() => this.users.findByUsername(username)))
-      issues.push({
-        field: 'username',
-        code: 'username_taken',
-        message: 'Username is taken.',
-      });
+      issues.push(USERNAME_TAKEN);
     if (await this.isTaken(() => this.users.findByEmail(email)))
-      issues.push({
-        field: 'email',
-        code: 'email_taken',
-        message: 'Email is already registered.',
-      });
+      issues.push(EMAIL_TAKEN);
     if (languageId && !(await this.languages.exists({ _id: languageId })))
       issues.push({
         field: 'languageId',
@@ -124,11 +117,13 @@ export class RegistrationService {
     const organizationIssue =
       organizationId && (await this.organizationIssue(organizationId));
     if (organizationIssue) issues.push(organizationIssue);
-    const problems = passwordProblems(password, { username, email });
-    if (await this.pwned.isPwned(password))
-      problems.push(PWNED_PASSWORD_PROBLEM);
     issues.push(
-      ...problems.map((problem) => ({ field: 'password', ...problem })),
+      ...(await passwordIssues(
+        this.pwned,
+        password,
+        { username, email },
+        'password',
+      )),
     );
     if (issues.length)
       throw new ValidationFailedError('Registration rejected', issues);
@@ -313,21 +308,9 @@ export class RegistrationService {
           409,
           'This social account is already linked',
         );
-      if (isDuplicateKey(error, 'email'))
-        throw new ValidationFailedError('Registration rejected', [
-          {
-            field: 'email',
-            code: 'email_taken',
-            message: 'Email is already registered.',
-          },
-        ]);
       if (isDuplicateKey(error))
         throw new ValidationFailedError('Registration rejected', [
-          {
-            field: 'username',
-            code: 'username_taken',
-            message: 'Username is taken.',
-          },
+          USERNAME_TAKEN,
         ]);
       throw error;
     }

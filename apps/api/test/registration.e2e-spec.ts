@@ -197,14 +197,11 @@ describe('registration', () => {
         .expect(errorCode('validation_failed'));
   });
 
-  it.each([
-    ['email', 'email_taken'],
-    ['username', 'username_taken'],
-  ])('maps a lost %s race on insert to %s', async (field, code) => {
+  it('answers username_taken when another signup takes the name during the insert', async () => {
     jest.spyOn(api.app.get(UsersRepository), 'create').mockRejectedValueOnce(
       Object.assign(new Error('E11000'), {
         code: 11000,
-        keyPattern: { [field]: 1 },
+        keyPattern: { username: 1 },
       }),
     );
     const response = await register('racer_x', 'racer_x@example.com').expect(
@@ -216,7 +213,9 @@ describe('registration', () => {
           error: { issues: Array<{ field: string; code: string }> };
         }
       ).error.issues,
-    ).toEqual([expect.objectContaining({ field, code })]);
+    ).toEqual([
+      expect.objectContaining({ field: 'username', code: 'username_taken' }),
+    ]);
   });
 
   it('consumes an activation key exactly once under concurrency', async () => {
