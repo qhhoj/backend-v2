@@ -4,6 +4,7 @@ import type Redis from 'ioredis';
 import { REDIS } from '@libs/common';
 import { MAX_SOURCE_LENGTH } from '@libs/database';
 import type { User } from '@libs/database';
+import { SubmissionsRepository } from '../src/modules/submissions/core/submissions.repository';
 import {
   authed,
   createProblem,
@@ -271,6 +272,36 @@ describe('POST /api/internal/problems/:code/submit', () => {
       await api.submissions.countDocuments({ user: users.alice._id }),
     ).toBe(2);
   });
+
+  it('takes no second submission of a user while a slow first one is still being stored', async () => {
+    const redis = api.app.get<Redis>(REDIS);
+    const repository = api.app.get(SubmissionsRepository);
+    const create = repository.create.bind(repository);
+    let finishStoring!: () => void;
+    const slowStorage = new Promise<void>((resolve) => {
+      finishStoring = resolve;
+    });
+    const storing = jest
+      .spyOn(repository, 'create')
+      .mockImplementationOnce(async (...args) => {
+        // The save starts with most of the lock's time already spent.
+        await redis.expire(`submit-lock:user:${users.alice._id}`, 4);
+        await slowStorage;
+        return create(...args);
+      });
+    try {
+      const first = submit('alice').then((response) => response.status);
+      await new Promise((resolve) => setTimeout(resolve, 5500));
+      const second = await submit('alice');
+      finishStoring();
+      expect(second.status).toBe(409);
+      expect(issueCodeOf(second)).toBe('busy');
+      expect(await first).toBe(201);
+    } finally {
+      finishStoring();
+      storing.mockRestore();
+    }
+  }, 20_000);
 
   it('counts source length in code points, so astral text within the cap is stored', async () => {
     const id = idOf(
