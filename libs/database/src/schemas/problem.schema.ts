@@ -209,17 +209,6 @@ ProblemSchema.index(
     partialFilterExpression: { 'polygonLink.problemId': { $type: 'number' } },
   },
 );
-// `translations[].language` holds en|vi; a text index reads a field named `language` as the per-document
-// text language and rejects `vi`, so the override points at an unused field. No stemming: statements are Vietnamese.
-ProblemSchema.index(
-  { code: 'text', name: 'text', 'translations.name': 'text', source: 'text' },
-  {
-    name: 'problem_text',
-    weights: { code: 10, name: 5 },
-    default_language: 'none',
-    language_override: 'textLanguage',
-  },
-);
 
 /** The problem whose data (code, data version, `init.yml`, tests) judges read for `problem`: its mirror root, else itself. */
 export const judgedProblemIdOf = (
