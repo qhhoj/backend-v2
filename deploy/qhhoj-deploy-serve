@@ -7,7 +7,7 @@
 #                                               names it in full, so the same upload works on a host without this script
 # Anything else (a login, sftp, another command) is refused with exit 1 and logged to syslog (auth, tag qhhoj-deploy-serve).
 # As the forced command it reads SSH_ORIGINAL_COMMAND; as the login shell sshd runs it with `-c <command>`.
-# --staging-only (the staging key's forced command, RUNBOOK "Staging frontend" step 6) allows only
+# --staging-only (the staging key's forced command, RUNBOOK "Staging frontend") allows only
 #   sudo /usr/local/sbin/qhhoj-deploy frontend-staging <version>, sudo ... rollback frontend-staging, and the upload of
 #   frontend-staging-dist-<version>.tar.gz[.sha256]: received in a private directory first, moved into incoming/ by name
 #   (the names travel inside the rsync protocol, not in the command), so the staging key never touches another tarball.

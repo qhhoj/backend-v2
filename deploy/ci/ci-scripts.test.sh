@@ -80,9 +80,9 @@ echo "$RANDOM" >> "$repo/CHANGELOG.md"; git -C "$repo" -c user.email=t@t -c user
 parent="$(git -C "$repo" rev-parse HEAD)"; echo "$RANDOM" >> "$repo/CHANGELOG.md"; git -C "$repo" -c user.email=t@t -c user.name=t -c commit.gpgSign=false commit -qam notes2
 [ "$(gate HEAD)" = "$parent" ] || fail "a changelog-only commit gates on its parent"
 # code-changed.sh: light-only pushes (docs, changesets, deploy scripts) skip the heavy CI jobs
-cc() { (cd "$repo" && CI_LIGHT_PATHS='^(.*[.]md|docs/.*|[.]changeset/.*|deploy/.*)$' CI_HEAVY_PATHS='^deploy/container/' bash "$here/code-changed.sh" "$1"); }
-base="$(git -C "$repo" rev-parse HEAD)"; commit docs/guide.md; commit deploy/RUNBOOK.md; commit .changeset/x.md
-[ "$(cc "$base")" = code=false ] || fail "docs, changeset and deploy-only push is light"
+cc() { (cd "$repo" && CI_LIGHT_PATHS='^(.*[.]md|[.]changeset/.*|deploy/.*)$' CI_HEAVY_PATHS='^deploy/container/' bash "$here/code-changed.sh" "$1"); }
+base="$(git -C "$repo" rev-parse HEAD)"; commit README.md; commit deploy/RUNBOOK.md; commit .changeset/x.md
+[ "$(cc "$base")" = code=false ] || fail "a push of Markdown, changesets and deploy files is light"
 base="$(git -C "$repo" rev-parse HEAD)"; commit deploy/container/smoke.sh
 [ "$(cc "$base")" = code=true ] || fail "deploy/container is heavy (the image)"
 base="$(git -C "$repo" rev-parse HEAD)"; commit README.md; commit apps/api/main.ts

@@ -19,7 +19,7 @@ jobs:
       - id: diff
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-          CI_LIGHT_PATHS: '^(.*[.]md|docs/.*|[.]changeset/.*|deploy/.*)$'
+          CI_LIGHT_PATHS: '^(.*[.]md|[.]changeset/.*|deploy/.*)$'
           CI_HEAVY_PATHS: '^deploy/container/'
         # A version-packages change has no code to test. A docs-only push to main still runs everything: were it green
         # after a failed push, the deploy gate would pass the failure.

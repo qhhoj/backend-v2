@@ -56,7 +56,7 @@ grant_read() { # <user> <tree>...: a read ACL for user on each owner-only tree u
 
 grant_reads() {
   grant_read qhhoj-judge problem-data # the local judge (judge-v2 DEPLOY.md); remote judges read the NFS export
-  grant_read qhhoj-pull problem-data contest-data user-data # the laptop pull (RUNBOOK "Pull copy" step 6)
+  grant_read qhhoj-pull problem-data contest-data user-data # the laptop pull (RUNBOOK "Pull copy")
 }
 
 install_files() {

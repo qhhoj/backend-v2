@@ -1,7 +1,7 @@
 # Install to /etc/containers/systemd/ (rootful podman); the quadlet generator turns it into qhhoj-worker.service.
 # The image tag :current is moved only by qhhoj-deploy.
 [Unit]
-Description=QHHOJ worker (BullMQ jobs, see README)
+Description=QHHOJ worker (BullMQ jobs)
 After=network-online.target mongod.service redis-qhhoj.service
 Wants=network-online.target
 PartOf=qhhoj.target
