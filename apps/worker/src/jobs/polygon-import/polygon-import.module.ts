@@ -24,6 +24,7 @@ import { ImportTargetRepository } from './check/import-target.repository';
 import { RunningContestsRepository } from './check/running-contests.repository';
 import { StandardPackageTests } from './generate/standard-package-tests';
 import { CommittedImportRepository } from './write/committed-import.repository';
+import { DataFilesWriter } from './write/data-files-writer.service';
 import { ImportedProblemRepository } from './write/imported-problem.repository';
 import { NewProblemCatalogRepository } from './write/new-problem-catalog.repository';
 import { ProblemWriter } from './write/problem-writer.service';
@@ -61,6 +62,7 @@ import { ProblemWriter } from './write/problem-writer.service';
     ImportedProblemRepository,
     NewProblemCatalogRepository,
     ProblemWriter,
+    DataFilesWriter,
   ],
 })
 export class PolygonImportModule {}
