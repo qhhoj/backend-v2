@@ -21,6 +21,7 @@ import {
   uuidStr,
   findPage,
 } from '@libs/database';
+import { JUDGEABLE_PENDING } from '@libs/judging';
 import { VIRTUAL_JOIN_ATTEMPTS } from './rate-limits';
 import type { UserSummaryResponse } from '../../shared/dto/user-summary.response';
 import type { OwnSubmission } from './viewer-problem-results';
@@ -98,7 +99,7 @@ export class ParticipationsRepository {
       : 0;
   }
 
-  /** The participation's pending (`PD`) submissions to the problem: `{participation, problem}` index, then an `_id` count. */
+  /** The participation's submissions to the problem that wait for final judging: `{participation, problem}` index, then an `_id` count. */
   async countPending(
     participationId: string,
     problemId: string,
@@ -108,12 +109,12 @@ export class ParticipationsRepository {
       .exec();
     return ids.length
       ? this.submissions
-          .countDocuments({ _id: { $in: ids }, status: 'PD' })
+          .countDocuments({ _id: { $in: ids }, ...JUDGEABLE_PENDING })
           .exec()
       : 0;
   }
 
-  /** Every submission of the participation with its problem and status: `{participation, problem}` index, then `_id` reads of only those submissions. */
+  /** Every submission of the participation with its problem, status and result: `{participation, problem}` index, then `_id` reads of only those submissions. */
   async submissionStatusesOf(
     participationId: string,
   ): Promise<OwnSubmission[]> {
@@ -126,12 +127,16 @@ export class ParticipationsRepository {
       rows.map((row) => [uuidStr(row._id), uuidStr(row.problem)]),
     );
     const statuses = await this.submissions
-      .find({ _id: { $in: rows.map((row) => row._id) } }, { status: 1 })
+      .find(
+        { _id: { $in: rows.map((row) => row._id) } },
+        { status: 1, result: 1 },
+      )
       .lean()
       .exec();
     return statuses.map((row) => ({
       problem: problemOf.get(uuidStr(row._id))!,
       status: row.status,
+      result: row.result,
     }));
   }
 

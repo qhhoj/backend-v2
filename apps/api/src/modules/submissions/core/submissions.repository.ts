@@ -247,6 +247,16 @@ export class SubmissionsRepository {
     return modifiedCount > 0;
   }
 
+  /** A rejected row that was waiting for final judging waits for it again. */
+  async restorePending(id: string): Promise<void> {
+    await this.submissions
+      .updateOne(
+        { _id: id, status: 'PD', result: 'RJ' },
+        { $set: { result: null, points: null } },
+      )
+      .exec();
+  }
+
   /** Legacy `Submission.reject`, once judging is over: result RJ, no points, cases cleared. */
   async reject(id: string): Promise<boolean> {
     const { matchedCount } = await this.submissions

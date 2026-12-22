@@ -4,18 +4,13 @@ import {
   UNCOUNTED_ATTEMPT_STATUSES,
   UNFINISHED_STATUSES,
 } from '@libs/database';
-import type { SubmissionStatus } from '@libs/database';
+import type { SubmissionResult, SubmissionStatus } from '@libs/database';
 import type { ContestProblemViewerResultResponse } from './dto/contest-detail.response';
-
-/** Still waiting for a verdict: queued, judging, or held for final judging (FSO). */
-const AWAITING_VERDICT_STATUSES: readonly SubmissionStatus[] = [
-  ...UNFINISHED_STATUSES,
-  'PD',
-];
 
 export interface OwnSubmission {
   problem: string;
   status: SubmissionStatus;
+  result: SubmissionResult | null;
 }
 
 export interface ViewerResultInput {
@@ -27,8 +22,9 @@ export interface ViewerResultInput {
 
 const isCountedAttempt = (submission: OwnSubmission) =>
   !UNCOUNTED_ATTEMPT_STATUSES.includes(submission.status);
-const isAwaitingVerdict = (submission: OwnSubmission) =>
-  AWAITING_VERDICT_STATUSES.includes(submission.status);
+/** Queued, judging, or held for final judging, which skips a rejected row. */
+const isAwaitingVerdict = ({ status, result }: OwnSubmission) =>
+  UNFINISHED_STATUSES.includes(status) || (status === 'PD' && result !== 'RJ');
 
 /** Per problem id, the viewer's own result; every problem of the contest has an entry. */
 export function viewerProblemResults({

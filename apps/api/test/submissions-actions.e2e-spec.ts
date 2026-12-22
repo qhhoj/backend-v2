@@ -248,6 +248,28 @@ describe('submission actions', () => {
       expect(await bridgeCommands(api)).toEqual([]);
     });
 
+    it.each([
+      ['final_submission', 'PD'],
+      ['ioi', 'QU'],
+    ] as const)(
+      'takes back a rejected pending submission of a %s contest as %s',
+      async (formatName, status) => {
+        const contest = await createContest(api, { formatName });
+        const id = await seed({
+          status: 'PD',
+          result: null,
+          contest: contest._id,
+        });
+        await post('manager', `${SUBMISSIONS}/${id}/reject`).expect(204);
+        await post('manager', `${SUBMISSIONS}/${id}/rejudge`).expect(204);
+        expect(await row(id)).toMatchObject({
+          status,
+          result: null,
+          points: null,
+        });
+      },
+    );
+
     it('rejects a finished submission: RJ, no points, cases cleared, graded, in its history', async () => {
       const id = await seed({
         points: 100,
