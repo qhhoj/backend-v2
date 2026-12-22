@@ -83,6 +83,17 @@ grep -q "systemctl restart" "$calls" && fail "deferred deploy restarted"
 STUB_CONTEST="2026-10-10T12:00:00.000Z" deploy backend v2.2.0 --force >/dev/null || fail "--force overrides the contest guard"
 [ "$(hist | tail -1)" = v2.2.0 ] || fail "forced deploy recorded"
 
+# A contest that starts during the index build or the migrations defers the restart too.
+fresh; deploy backend v2.1.0 >/dev/null; : > "$calls"
+# shellcheck disable=SC2016
+stub mongosh 'grep -q "podman run .* migrate$" "$QHHOJ_DEPLOY_ROOT/calls" && echo "2026-10-10T12:00:00.000Z"; true'
+set +e; deploy backend v2.2.0 >/dev/null; code=$?; set -e
+[ "$code" = 75 ] || fail "a contest that starts during the migrations must defer (75), got $code"
+grep -q "podman tag\|systemctl restart" "$calls" && fail "the late deferral switched the backend"
+[ "$(hist)" = v2.1.0 ] || fail "a deferred deploy must not be recorded"
+deploy backend v2.2.0 --force >/dev/null || fail "--force overrides the late contest check"
+fresh; deploy backend v2.1.0 >/dev/null; deploy backend v2.2.0 >/dev/null
+
 : > "$calls"; set +e; STUB_HEALTH=fail deploy backend v2.3.0 >/dev/null 2>&1; code=$?; set -e
 [ "$code" = 1 ] || fail "failed health must exit 1"
 grep -q "podman tag ghcr.io/qhhoj/backend-v2:v2.2.0 ghcr.io/qhhoj/backend-v2:current" "$calls" || fail "rollback to v2.2.0"
