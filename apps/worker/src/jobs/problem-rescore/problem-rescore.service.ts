@@ -11,9 +11,6 @@ import { ProblemRescoreRepository } from './problem-rescore.repository';
 import type { RescoredRow } from './problem-rescore.repository';
 import { ID_CHUNK } from '@libs/common';
 
-/** Users recomputed at once after a rescore. */
-const USER_RECOMPUTE_PARALLELISM = 8;
-
 @Injectable()
 export class ProblemRescoreService {
   constructor(
@@ -56,16 +53,7 @@ export class ProblemRescoreService {
     }
     rescored += await this.repository.setPoints(pending);
     const users = [...userIds];
-    for (
-      let start = 0;
-      start < users.length;
-      start += USER_RECOMPUTE_PARALLELISM
-    )
-      await Promise.all(
-        users
-          .slice(start, start + USER_RECOMPUTE_PARALLELISM)
-          .map((userId) => this.effects.recomputeUser(userId)),
-      );
+    await this.effects.recomputeUsers(users);
     await this.effects.recomputeProblem(problemId);
     // Legacy `rescore_problem` called `update_contest` per submission: contest points follow the problem's partial flag.
     for (const contestId of await this.repository.contestsListing(problemId))
