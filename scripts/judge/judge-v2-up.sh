@@ -37,7 +37,10 @@ drain_timeout_s = 5
 control_dir = "$FULLSTACK_CONTROL_DIR"
 
 [isolate]
-allow_unbounded_disk = true   # dev only: no disk quota on this machine's box root
+# For a local stack only: no disk quota on the box root, no cpuset for the boxes, isolate without the key patch.
+allow_unbounded_disk = true
+allow_taskset_pinning = true
+allow_unpatched_isolate = true
 TOML
 
 start judge "$RUN/judge.log" "$JUDGE_V2_BIN" --config "$dir/config.toml"
