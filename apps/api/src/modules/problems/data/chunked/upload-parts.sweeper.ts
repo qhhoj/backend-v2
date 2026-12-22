@@ -1,11 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import { ProblemDataFilesService } from '@libs/problems';
 import { UPLOAD_PARTS_SWEEP_MS } from './chunked-upload.limits';
 import { HeldCharges } from './held-charges.service';
 import { UploadPartsStore } from './upload-parts.store';
 import { UploadSessionsStore } from './upload-sessions.store';
 
-/** Ends what sessions that are gone (expired, cancelled, lost with Redis) left behind: settles a charge a crashed complete still holds (`HeldCharges`), then removes the parts. Hourly in every API process, and at each create; both steps are idempotent, so processes never need to agree. */
+/** Hourly in every API process: ends what a killed process or a gone upload session left behind. `sweep` (charges and parts) also runs at each create. Every step is idempotent. */
 @Injectable()
 export class UploadPartsSweeper implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(UploadPartsSweeper.name);
@@ -15,10 +16,16 @@ export class UploadPartsSweeper implements OnModuleInit, OnModuleDestroy {
     private readonly parts: UploadPartsStore,
     private readonly sessions: UploadSessionsStore,
     private readonly charges: HeldCharges,
+    private readonly dataFiles: ProblemDataFilesService,
   ) {}
 
   onModuleInit(): void {
-    this.timer = setInterval(() => void this.sweep(), UPLOAD_PARTS_SWEEP_MS);
+    this.timer = setInterval(() => {
+      void this.sweep();
+      void this.logFailure('Dropping dead writing markers', () =>
+        this.dataFiles.dropDeadMarkers(),
+      );
+    }, UPLOAD_PARTS_SWEEP_MS);
     this.timer.unref();
   }
 
