@@ -221,7 +221,7 @@ export class OrganizationMembersRepository {
     return matchedCount === 1;
   }
 
-  /** The role organization admins get (`adminRoleFilter`); null when it does not exist. */
+  /** The organization admin role; null when it does not exist. */
   async findAdminRoleId(configuredId: string): Promise<string | null> {
     const group = await this.groups
       .findOne(adminRoleFilter(configuredId), { _id: 1 })
