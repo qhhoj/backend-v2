@@ -248,7 +248,7 @@ describe('submission actions', () => {
       expect(await bridgeCommands(api)).toEqual([]);
     });
 
-    it('rejects a finished submission: RJ, no points, cases cleared, graded', async () => {
+    it('rejects a finished submission: RJ, no points, cases cleared, graded, in its history', async () => {
       const id = await seed({
         points: 100,
         casePoints: 2,
@@ -280,6 +280,21 @@ describe('submission actions', () => {
       const queued = await seed({ status: 'QU', result: null });
       await post('manager', `${SUBMISSIONS}/${queued}/reject`).expect(409);
       await post('owner', `${SUBMISSIONS}/${id}/reject`).expect(403);
+      const history = (entityId: string) =>
+        api.app
+          .get<Model<Revision>>(getModelToken(Revision.name))
+          .find({ entity: 'submission', entityId });
+      expect(await history(id)).toMatchObject([
+        {
+          action: 'reject',
+          userId: ids.manager,
+          changes: {
+            result: { before: 'AC', after: 'RJ' },
+            points: { before: 100, after: 0 },
+          },
+        },
+      ]);
+      expect(await history(queued)).toEqual([]);
     });
 
     describe('while the moderator spectates an upcoming contest (no contest scope)', () => {
