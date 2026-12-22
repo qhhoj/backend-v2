@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { InjectJob, JobProducer } from '@libs/common';
+import { IN_FLIGHT_STATUSES } from '@libs/database';
 import type {
   DeferralReason,
   SubmissionCase,
@@ -196,7 +197,7 @@ export class RunsService {
         kind === 'graded' ? 'D' : FINAL_STATUS[kind],
         key.ref.generation,
       );
-    if (written.outcome === 'duplicate') await this.renotify(key);
+    if (written.outcome === 'duplicate') await this.alreadyStored(key);
     return written.outcome;
   }
 
@@ -225,14 +226,10 @@ export class RunsService {
     return failed ? 'failed' : 'stale';
   }
 
-  /** Claimed submissions still tracked for events. */
-  trackedCount(): number {
-    return this.tracked.size;
-  }
-
   /** Logged with the judge's reason: a host that answers RETRY to everything (a broken data mount) shows up by name. */
   private async retried(key: RunKey, log: string): Promise<WriteOutcome> {
     const written: RetryOutcome = await this.writes.retry(key, log);
+    if (written.outcome === 'duplicate') await this.alreadyStored(key);
     if (written.outcome !== 'applied') return written.outcome;
     const { ref, judgeName } = key;
     this.logger.warn(
@@ -249,6 +246,7 @@ export class RunsService {
       ...refusal,
       dataVersion: this.refusedDataVersion(key.ref, refusal.dataVersion),
     });
+    if (written.outcome === 'duplicate') await this.alreadyStored(key);
     if (written.outcome !== 'applied') return written.outcome;
     const { ref } = key;
     this.logger.warn(
@@ -265,6 +263,7 @@ export class RunsService {
     log: string,
   ): Promise<WriteOutcome> {
     const written = await this.writes.defer(key, { reason, log });
+    if (written.outcome === 'duplicate') await this.alreadyStored(key);
     if (written.outcome !== 'applied') return written.outcome;
     const { ref, judgeName } = key;
     this.logger.warn(
@@ -283,13 +282,19 @@ export class RunsService {
       : reported;
   }
 
-  private async renotify(key: RunKey): Promise<void> {
-    const subject = await this.submissions.gradedSubjectOf(
-      key.ref.submissionId,
-    );
-    if (subject)
-      await this.graded.enqueue(subject, {
-        jobId: gradedJobId(key.ref.submissionId, key.ref.generation),
+  /** A run still tracked was never announced: its write landed but the answer was lost. */
+  private async alreadyStored({ ref }: RunKey): Promise<void> {
+    const { submissionId, generation } = ref;
+    const stored = await this.submissions.storedResult(submissionId);
+    if (!stored || IN_FLIGHT_STATUSES.includes(stored.status)) return;
+    const isTracked = this.tracked.get(submissionId)?.generation === generation;
+    if (stored.status === 'QU') {
+      if (isTracked) this.requeued(submissionId);
+    } else if (isTracked)
+      await this.finished(stored.job, stored.status, generation);
+    else
+      await this.graded.enqueue(stored.job, {
+        jobId: gradedJobId(submissionId, generation),
       });
   }
 

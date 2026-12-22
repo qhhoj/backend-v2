@@ -23,6 +23,7 @@ import {
   gradedJobOf,
   requiredJudgeFeatures,
 } from '@libs/judging';
+import type { SubmissionStatus } from '@libs/database';
 import type { SubmissionGradedJob } from '@libs/judging';
 import type { AssignmentRef } from '@libs/judge-proto';
 import type { QueuedSubmission } from '../dispatch/slots';
@@ -637,14 +638,14 @@ export class SubmissionsRepository {
     return rows.flatMap((row) => (row ? [gradedJobOf(row)] : []));
   }
 
-  /** Whom a submission's graded job and events name. */
-  async gradedSubjectOf(
+  /** A submission's status, and whom its graded job and events name. */
+  async storedResult(
     submissionId: string,
-  ): Promise<SubmissionGradedJob | null> {
+  ): Promise<{ job: SubmissionGradedJob; status: SubmissionStatus } | null> {
     const row = await this.submissions
-      .findById(submissionId, { user: 1, problem: 1 })
+      .findById(submissionId, { user: 1, problem: 1, status: 1 })
       .lean();
-    return row && gradedJobOf(row);
+    return row && { job: gradedJobOf(row), status: row.status };
   }
 
   /** The stored source (a media URL for a file-only language). */

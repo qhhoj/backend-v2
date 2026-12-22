@@ -522,6 +522,21 @@ describe('JudgeSession', () => {
     expect(calls.runEnded).toEqual([[session, ref, { retried: false }]]);
   });
 
+  it('offers a RETRY to other judges at once also when its write landed but the answer was lost', async () => {
+    const ref = run(newId());
+    await holding(ref);
+    outcome = 'duplicate';
+    await receive(
+      JudgeMessage.fromPartial({
+        body: {
+          $case: 'final',
+          final: { ref, seq: 2, outcome: Outcome.OUTCOME_RETRY },
+        },
+      }),
+    );
+    expect(calls.runEnded).toEqual([[session, ref, { retried: true }]]);
+  });
+
   it('acks a Final resent after it was stored, without freeing the slot twice or aborting (conformance 37)', async () => {
     const ref = run(newId());
     await holding(ref);
