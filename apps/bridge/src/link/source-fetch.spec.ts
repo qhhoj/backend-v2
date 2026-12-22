@@ -1,4 +1,5 @@
 import { status } from '@grpc/grpc-js';
+import { Logger } from '@nestjs/common';
 import { EventEmitter } from 'node:events';
 import {
   mkdirSync,
@@ -162,5 +163,24 @@ describe('SourceFetch', () => {
         expect.objectContaining({ code: status.NOT_FOUND }),
       ]);
     }
+  });
+
+  it('answers INTERNAL, and does not fail itself, when the submission cannot be read', async () => {
+    jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    const id = newId();
+    const unreadable = new SourceFetch(
+      { mediaRoot, mediaUrl: '/media' } as BridgeConfig,
+      {
+        sourceOf: () => Promise.reject(new Error('mongo down')),
+      } as unknown as SubmissionsRepository,
+    );
+    const call = new FakeSourceCall({
+      ref: { submissionId: id, generation: 1 },
+      sessionId: 'session-1',
+    });
+    await unreadable.serve(call as unknown as SourceCall, held(id));
+    expect(call.statuses).toEqual([
+      expect.objectContaining({ code: status.INTERNAL }),
+    ]);
   });
 });
