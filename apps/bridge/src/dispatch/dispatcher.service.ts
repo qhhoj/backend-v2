@@ -155,7 +155,7 @@ export class DispatcherService {
 
   /** Resync tick: queued generations no command announced are picked up, running ones no live session holds fail, and rows past their retention go with their files. */
   async resyncGenerations(): Promise<void> {
-    await this.generations.resync(this.heldGenerationIds());
+    await this.generations.resync(() => this.heldGenerationIds());
     await this.enqueueGenerations();
   }
 

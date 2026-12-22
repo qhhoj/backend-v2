@@ -405,4 +405,24 @@ describe('Test generation (bridge + gRPC FakeJudge)', () => {
       .toArray();
     expect(left).toEqual([]);
   });
+
+  it('leaves a generation alone that is claimed while the resync reads the running rows', async () => {
+    const judge = await capable();
+    const id = await seed();
+    const rows = bridge.module.get(GenerationsRepository);
+    const real = rows.runningIds.bind(rows);
+    const reading = jest
+      .spyOn(rows, 'runningIds')
+      .mockImplementationOnce(async () => {
+        await publish(id);
+        await judge.next('generate');
+        return real();
+      });
+    try {
+      await bridge.module.get(DispatcherService).resyncGenerations();
+    } finally {
+      reading.mockRestore();
+    }
+    expect((await row(id)).status).toBe('running');
+  });
 });
