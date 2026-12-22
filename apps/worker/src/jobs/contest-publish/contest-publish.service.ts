@@ -69,7 +69,15 @@ export class ContestPublishService {
   async sweep(now = new Date()): Promise<number> {
     let handled = 0;
     for (const contestId of await this.repository.dueContestIds(now))
-      if ((await this.run(contestId, now)) !== 'skipped') handled += 1;
+      try {
+        if ((await this.run(contestId, now)) !== 'skipped') handled += 1;
+      } catch (error) {
+        // It stays due for the next sweep and must not hold back the contests after it.
+        this.logger.error(
+          `Automatic publish of contest ${contestId} failed`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
     return handled;
   }
 
