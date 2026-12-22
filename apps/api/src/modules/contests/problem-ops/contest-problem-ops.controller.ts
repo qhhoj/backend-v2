@@ -6,7 +6,7 @@ import { BulkRejudgeResponse } from '../../submissions/batch/dto/submission-batc
 import { QueuedResponse } from '../core/dto/queued.response';
 import { ContestProblemOpsService } from './contest-problem-ops.service';
 import {
-  ContestProblemParamsDto,
+  StrictContestProblemParamsDto,
   ContestProblemRejudgeDto,
 } from './dto/contest-problem-ops.dto';
 
@@ -31,7 +31,7 @@ export class ContestProblemOpsController {
   @HttpCode(200)
   rejudge(
     @CurrentAuth() auth: AuthContext,
-    @Param() { key, code }: ContestProblemParamsDto,
+    @Param() { key, code }: StrictContestProblemParamsDto,
     @Body() dto: ContestProblemRejudgeDto,
   ): Promise<BulkRejudgeResponse> {
     return this.ops.rejudge(auth.principal, key, code, dto);
@@ -50,7 +50,7 @@ export class ContestProblemOpsController {
   @HttpCode(202)
   rescore(
     @CurrentAuth() auth: AuthContext,
-    @Param() { key, code }: ContestProblemParamsDto,
+    @Param() { key, code }: StrictContestProblemParamsDto,
   ): Promise<QueuedResponse> {
     return this.ops.rescore(auth.principal, key, code);
   }
