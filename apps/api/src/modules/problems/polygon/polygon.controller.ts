@@ -122,7 +122,7 @@ export class PolygonController {
    * and main-solution switches) and `autoSync`. A created problem is private,
    * with the importer as a curator; with `organization` it belongs to that
    * organization as in the zip import (its creation rights replace
-   * `judge.add_problem`, code prefix, credits). The server downloads the newest full package itself and the
+   * `judge.add_problem`, code prefix, credits). The server downloads the newest READY package itself and the
    * same background job as the zip import applies it, then links the problem
    * to Polygon and records the import in the sync history. Answers 202 with a
    * `jobId` to poll at `GET /problems/imports/{jobId}` (its `step` goes queued,

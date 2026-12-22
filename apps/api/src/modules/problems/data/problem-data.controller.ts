@@ -127,10 +127,10 @@ export class ProblemDataController {
   }
 
   /**
-   * Upload a generator, checker, grader or header file
+   * Upload a checker, grader or header file
    *
    * @remarks
-   * Needs edit rights; mirror problems are refused. `kind` is `generator`,
+   * Needs edit rights; mirror problems are refused. `kind` is
    * `customChecker`, `customGrader` or `customHeader`; send one multipart `file`
    * of up to 1 MiB whose extension fits the kind (400 `extension_not_allowed`).
    * It replaces the previous file of that kind and returns the new data

@@ -31,7 +31,6 @@ import { UPLOAD_LIMIT, UPLOAD_WINDOW_SECONDS } from '../core/rate-limits';
 
 /** What the compiler can use per kind (the legacy upload validators, minus `.py` checkers the compiler always rejected). */
 export const SOURCE_EXTENSIONS: Record<SourceFileKind, readonly string[]> = {
-  generator: ['cpp', 'cc', 'c', 'pas', 'java', 'py'],
   customChecker: ['cpp', 'pas', 'java'],
   customGrader: ['cpp'],
   customHeader: ['h'],

@@ -44,7 +44,7 @@ export class ProblemImportsController {
    * rights (404 unknown organization, 403 `forbidden`), authors and curators
    * from its administrators only (else `judge.edit_all_problem`), the code prefix (400
    * `organization_code_prefix`), its credits (spent when the job is queued,
-   * kept if the job fails later) and its storage. The package
+   * given back if it fails before the problem is created) and its storage. The package
    * is checked, then imported by a background job; the answer is 202 with a
    * `jobId` to poll at `GET /problems/imports/{jobId}`. Limited to 10 imports
    * per hour per user. Errors: 400 `code_taken`, 400 for a bad package
