@@ -27,4 +27,6 @@ expect qhhoj-api '/srv/qhhoj:/srv/qhhoj'
 expect qhhoj-worker '/srv/qhhoj:/srv/qhhoj'
 expect qhhoj-worker '^MemoryMax=5G'
 expect qhhoj-worker '--shm-size=1g'
+expect qhhoj-worker '--stop-timeout=120'
+expect qhhoj-worker '^TimeoutStopSec=150'
 echo "quadlets ok"
