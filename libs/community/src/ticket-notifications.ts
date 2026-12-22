@@ -1,4 +1,5 @@
 import { excerpt, unique } from '@libs/common';
+import { plainText } from '@libs/render';
 import type { NotificationDraft } from './notifications';
 import { sitePaths } from './site-paths';
 
@@ -26,7 +27,7 @@ export const newTicketDraft = ({
 }): NotificationDraft => ({
   kind: 'ticket-new',
   title: `Phiếu hỗ trợ mới: ${title}`,
-  body: excerpt(body, 200),
+  body: excerpt(plainText(body), 200),
   path: sitePaths.ticket(ticketId),
   priority: 'normal',
   groupKey: ticketGroupKey(ticketId),
@@ -60,7 +61,7 @@ export const ticketMessageDraft = ({
 }): NotificationDraft => ({
   kind: 'ticket-message',
   title: 'Phiếu hỗ trợ có trả lời mới',
-  body: excerpt(`${ticketTitle}: ${body}`, 200),
+  body: excerpt([ticketTitle, plainText(body)].filter(Boolean).join(': '), 200),
   path: sitePaths.ticket(ticketId),
   priority,
   groupKey: ticketGroupKey(ticketId),

@@ -225,6 +225,10 @@ const markdowns = {
   escaped: createMarkdown({ allowsHtml: false, compactHeadings: false }),
 };
 
+/** What every style does to the source before it is parsed. */
+const prepared = (text: string) =>
+  rewriteHtmlSpoilers(separateFencesFromHtml(text));
+
 /** The Markdown parser of a style: `user` shows HTML as text, `blog` and `user` have no compact headings. */
 const markdownOf = (style: RenderStyle) =>
   style === 'user'
@@ -293,6 +297,12 @@ const assertWithinMarkupLimits = (html: string): void => {
     );
 };
 
+/** The tokens of a `user` text; throws `RenderLimitError` on a table that its render refuses too. */
+export const parseUserMarkdown = (text: string): MarkdownIt.Token[] =>
+  markdownOf('user').parse(prepared(text), {
+    tableCellsLeft: limitsOf(text, 'user').tableCells,
+  });
+
 /**
  * Sanitized unless `style` is `problem-full`. Formulas are spliced in after the
  * author's HTML is sanitized. Throws `RenderLimitError` on markup that is too
@@ -323,12 +333,7 @@ export function renderMarkdown(
       : {}),
   };
   const rendered = wrapTables(
-    shiftHeaders(
-      markdownOf(style).render(
-        rewriteHtmlSpoilers(separateFencesFromHtml(text)),
-        env,
-      ),
-    ),
+    shiftHeaders(markdownOf(style).render(prepared(text), env)),
   );
   assertWithinBytes(rendered, limits.html);
   assertWithinMarkupLimits(rendered);

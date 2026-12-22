@@ -38,6 +38,18 @@ describe('ticket drafts', () => {
     }
   });
 
+  it('show a message as plain text, cut after its markup is gone', () => {
+    const body = `**WA** ở [test 3](https://example.com/${'x'.repeat(200)}) ạ`;
+    expect(newTicketDraft({ ticketId: 't1', title: 'Lỗi', body }).body).toBe(
+      'WA ở test 3 ạ',
+    );
+    const message = { ticketId: 't1', ticketTitle: 'Lỗi a_b_c' };
+    const reply = (text: string) =>
+      ticketMessageDraft({ ...message, body: text, priority: 'normal' }).body;
+    expect(reply(body)).toBe('Lỗi a_b_c: WA ở test 3 ạ');
+    expect(reply('![](/m/a.png)')).toBe('Lỗi a_b_c');
+  });
+
   it('tells closing from reopening', () => {
     expect(drafts[3].title).toContain('đóng');
     expect(
