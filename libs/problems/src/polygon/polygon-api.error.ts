@@ -24,7 +24,8 @@ export class PolygonApiError extends Error {
 /** Polygon reports a refused request as a FAILED envelope with a free-text comment; the comment decides the code. */
 export function failureOf(method: string, comment: unknown): PolygonApiError {
   const text = typeof comment === 'string' ? comment : 'unknown error';
-  if (/\btime\b/i.test(text))
+  // Polygon names the refused parameter first: `time: ...`.
+  if (/^time:/i.test(text))
     return new PolygonApiError(
       'polygon_clock_skew',
       `Polygon refused the request time (${text}); check the server clock`,
