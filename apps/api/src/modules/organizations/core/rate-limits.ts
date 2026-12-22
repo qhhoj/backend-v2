@@ -1,5 +1,7 @@
-/** Holds the admin-role cap check and write of one organization change. */
+/** Changes of administrators and removals of members run one at a time, site-wide. */
 export const ORGANIZATION_ADMIN_LOCK_SECONDS = 10;
+/** Each holder needs the lock for a few short writes, so the next one waits for it. */
+export const ORGANIZATION_ADMIN_WAIT_SECONDS = 5;
 
 /** Join requests per user (new; legacy had none). A refused duplicate gives its hit back. */
 export const JOIN_REQUEST_LIMIT = 5;

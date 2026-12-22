@@ -9,24 +9,25 @@ import {
   RateLimitService,
   REDIS,
   unique,
-  withRedisLock,
   issueError,
 } from '@libs/common';
 import { ORGANIZATION_ADMIN_LIMIT, SHORT_NAME_LENGTH } from '@libs/community';
 import type { Organization } from '@libs/database';
-import { SettingsService } from '@libs/settings';
 import type Redis from 'ioredis';
 import { renderField } from '../../problems/editing/problem-markup';
 import { withMemberSlotsLock } from '../core/member-slots-lock';
 import { OrganizationAccess } from '../core/organization-access';
+import { OrganizationAdminsService } from '../core/organization-admins.service';
 import { OrganizationMembersRepository } from '../core/organization-members.repository';
 import { OrganizationPointsService } from '../core/organization-points.service';
-import { OrganizationsRepository } from '../core/organizations.repository';
+import {
+  OrganizationsRepository,
+  type OrganizationDocument,
+} from '../core/organizations.repository';
 import { OrganizationsService } from '../core/organizations.service';
 import {
   ORGANIZATION_ABOUT_LIMIT,
   ORGANIZATION_ABOUT_WINDOW_SECONDS,
-  ORGANIZATION_ADMIN_LOCK_SECONDS,
 } from '../core/rate-limits';
 import type { OrganizationDetailResponse } from '../core/dto/organization.response';
 import type {
@@ -73,10 +74,10 @@ export class OrganizationEditingService {
     private readonly organizationsService: OrganizationsService,
     private readonly organizations: OrganizationsRepository,
     private readonly members: OrganizationMembersRepository,
+    private readonly admins: OrganizationAdminsService,
     private readonly users: UsersRepository,
     private readonly points: OrganizationPointsService,
     private readonly history: OrganizationRevisionsService,
-    private readonly settings: SettingsService,
     @Inject(REDIS) private readonly redis: Redis,
     private readonly rateLimits: RateLimitService,
   ) {}
@@ -90,32 +91,30 @@ export class OrganizationEditingService {
     const adminIds = unique([principal.userId, ...(dto.adminIds ?? [])]);
     const about = dto.about ?? '';
     const aboutHtml = renderField(about, 'user', 'about');
-    const organization = await this.withAdminCap(
-      principal,
-      adminIds,
-      null,
-      () =>
-        withSlugTaken(() =>
-          this.organizations.create({
-            name: dto.name,
-            slug: dto.slug,
-            shortName: dto.shortName ?? dto.slug.slice(0, SHORT_NAME_LENGTH),
-            about,
-            aboutHtml,
-            adminIds,
-            isOpen: dto.isOpen ?? false,
-            isUnlisted: dto.isUnlisted ?? true,
-            slots: dto.slots ?? null,
-            logoOverrideImage: dto.logoOverrideImage ?? '',
-          }),
-        ),
-    );
-    await this.admitAdmins(adminIds, organization._id);
-    await this.grantAdminRole(
-      hasPermission(principal, 'judge.edit_all_organization')
-        ? adminIds
-        : [principal.userId],
-    );
+    const organization = await this.admins.exclusively(async () => {
+      await this.checkNewAdmins(principal, adminIds, null);
+      const created = await withSlugTaken(() =>
+        this.organizations.create({
+          name: dto.name,
+          slug: dto.slug,
+          shortName: dto.shortName ?? dto.slug.slice(0, SHORT_NAME_LENGTH),
+          about,
+          aboutHtml,
+          adminIds,
+          isOpen: dto.isOpen ?? false,
+          isUnlisted: dto.isUnlisted ?? true,
+          slots: dto.slots ?? null,
+          logoOverrideImage: dto.logoOverrideImage ?? '',
+        }),
+      );
+      await this.admitAdmins(adminIds, created._id);
+      await this.admins.grantRole(
+        hasPermission(principal, 'judge.edit_all_organization')
+          ? adminIds
+          : [principal.userId],
+      );
+      return created;
+    });
     await this.history.recordChange(principal, organization._id, {
       action: 'create',
       before: {},
@@ -137,36 +136,27 @@ export class OrganizationEditingService {
     slug: string,
     dto: UpdateOrganizationDto,
   ): Promise<OrganizationDetailResponse> {
-    const organization = await this.organizationsService.administered(
+    let organization = await this.organizationsService.administered(
       principal,
       slug,
     );
     this.checkStaffFields(principal, dto);
-    const { adminIds: requestedAdmins, about, ...fields } = dto;
-    const changes: Partial<Organization> = { ...fields };
-    let added: string[] = [];
-    let removed: string[] = [];
-    if (requestedAdmins !== undefined) {
-      const adminIds = unique(requestedAdmins);
-      if (!adminIds.length)
-        throw invalid('adminIds', 'An organization needs at least one admin.');
-      const current = OrganizationAccess.accessView(organization).adminIds;
-      added = adminIds.filter((id) => !current.includes(id));
-      removed = current.filter((id) => !adminIds.includes(id));
-      changes.adminIds = adminIds;
-    }
-    Object.assign(
-      changes,
-      await this.aboutChange(principal, organization.about, about),
-    );
-    const write = () =>
-      withSlugTaken(() => this.organizations.update(organization._id, changes));
-    if (added.length)
-      await this.withAdminCap(principal, added, organization._id, () =>
-        this.writeWithinSlots(organization._id, changes, added, write),
+    const { adminIds, about, ...fields } = dto;
+    if (adminIds && !adminIds.length)
+      throw invalid('adminIds', 'An organization needs at least one admin.');
+    const changes: Partial<Organization> = {
+      ...fields,
+      ...(await this.aboutChange(principal, organization.about, about)),
+    };
+    if (adminIds) {
+      changes.adminIds = unique(adminIds);
+      organization = await this.changeAdmins(
+        principal,
+        slug,
+        changes,
+        changes.adminIds,
       );
-    else await write();
-    await this.dropAdminRole(removed);
+    } else await this.write(organization._id, changes);
     // Only the sent fields can differ, so a concurrent edit to another field is never attributed to this one.
     await this.history.recordChange(principal, organization._id, {
       action: 'edit',
@@ -174,6 +164,35 @@ export class OrganizationEditingService {
       after: { ...organization.toObject(), ...changes },
     });
     return this.organizationsService.detail(principal, dto.slug ?? slug);
+  }
+
+  /** Writes `changes` with the new administrators; returns the organization as it was before. */
+  private changeAdmins(
+    principal: Principal,
+    slug: string,
+    changes: Partial<Organization>,
+    adminIds: readonly string[],
+  ): Promise<OrganizationDocument> {
+    return this.admins.exclusively(async () => {
+      const organization = await this.organizationsService.administered(
+        principal,
+        slug,
+      );
+      const current = OrganizationAccess.accessView(organization).adminIds;
+      const added = adminIds.filter((id) => !current.includes(id));
+      if (added.length) {
+        await this.checkNewAdmins(principal, added, organization._id);
+        await this.writeWithinSlots(organization._id, changes, added);
+      } else await this.write(organization._id, changes);
+      await this.admins.dropIdleRole(
+        current.filter((id) => !adminIds.includes(id)),
+      );
+      return organization;
+    });
+  }
+
+  private write(id: string, changes: Partial<Organization>): Promise<void> {
+    return withSlugTaken(() => this.organizations.update(id, changes));
   }
 
   /** `about` with its rendered HTML when it differs from the stored text, rate limited per user before the render; a body the renderer refuses spends its hit too. */
@@ -204,27 +223,6 @@ export class OrganizationEditingService {
         403,
         'Only staff may change isUnlisted, slots and shortName',
       );
-  }
-
-  /** Checks the cap and writes under one lock, so parallel changes cannot give a user a fourth role. */
-  private withAdminCap<Result>(
-    principal: Principal,
-    newAdminIds: readonly string[],
-    organizationId: string | null,
-    write: () => Promise<Result>,
-  ): Promise<Result> {
-    return withRedisLock(
-      this.redis,
-      {
-        key: 'organization-admins',
-        ttlSeconds: ORGANIZATION_ADMIN_LOCK_SECONDS,
-        busyMessage: 'Another admin change is in progress; try again',
-      },
-      async () => {
-        await this.checkNewAdmins(principal, newAdminIds, organizationId);
-        return write();
-      },
-    );
   }
 
   /** New admins exist, and are members of the organization already unless the acting user has `judge.edit_all_organization` (an admin is named by consent: the user joins first). They also hold fewer than three admin roles, unless the acting user has `judge.spam_organization` (legacy checked only the creator, and its permission typo made it superuser-only). */
@@ -273,7 +271,6 @@ export class OrganizationEditingService {
     organizationId: string,
     changes: Partial<Organization>,
     newAdminIds: readonly string[],
-    write: () => Promise<void>,
   ): Promise<void> {
     return withMemberSlotsLock(this.redis, organizationId, async () => {
       const slots = await this.slotsAfter(organizationId, changes);
@@ -283,7 +280,7 @@ export class OrganizationEditingService {
           'organization_full',
           'The organization is full',
         );
-      await write();
+      await this.write(organizationId, changes);
       await this.admitAdmins(newAdminIds, organizationId);
     });
   }
@@ -304,27 +301,5 @@ export class OrganizationEditingService {
     if (!adminIds.length) return;
     await this.members.addMembers(adminIds, organizationId);
     await this.points.refresh([organizationId]);
-  }
-
-  /** The creators of an organization get the admin role (skipped when it does not exist). */
-  private async grantAdminRole(adminIds: readonly string[]): Promise<void> {
-    const roleId = await this.adminRoleId();
-    if (roleId) await this.members.grantGroup(adminIds, roleId);
-  }
-
-  /** A demoted admin loses the admin role unless they still administer another organization. */
-  private async dropAdminRole(demotedIds: readonly string[]): Promise<void> {
-    const roleId = await this.adminRoleId();
-    if (!roleId) return;
-    const idle: string[] = [];
-    for (const id of demotedIds)
-      if ((await this.organizations.countAdminRoles(id)) === 0) idle.push(id);
-    await this.members.revokeGroup(idle, roleId);
-  }
-
-  private adminRoleId(): Promise<string | null> {
-    return this.members.findAdminRoleId(
-      this.settings.get('organization.adminRoleId'),
-    );
   }
 }

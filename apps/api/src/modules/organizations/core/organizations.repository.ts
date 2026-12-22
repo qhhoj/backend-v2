@@ -100,6 +100,13 @@ export class OrganizationsRepository {
     return rows.map((row) => uuidStr(row._id));
   }
 
+  async administersAny(
+    userId: string,
+    organizationIds: readonly string[],
+  ): Promise<boolean> {
+    return this.exists({ _id: { $in: organizationIds }, adminIds: userId });
+  }
+
   /** Through `{adminIds}`. */
   countAdminRoles(userId: string): Promise<number> {
     return this.organizations

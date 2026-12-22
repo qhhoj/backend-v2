@@ -18,6 +18,7 @@ import { OrganizationRequestsService } from './requests/organization-requests.se
 import { MembershipController } from './membership/membership.controller';
 import { MembershipService } from './membership/membership.service';
 import { MemberAdmission } from './core/member-admission.service';
+import { OrganizationAdminsService } from './core/organization-admins.service';
 import { OrganizationMembersRepository } from './core/organization-members.repository';
 import { OrganizationRequestsRepository } from './core/organization-requests.repository';
 import { OrganizationPointsService } from './core/organization-points.service';
@@ -67,6 +68,7 @@ import {
     OrganizationsRepository,
     OrganizationRequestsRepository,
     MemberAdmission,
+    OrganizationAdminsService,
     OrganizationMembersRepository,
     OrganizationPointsService,
     OrganizationsService,
@@ -88,6 +90,7 @@ import {
     OrganizationsRepository,
     OrganizationRequestsRepository,
     MemberAdmission,
+    OrganizationAdminsService,
     OrganizationMembersRepository,
     OrganizationPointsService,
     OrganizationsService,
