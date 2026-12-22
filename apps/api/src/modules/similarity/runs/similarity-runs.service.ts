@@ -8,7 +8,7 @@ import { RECENT_RUNS_LIMIT } from '../core/rate-limits';
 import { SimilarityAccessService } from '../core/similarity-access.service';
 import { SimilarityRunsRepository } from '../core/similarity-runs.repository';
 
-/** Reads runs of scopes the caller edits. */
+/** Reads runs of scopes the caller edits. A run whose job is gone is released first, or it would read as active for good. */
 @Injectable()
 export class SimilarityRunsService {
   constructor(
@@ -21,6 +21,7 @@ export class SimilarityRunsService {
     query: ScopeQueryDto,
   ): Promise<SimilarityRunResponse[]> {
     const target = await this.access.targetOf(principal, query);
+    await this.runs.releaseStale(target.scopeKey);
     const runs = await this.runs.recentRuns(target.scopeKey, RECENT_RUNS_LIMIT);
     return this.responsesOf(runs);
   }
@@ -29,7 +30,11 @@ export class SimilarityRunsService {
     principal: Principal,
     runId: string,
   ): Promise<SimilarityRunResponse> {
-    const run = await this.access.viewableRun(principal, runId);
+    let run = await this.access.viewableRun(principal, runId);
+    if (run.active) {
+      await this.runs.releaseStale(run.scopeKey);
+      run = await this.access.viewableRun(principal, runId);
+    }
     const [response] = await this.responsesOf([run]);
     return response;
   }
