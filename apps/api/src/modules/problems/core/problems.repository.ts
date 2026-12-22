@@ -16,7 +16,12 @@ import type {
   SourceCheck,
   SourceChecks,
 } from '@libs/database';
-import type { FilterQuery, HydratedDocument, Model } from 'mongoose';
+import type {
+  ClientSession,
+  FilterQuery,
+  HydratedDocument,
+  Model,
+} from 'mongoose';
 
 export type ProblemDocument = HydratedDocument<Problem>;
 
@@ -246,9 +251,10 @@ export class ProblemsRepository {
     id: string,
     changes: Partial<Problem>,
     guard: FilterQuery<Problem> = {},
+    session?: ClientSession,
   ): Promise<boolean> {
     const { matchedCount } = await this.problems
-      .updateOne({ ...guard, _id: id }, { $set: changes })
+      .updateOne({ ...guard, _id: id }, { $set: changes }, { session })
       .exec();
     return matchedCount === 1;
   }
@@ -291,15 +297,12 @@ export class ProblemsRepository {
     return matchedCount === 1;
   }
 
-  /** Other problems still pointing at an uploaded file (clones copy the urls). Deleted problems count: a restorable problem still owns its upload, so this is S. */
-  countOtherReferences(
+  /** Whether a problem points at an uploaded file. Deleted ones count: a restorable problem still owns its upload. */
+  async isFileReferenced(
     field: 'pdfStatementUrl' | 'materialUrl',
     url: string,
-    excludedId: string,
-  ): Promise<number> {
-    return this.problems
-      .countDocuments({ [field]: url, _id: { $ne: excludedId } })
-      .exec();
+  ): Promise<boolean> {
+    return (await this.problems.exists({ [field]: url }).exec()) !== null;
   }
 
   /** Appends the translation unless its language exists (atomic guard), otherwise replaces it. */
