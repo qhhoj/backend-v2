@@ -1,6 +1,8 @@
 import { rm } from 'node:fs/promises';
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { InjectConnection } from '@nestjs/mongoose';
 import type Redis from 'ioredis';
+import type { ClientSession, Connection } from 'mongoose';
 import { hasPermission } from '@libs/auth';
 import type { Principal } from '@libs/auth';
 import { AppError, ENV, InjectJob, REDIS } from '@libs/common';
@@ -28,6 +30,7 @@ export class ContestRemovalService {
   private readonly logger = new Logger(ContestRemovalService.name);
 
   constructor(
+    @InjectConnection() private readonly connection: Connection,
     private readonly contestsService: ContestsService,
     private readonly removal: ContestRemovalRepository,
     private readonly revisions: RevisionsRepository,
@@ -52,19 +55,26 @@ export class ContestRemovalService {
         400,
         'Type the contest key to confirm',
       );
-    await this.assertDeletable(principal, contest);
-    if (!(await this.removal.deleteHidden(contest._id)))
-      throw notDeletable('The contest was made visible meanwhile and was kept');
-    // Recorded before the cascade: a failing cascade leaves orphan rows keyed by this id, which the revision names.
-    await this.revisions.append({
-      entity: 'contest',
-      entityId: contest._id,
-      action: 'delete',
-      userId: principal.userId,
-      changes: {},
-      comment: `${contest.key}: ${contest.name}`,
+    // One transaction: a delete that fails midway keeps the contest whole, so it can be repeated.
+    await this.connection.transaction(async (session) => {
+      await this.assertDeletable(principal, contest, session);
+      if (!(await this.removal.deleteHidden(contest._id, session)))
+        throw notDeletable(
+          'The contest was made visible meanwhile and was kept',
+        );
+      await this.revisions.append(
+        {
+          entity: 'contest',
+          entityId: contest._id,
+          action: 'delete',
+          userId: principal.userId,
+          changes: {},
+          comment: `${contest.key}: ${contest.name}`,
+        },
+        session,
+      );
+      await this.removal.deleteOwnedRows(contest._id, session);
     });
-    await this.removal.deleteOwnedRows(contest._id);
     await this.clearLeftovers(contest);
   }
 
@@ -72,16 +82,17 @@ export class ContestRemovalService {
   private async assertDeletable(
     principal: Principal,
     contest: ContestDocument,
+    session: ClientSession,
   ): Promise<void> {
     if (contest.isVisible)
       throw notDeletable('Hide the contest before deleting it');
-    if (await this.removal.hasRatings(contest._id))
+    if (await this.removal.hasRatings(contest._id, session))
       throw notDeletable('A rated contest cannot be deleted');
-    if (await this.removal.hasUnjudgedSubmissions(contest._id))
+    if (await this.removal.hasUnjudgedSubmissions(contest._id, session))
       throw notDeletable('Wait until its submissions are judged');
     if (
       !hasPermission(principal, 'judge.edit_all_contest') &&
-      (await this.removal.hasParticipations(contest._id))
+      (await this.removal.hasParticipations(contest._id, session))
     )
       throw notDeletable(
         'A contest with participations needs judge.edit_all_contest to delete',
