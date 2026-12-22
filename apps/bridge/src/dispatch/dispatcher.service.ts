@@ -486,6 +486,10 @@ export class DispatcherService {
   /** The row is QU at `generation`, so a run of that generation or older still held (live, resumed by a handshaking session, or in grace) is void: the judge is told to stop, and the slot comes back with its `Final{ABORTED}` (`winding`). A newer run (claimed after the row was read), a claim in flight, and a run whose Final is being stored (`settling`: a RETRY's own requeue read by a resync tick before the session ended the run) are kept. */
   private voidOlderRuns(submission: QueuedSubmission): void {
     this.grace.discard(submission.id, submission.generation);
+    this.clearDeadline({
+      submissionId: submission.id,
+      generation: submission.generation,
+    });
     this.voidReads(submission);
     for (const judge of this.sessions()) {
       const generation = judge.inFlight.get(submission.id);
