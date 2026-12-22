@@ -12,6 +12,7 @@ import { DEFAULT_BIT_ROAM, uuidStr } from '@libs/database';
 import type { User } from '@libs/database';
 import { SettingsService } from '@libs/settings';
 import { OrganizationAccess } from '../../organizations/core/organization-access';
+import { OrganizationAdminsService } from '../../organizations/core/organization-admins.service';
 import { OrganizationMembersRepository } from '../../organizations/core/organization-members.repository';
 import { OrganizationPointsService } from '../../organizations/core/organization-points.service';
 import { OrganizationsService } from '../../organizations/core/organizations.service';
@@ -49,6 +50,7 @@ export class ProfileService {
     private readonly users: UsersRepository,
     private readonly organizations: OrganizationsRepository,
     private readonly organizationsService: OrganizationsService,
+    private readonly admins: OrganizationAdminsService,
     private readonly members: OrganizationMembersRepository,
     private readonly points: OrganizationPointsService,
     private readonly languages: LanguagesQuerier,
@@ -166,27 +168,26 @@ export class ProfileService {
         'organizations_not_editable',
       );
     const dropped = current.filter((id) => !next.includes(id));
-    const administered = (await this.organizations.findByIds(dropped)).filter(
-      (organization) =>
-        OrganizationAccess.isAdmin(
-          principal,
-          OrganizationAccess.accessView(organization),
-        ),
-    );
-    if (administered.length)
-      throw new AppError(
-        'conflict',
-        409,
-        'Admins cannot leave their organization',
-      );
-    if (
-      !(await this.members.reorderIfUnchanged(principal.userId, current, next))
-    )
-      throw new AppError(
-        'conflict',
-        409,
-        'Your memberships changed meanwhile; try again',
-      );
+    await this.admins.exclusively(async () => {
+      if (await this.organizations.administersAny(principal.userId, dropped))
+        throw new AppError(
+          'conflict',
+          409,
+          'Admins cannot leave their organization',
+        );
+      if (
+        !(await this.members.reorderIfUnchanged(
+          principal.userId,
+          current,
+          next,
+        ))
+      )
+        throw new AppError(
+          'conflict',
+          409,
+          'Your memberships changed meanwhile; try again',
+        );
+    });
     await this.points.refresh(dropped);
   }
 
