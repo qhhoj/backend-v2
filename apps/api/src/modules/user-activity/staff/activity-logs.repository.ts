@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { escapeRegExp } from '@libs/common';
+import { containsText } from '@libs/common';
 import { ACTIVITY_PAGE_SIZE } from '@libs/community';
 import { User, UserActivity, UserSession, uuidStr } from '@libs/database';
 import type { FilterQuery, Model } from 'mongoose';
@@ -41,7 +41,7 @@ export class ActivityLogsRepository {
   /** Every user whose name contains `fragment`: a cap would silently hide rows. */
   async userIdsMatching(fragment: string): Promise<string[]> {
     const rows = await this.users
-      .find({ username: new RegExp(escapeRegExp(fragment), 'i') }, { _id: 1 })
+      .find({ username: containsText(fragment) }, { _id: 1 })
       .lean()
       .exec();
     return rows.map((row) => uuidStr(row._id));

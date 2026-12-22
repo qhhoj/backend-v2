@@ -21,7 +21,7 @@ export class OrganizationRequestQueueController {
    * requests over all organizations, one `state` at a time (`P` by default),
    * newest first, 50 per page. `search` keeps requests whose requester
    * username, or whose organization name, short name or slug, contains the
-   * text (any case).
+   * text, ignoring case and Vietnamese accents.
    */
   @ApiPaginatedResponse(OrganizationRequestResponse)
   @Get()

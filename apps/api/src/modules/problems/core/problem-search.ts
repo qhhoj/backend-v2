@@ -1,7 +1,6 @@
-import { escapeRegExp } from '@libs/common';
+import { containsText } from '@libs/common';
 import { Problem } from '@libs/database';
 import type { FilterQuery } from 'mongoose';
-import { diacriticInsensitivePattern } from './vietnamese-fold';
 
 const PROBLEM_SORT_FIELDS = [
   'date',
@@ -17,13 +16,21 @@ export const PROBLEM_SORT_OPTIONS = PROBLEM_SORT_FIELDS.flatMap((field) => [
 ]);
 const MAX_SEARCH_WORDS = 8;
 
-const anyTitleMatches = (pattern: RegExp): FilterQuery<Problem> => ({
-  $or: [{ code: pattern }, { name: pattern }, { 'translations.name': pattern }],
-});
+/** `q`: the code or any title contains the whole text. */
+export function substringFilter(text: string): FilterQuery<Problem> {
+  const pattern = containsText(text);
+  return {
+    $or: [
+      { code: pattern },
+      { name: pattern },
+      { 'translations.name': pattern },
+    ],
+  };
+}
 
 /**
- * `search`: every whitespace-separated word (first 8) must be a substring of the code or any title,
- * ignoring case and Vietnamese diacritics. A blank query filters nothing (`{}`).
+ * `search`: the code or any title contains each word (the first 8), in any
+ * order. A blank search filters nothing (`{}`).
  */
 export function searchFilter(search: string): FilterQuery<Problem> {
   const words = search
@@ -32,21 +39,7 @@ export function searchFilter(search: string): FilterQuery<Problem> {
     .filter(Boolean)
     .slice(0, MAX_SEARCH_WORDS);
   if (words.length === 0) return {};
-  return {
-    $and: words.map((word) =>
-      anyTitleMatches(new RegExp(diacriticInsensitivePattern(word), 'i')),
-    ),
-  };
-}
-
-/**
- * Case-insensitive substring of the code or any title (`q` on the lists);
- * accents match however they are stored, and the escaped text never acts as a
- * pattern.
- */
-export function substringFilter(text: string): FilterQuery<Problem> {
-  const forms = [text.normalize('NFC'), text.normalize('NFD')];
-  return anyTitleMatches(new RegExp(forms.map(escapeRegExp).join('|'), 'i'));
+  return { $and: words.map((word) => substringFilter(word)) };
 }
 
 /** In-memory twin of `publicEditorialFilter`. */

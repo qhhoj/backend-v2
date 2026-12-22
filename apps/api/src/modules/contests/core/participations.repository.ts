@@ -3,7 +3,7 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { FilterQuery, HydratedDocument, Model } from 'mongoose';
 import {
   AppError,
-  escapeRegExp,
+  containsText,
   isDuplicateKey,
   retryOnDuplicateKey,
 } from '@libs/common';
@@ -540,7 +540,7 @@ export class ParticipationsRepository {
             foreignField: '_id',
             as: 'match',
             pipeline: [
-              { $match: { username: new RegExp(escapeRegExp(text), 'i') } },
+              { $match: { username: containsText(text) } },
               { $project: { _id: 1 } },
             ],
           },

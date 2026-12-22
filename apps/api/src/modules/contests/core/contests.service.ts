@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import { UsersRepository } from '@libs/auth';
 import type { UserDocument } from '@libs/auth';
 import type { Principal } from '@libs/auth';
-import { escapeRegExp, Paginated, REDIS } from '@libs/common';
+import { containsText, Paginated, REDIS } from '@libs/common';
 import { frozenTime, isFrozenFor, liveStatusOf } from '@libs/contests';
 import { narrowTo, uuidStr } from '@libs/database';
 import type { Contest } from '@libs/database';
@@ -176,7 +176,7 @@ export class ContestsService {
     for (const text of [query.search, query.q]) {
       const trimmed = text?.trim();
       if (!trimmed) continue;
-      const pattern = new RegExp(escapeRegExp(trimmed), 'i');
+      const pattern = containsText(trimmed);
       clauses.push({ $or: [{ key: pattern }, { name: pattern }] });
     }
     return { $and: clauses };

@@ -63,6 +63,7 @@ describe('ProblemsRepository', () => {
     for (const filter of [
       searchFilter('xep hang'),
       searchFilter('xếp'),
+      substringFilter('xep hang'),
       substringFilter('xếp hàng'),
       substringFilter('xếp hàng'.normalize('NFD')),
     ]) {
@@ -72,6 +73,7 @@ describe('ProblemsRepository', () => {
         'queue_nfd',
       ]);
     }
+    expect(await problems.find(substringFilter('xep\0'))).toEqual([]);
     await problems.deleteMany({ _id: { $in: stored } });
   });
 

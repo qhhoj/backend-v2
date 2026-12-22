@@ -9,7 +9,6 @@ import {
   IsOptional,
   IsString,
   IsUUID,
-  Matches,
   MaxLength,
 } from 'class-validator';
 import { PROBLEM_SORT_OPTIONS } from '../problem-search';
@@ -31,13 +30,11 @@ export class ProblemFilterQueryDto {
   @IsOptional()
   @IsString()
   @MaxLength(100)
-  @Matches(/^[^\0]*$/)
   search?: string;
-  /** Case-insensitive substring of the code or any title; at most 100 characters. */
+  /** Text in the code or any title, ignoring case and Vietnamese accents; at most 100 characters. */
   @IsOptional()
   @IsString()
   @MaxLength(100)
-  @Matches(/^[^\0]*$/)
   // eslint-disable-next-line id-length -- the wire name, shared with the users list
   q?: string;
   /** Only problems in this problem group (id from `GET /problems/meta`). */

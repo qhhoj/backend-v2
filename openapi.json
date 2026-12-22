@@ -18879,7 +18879,7 @@
             }
           },
           {
-            "description": "Text the comment body contains (case-insensitive).",
+            "description": "Text in the comment, ignoring case and Vietnamese accents.",
             "in": "query",
             "name": "search",
             "required": false,
@@ -19848,7 +19848,7 @@
     },
     "/api/internal/admin/organization-requests": {
       "get": {
-        "description": "Requires `judge.edit_all_organization`. Returns the staff queue of join\nrequests over all organizations, one `state` at a time (`P` by default),\nnewest first, 50 per page. `search` keeps requests whose requester\nusername, or whose organization name, short name or slug, contains the\ntext (any case).",
+        "description": "Requires `judge.edit_all_organization`. Returns the staff queue of join\nrequests over all organizations, one `state` at a time (`P` by default),\nnewest first, 50 per page. `search` keeps requests whose requester\nusername, or whose organization name, short name or slug, contains the\ntext, ignoring case and Vietnamese accents.",
         "operationId": "OrganizationRequestQueueController_list",
         "parameters": [
           {
@@ -19873,7 +19873,7 @@
             }
           },
           {
-            "description": "Keeps requests whose requester username, or whose organization name, short\nname or slug, contains this text (any case).",
+            "description": "Keeps requests whose requester username, or whose organization name, short\nname or slug, contains this text, ignoring case and Vietnamese accents.",
             "in": "query",
             "name": "search",
             "required": false,
@@ -20022,7 +20022,7 @@
             }
           },
           {
-            "description": "Text the title contains (case-insensitive), or an author's exact username.",
+            "description": "Text in the title (ignoring case and Vietnamese accents), or the exact username of an author.",
             "in": "query",
             "name": "search",
             "required": false,
@@ -21069,7 +21069,7 @@
             }
           },
           {
-            "description": "Keeps pages whose url or title contains this text, any case.",
+            "description": "Text in the url or the title, ignoring case and Vietnamese accents.",
             "in": "query",
             "name": "search",
             "required": false,
@@ -25943,24 +25943,22 @@
             }
           },
           {
-            "description": "Key or name substring, case-insensitive; at most 100 characters. ANDed with `search`, which stays.",
+            "description": "The same as `search`; when both are sent, both must match.",
             "in": "query",
             "name": "q",
             "required": false,
             "schema": {
               "maxLength": 100,
-              "pattern": "^[^\\0]*$",
               "type": "string"
             }
           },
           {
-            "description": "Key or name, case-insensitive.",
+            "description": "Text in the key or the name, ignoring case and Vietnamese accents; at most 100 characters.",
             "in": "query",
             "name": "search",
             "required": false,
             "schema": {
               "maxLength": 100,
-              "pattern": "^[^\\0]*$",
               "type": "string"
             }
           }
@@ -31951,7 +31949,7 @@
             }
           },
           {
-            "description": "Substring over name, shortName and slug; surrounding spaces are dropped. 50\nbounds a name; the user search allows 64.",
+            "description": "Text in the name, the short name or the slug, ignoring case and Vietnamese accents.",
             "in": "query",
             "name": "search",
             "required": false,
@@ -33165,7 +33163,7 @@
             }
           },
           {
-            "description": "The `q` query parameter (a longer property name keeps the `id-length` lint\nrule); `name: 'q'` documents the wire name.",
+            "description": "Text in the code or the name, ignoring case and Vietnamese accents.",
             "in": "query",
             "name": "q",
             "required": false,
@@ -35236,18 +35234,16 @@
             "required": false,
             "schema": {
               "maxLength": 100,
-              "pattern": "^[^\\0]*$",
               "type": "string"
             }
           },
           {
-            "description": "Case-insensitive substring of the code or any title; at most 100 characters.",
+            "description": "Text in the code or any title, ignoring case and Vietnamese accents; at most 100 characters.",
             "in": "query",
             "name": "q",
             "required": false,
             "schema": {
               "maxLength": 100,
-              "pattern": "^[^\\0]*$",
               "type": "string"
             }
           },
@@ -36044,18 +36040,16 @@
             "required": false,
             "schema": {
               "maxLength": 100,
-              "pattern": "^[^\\0]*$",
               "type": "string"
             }
           },
           {
-            "description": "Case-insensitive substring of the code or any title; at most 100 characters.",
+            "description": "Text in the code or any title, ignoring case and Vietnamese accents; at most 100 characters.",
             "in": "query",
             "name": "q",
             "required": false,
             "schema": {
               "maxLength": 100,
-              "pattern": "^[^\\0]*$",
               "type": "string"
             }
           },
@@ -42272,13 +42266,12 @@
             }
           },
           {
-            "description": "Case-insensitive substring of the code or name.",
+            "description": "Text in the code or the name, ignoring case and Vietnamese accents.",
             "in": "query",
             "name": "search",
             "required": false,
             "schema": {
               "maxLength": 100,
-              "pattern": "^[^\\0]*$",
               "type": "string"
             }
           },
@@ -42905,7 +42898,6 @@
             "required": false,
             "schema": {
               "maxLength": 100,
-              "pattern": "^[^\\0]*$",
               "type": "string"
             }
           },

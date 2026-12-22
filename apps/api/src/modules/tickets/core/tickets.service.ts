@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { UsersRepository } from '@libs/auth';
 import type { Principal } from '@libs/auth';
-import { AppError, Paginated } from '@libs/common';
+import { AppError, containsText, Paginated } from '@libs/common';
 import { TICKETS_PAGE_SIZE } from '@libs/community';
 import { uuidStr } from '@libs/database';
 import type { Ticket } from '@libs/database';
@@ -11,7 +11,6 @@ import { ContestsRepository } from '../../contests/core/contests.repository';
 import { CurrentContestService } from '../../contests/core/current-contest.service';
 import { ProblemAccess } from '../../problems/core/problem-access';
 import { ProblemsRepository } from '../../problems/core/problems.repository';
-import { diacriticInsensitivePattern } from '../../problems/core/vietnamese-fold';
 import type {
   TicketDetailResponse,
   TicketListItemResponse,
@@ -63,14 +62,11 @@ export class TicketsService {
   }
 
   /**
-   * The title holds the text (as the problem search reads it: no case, no
-   * accents), or the creator's username is the text. A scan of the title, fine
-   * at ticket volumes.
+   * The title contains the text, or the creator's username is the text. A scan
+   * of the title, fine at ticket volumes.
    */
   private async matching(text: string): Promise<FilterQuery<Ticket>> {
-    const title = {
-      title: { $regex: diacriticInsensitivePattern(text), $options: 'i' },
-    };
+    const title = { title: containsText(text) };
     const creators = await this.idsOf([text]);
     return creators.length
       ? { $or: [title, { user: { $in: creators } }] }

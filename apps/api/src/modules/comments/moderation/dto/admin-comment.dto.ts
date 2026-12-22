@@ -12,7 +12,7 @@ export type AdminCommentState = (typeof ADMIN_COMMENT_STATES)[number];
 
 /** The moderators' search over every comment of the site. */
 export class AdminCommentQueryDto {
-  /** Text the comment body contains (case-insensitive). */
+  /** Text in the comment, ignoring case and Vietnamese accents. */
   @IsOptional() @IsString() @MaxLength(100) search?: string;
 
   /** Exact username of the author. */

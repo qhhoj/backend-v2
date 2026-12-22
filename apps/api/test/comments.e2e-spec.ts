@@ -881,7 +881,7 @@ describe('comment votes and moderation', () => {
     const plain = await createComment(api, {
       page: at,
       author: other._id,
-      body: 'cheap trick',
+      body: 'cheap trick, mẹo rẻ tiền',
     });
     await createComment(api, {
       page: { type: 'blog', id: draft._id },
@@ -896,6 +896,7 @@ describe('comment votes and moderation', () => {
         ).expect(200),
       ).map((item) => item.comment.id);
     expect(await search('search=cheap')).toEqual([plain._id, spam._id]);
+    expect(await search('search=re%20tien')).toEqual([plain._id]);
     expect(await search('search=cheap&state=hidden')).toEqual([spam._id]);
     expect(await search(`author=${author.username}`)).toEqual([spam._id]);
     expect(await search('author=nobody-here')).toEqual([]);

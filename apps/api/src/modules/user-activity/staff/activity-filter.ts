@@ -1,4 +1,4 @@
-import { DAY_MS, escapeRegExp } from '@libs/common';
+import { containsText, DAY_MS, escapeRegExp } from '@libs/common';
 import type { UserActivity } from '@libs/database';
 import type { FilterQuery } from 'mongoose';
 
@@ -25,6 +25,6 @@ export function activityFilter(
   if (scope.kind === 'anonymous') filter.userId = null;
   if (scope.kind === 'users') filter.userId = { $in: scope.ids };
   if (ip) filter.ip = new RegExp(`^${escapeRegExp(ip)}`);
-  if (path) filter.path = new RegExp(escapeRegExp(path), 'i');
+  if (path) filter.path = containsText(path);
   return filter;
 }

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { UsersRepository } from '@libs/auth';
 import type { Principal } from '@libs/auth';
-import { AppError, escapeRegExp, excerpt, Paginated } from '@libs/common';
+import { AppError, containsText, excerpt, Paginated } from '@libs/common';
 import { uuidStr } from '@libs/database';
 import type { Comment } from '@libs/database';
 import type { FilterQuery } from 'mongoose';
@@ -68,7 +68,7 @@ export class CommentAdminService {
     }
     if (pageType) filter['page.type'] = pageType;
     if (search?.trim()) {
-      filter.body = { $regex: escapeRegExp(search.trim()), $options: 'i' };
+      filter.body = containsText(search.trim());
       filter.deletedAt = null;
     }
     return filter;
