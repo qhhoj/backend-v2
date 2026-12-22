@@ -94,7 +94,6 @@ import { OrganizationUsageService } from './usage/organization-usage.service';
   ],
   exports: [
     OrganizationsRepository,
-    OrganizationRequestsRepository,
     MemberAdmission,
     OrganizationAdminsService,
     OrganizationMembersRepository,
