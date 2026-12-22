@@ -53,12 +53,16 @@ const NOT_HELD = () =>
 /** The result file being written to GridFS: counts bytes against the plan's cap and never holds more than one chunk in memory. */
 class ResultUpload {
   bytes = 0;
+  private failure: Error | null = null;
 
   constructor(
     readonly generationId: string,
     private readonly file: mongo.GridFSBucketWriteStream,
     private readonly maxBytes: number,
-  ) {}
+  ) {
+    // a chunk may fail while the judge's next message is awaited; an unheard 'error' ends the process
+    file.on('error', (error) => (this.failure = error));
+  }
 
   get fileId(): unknown {
     return this.file.id;
@@ -71,13 +75,20 @@ class ResultUpload {
         status.RESOURCE_EXHAUSTED,
         `result over ${this.maxBytes} bytes`,
       );
+    this.throwFailure();
     if (!this.file.write(data)) await once(this.file, 'drain');
   }
 
   async finish(): Promise<void> {
+    this.throwFailure();
     const finished = once(this.file, 'finish');
     this.file.end();
     await finished;
+  }
+
+  /** A failed stream emits neither 'drain' nor 'finish' again, so waiting on it would hang. */
+  private throwFailure(): void {
+    if (this.failure) throw this.failure;
   }
 
   /** Stops writing and deletes the chunks stored so far. */
