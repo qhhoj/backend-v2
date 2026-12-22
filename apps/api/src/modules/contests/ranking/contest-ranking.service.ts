@@ -1,12 +1,10 @@
-import { Inject, Injectable } from '@nestjs/common';
-import type Redis from 'ioredis';
+import { Injectable } from '@nestjs/common';
 import type { Principal } from '@libs/auth';
 import { constantTimeEqual, sha256 } from '@libs/auth';
 import {
   AppError,
   competitionRanks,
   RateLimitService,
-  REDIS,
   unique,
 } from '@libs/common';
 import {
@@ -26,6 +24,8 @@ import type { ContestParticipation } from '@libs/database';
 import { ProblemsRepository } from '../../problems/core/problems.repository';
 import { ContestAccess } from '../core/contest-access';
 import { ContestViewerService } from '../core/contest-viewer.service';
+import { ContestBoardCacheService } from '../core/contest-board-cache.service';
+import { ContestsRepository } from '../core/contests.repository';
 import type { ContestDocument } from '../core/contests.repository';
 import { ContestsService } from '../core/contests.service';
 import type { ParticipationDocument } from '../core/participations.repository';
@@ -89,7 +89,6 @@ const rankedStandings = (
   return { standings, ranks };
 };
 
-/** Legacy `ContestRanking`, as JSON (the frontend renders cells from `formatData`). */
 /** Before the start only editors and testers learn the problem set: others get the board without its problem columns or cells. Applied after the shared cache, which keeps the full board. */
 const withoutProblems = (
   board: RankingResponse,
@@ -108,10 +107,9 @@ const ownScore = ({ score, cumtime }: Pick<Standing, 'score' | 'cumtime'>) => ({
   cumtime,
 });
 
+/** The contest's ranking as JSON; the frontend renders the cells. */
 @Injectable()
 export class ContestRankingService {
-  private readonly builds = new Map<string, Promise<RankingResponse>>();
-
   constructor(
     private readonly contestsService: ContestsService,
     private readonly viewers: ContestViewerService,
@@ -119,7 +117,8 @@ export class ContestRankingService {
     private readonly rankingUsers: RankingUsersRepository,
     private readonly ratingChanges: RatingChangesRepository,
     private readonly problems: ProblemsRepository,
-    @Inject(REDIS) private readonly redis: Redis,
+    private readonly contests: ContestsRepository,
+    private readonly cache: ContestBoardCacheService,
     private readonly rateLimit: RateLimitService,
   ) {}
 
@@ -213,36 +212,25 @@ export class ContestRankingService {
         await this.participations.rankingRows(contest._id, { withVirtual }),
         { isFrozenView, isRanked: true },
       );
-    const cacheKey = rankingCacheKey(contest._id, withVirtual, isFrozenView);
-    const inFlight = this.builds.get(cacheKey);
-    if (inFlight) return inFlight;
-    const pendingBoard = this.cachedBoard(contest, cacheKey, boardView).finally(
-      () => this.builds.delete(cacheKey),
+    return this.cache.read(
+      contest._id,
+      rankingCacheKey(contest._id, withVirtual, isFrozenView),
+      async () => {
+        // An edit may have purged the board after the caller read the contest.
+        const current = (await this.contests.findById(contest._id)) ?? contest;
+        return {
+          value: await this.buildBoard(
+            current,
+            await this.participations.rankingRows(contest._id, { withVirtual }),
+            { isFrozenView, isRanked: true },
+          ),
+          seconds: Math.max(
+            current.scoreboardCacheTimeout,
+            MIN_RANKING_CACHE_SECONDS,
+          ),
+        };
+      },
     );
-    this.builds.set(cacheKey, pendingBoard);
-    return pendingBoard;
-  }
-
-  /** Redis hit, or one build and write; concurrent misses on a key share this call (`builds`). */
-  private async cachedBoard(
-    contest: ContestDocument,
-    cacheKey: string,
-    { withVirtual, isFrozenView }: BoardView,
-  ): Promise<RankingResponse> {
-    const hit = await this.redis.get(cacheKey);
-    if (hit) return JSON.parse(hit) as RankingResponse;
-    const ranking = await this.buildBoard(
-      contest,
-      await this.participations.rankingRows(contest._id, { withVirtual }),
-      { isFrozenView, isRanked: true },
-    );
-    await this.redis.set(
-      cacheKey,
-      JSON.stringify(ranking),
-      'EX',
-      Math.max(contest.scoreboardCacheTimeout, MIN_RANKING_CACHE_SECONDS),
-    );
-    return ranking;
   }
 
   /** Legacy `ContestPublicRanking`: a plaintext code compared in constant time against the stored hash; wrong codes spend the IP's budget. A contest without a code refuses before the budget: there is nothing to guess. */
