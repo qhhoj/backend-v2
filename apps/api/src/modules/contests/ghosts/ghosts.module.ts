@@ -16,6 +16,5 @@ import { GhostsService } from './ghosts.service';
   ],
   controllers: [GhostsController],
   providers: [GhostsRepository, GhostsService],
-  exports: [GhostsRepository],
 })
 export class GhostsModule {}
