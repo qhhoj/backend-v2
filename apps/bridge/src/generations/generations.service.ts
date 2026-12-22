@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger } from '@nestjs/common';
 import { BRIDGE_TIMINGS } from '../bridge-timings';
 import type { BridgeTimings } from '../bridge-timings';
 import type { DispatchTarget } from '../dispatch/slots';
+import { retryWrite } from '../write-retry';
 import { failureOf, generateOf, jobFailure } from './generation-messages';
 import type { GenerationDone } from '@libs/judge-proto';
 import type { GenerationFeature } from '@libs/judging';
@@ -70,7 +71,12 @@ export class GenerationsService {
     if (!judge.generations.has(id)) return;
     this.clearDeadline(id);
     try {
-      await this.record(judge, message);
+      await retryWrite(() => this.record(judge, message), {
+        firstWaitMs: this.timings.writeRetryMs,
+        mayRetry: () => !judge.isClosed,
+        onRetry: (reason) =>
+          this.logger.warn(`Storing the end of generation ${id} ${reason}`),
+      });
     } finally {
       judge.generations.delete(id);
     }

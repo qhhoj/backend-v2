@@ -1,7 +1,7 @@
 import { status } from '@grpc/grpc-js';
 import type { ServerDuplexStream } from '@grpc/grpc-js';
 import { Logger } from '@nestjs/common';
-import { clipBytes, sleep } from '@libs/common';
+import { clipBytes } from '@libs/common';
 import { newId } from '@libs/database';
 import {
   BridgeMessage,
@@ -28,6 +28,7 @@ import type { AssignRequest } from '../submissions/assign-request';
 import type { RunsService } from '../submissions/runs.service';
 import { IncompleteRunError } from '../submissions/write-outcome';
 import type { RunKey, WriteOutcome } from '../submissions/write-outcome';
+import { retryWrite } from '../write-retry';
 import type { AcceptClock } from './accept-clock';
 import { MAX_LOG_BYTES, MAX_MESSAGES_PER_SECOND } from './link-limits';
 import { MessageRate } from './message-rate';
@@ -48,8 +49,6 @@ import { flood, ProtocolError, seqGap } from './protocol-error';
 
 /** Legacy: the reported ping is the mean of the last 6 round trips. */
 const PING_SAMPLES = 6;
-/** Tries of a `Final` write in the session (Mongo failover): 0.5 + 1 + 2 + 4 s of waits with the default timings, while the judge's other messages wait behind it. */
-const FINAL_WRITE_ATTEMPTS = 5;
 /** Runs a session remembers as ended or aborted (a Final resent before its ack, a late Accepted, a second Abort): enough for any replay window, bounded for a session that lives for weeks. */
 const RUNS_REMEMBERED = 1024;
 
@@ -107,6 +106,9 @@ interface Handled {
   ref: AssignmentRef;
   outcome: WriteOutcome;
 }
+
+/** Every try to store a run message failed: the judge has to send it again in a new session. */
+class NotStoredError extends Error {}
 
 /** One judge's `Session` stream: Hello first, liveness, the flood cap, one message handled at a time (the stream is paused meanwhile, so HTTP/2 flow control pushes back on the judge), an ack per stored message, and Assign/Abort/Disconnect from the dispatcher. */
 export class JudgeSession implements DispatchTarget {
@@ -279,7 +281,7 @@ export class JudgeSession implements DispatchTarget {
     return false;
   }
 
-  /** A protocol error ends the session; a server-side failure (Mongo, Redis) is logged and the judge kept (legacy: "THIS IS A SERVER"), except during Hello. */
+  /** A protocol error or a run message that could not be stored ends the session; any other server-side failure (Mongo, Redis) is logged and the judge kept, except during Hello. */
   private async handleSafely(decoded: DecodedJudgeMessage): Promise<void> {
     try {
       await this.handle(decoded);
@@ -289,6 +291,9 @@ export class JudgeSession implements DispatchTarget {
       this.logger.error(
         `Judge ${this.name}: handling ${messageContext(decoded.message.body)} failed: ${(error as Error).message}`,
       );
+      // without its ack the judge's next message would be a seq gap, blamed on the judge
+      if (error instanceof NotStoredError)
+        this.end(status.UNAVAILABLE, 'a run message could not be stored');
     } finally {
       this.handledCount += 1;
     }
@@ -451,9 +456,7 @@ export class JudgeSession implements DispatchTarget {
     let handled: Handled | null;
     this.settling.add(windingKey(ref));
     try {
-      handled = await this.handleRun(final, (key) =>
-        this.storeFinal(key, report),
-      );
+      handled = await this.handleRun(final, (key) => this.settle(key, report));
     } catch (error) {
       this.settling.delete(windingKey(ref));
       if (error instanceof ProtocolError || this.isClosed) throw error;
@@ -475,33 +478,6 @@ export class JudgeSession implements DispatchTarget {
     await this.services.dispatch.runEnded(this, ref, {
       retried: isRequeuedByJudge(report) && outcome === 'applied',
     });
-  }
-
-  /** judge-v2 sends a Final once per session and nothing asks for it again, so its write is retried here (with doubling waits) until it is stored, the session ends or the tries run out. Every try is idempotent: the seq compare-and-set turns a write that did land into `duplicate`. */
-  private async storeFinal(
-    key: RunKey,
-    report: FinalReport,
-  ): Promise<WriteOutcome> {
-    let waitMs = this.services.timings.finalWriteRetryMs;
-    for (let attempt = 1; ; attempt += 1) {
-      try {
-        return await this.settle(key, report);
-      } catch (error) {
-        const isLast = attempt >= FINAL_WRITE_ATTEMPTS || this.isClosed;
-        // an incomplete run fails every try alike: it goes to `finalNotStored` at once
-        if (
-          error instanceof ProtocolError ||
-          error instanceof IncompleteRunError ||
-          isLast
-        )
-          throw error;
-        this.logger.warn(
-          `Judge ${this.name}: storing the Final of submission ${key.ref.submissionId} gen ${key.ref.generation} failed (try ${attempt}), retrying in ${waitMs} ms: ${(error as Error).message}`,
-        );
-        await sleep(waitMs);
-        waitMs *= 2;
-      }
-    }
   }
 
   /** The Final could not be stored: the judge already finished the run, so the Abort only clears it from the judge's outbox (no Final follows) and the dispatcher frees the slot at once and requeues the row. */
@@ -574,9 +550,34 @@ export class JudgeSession implements DispatchTarget {
     const seq = seqOf(message.seq);
     if (!this.holds(ref)) return this.onUnheld(ref, isAccept);
     if (seq === 1) this.clearAcceptTimer(ref);
-    const outcome = await write({ ref, judgeName: this.name, seq });
+    const outcome = await this.store({ ref, judgeName: this.name, seq }, write);
     this.afterWrite(ref, seq, outcome);
     return { ref, outcome };
+  }
+
+  /** A judge sends each message once per session, so a failed write is retried here while its other messages wait. The seq compare-and-set turns a try that did land into `duplicate`. */
+  private async store(
+    key: RunKey,
+    write: (key: RunKey) => Promise<WriteOutcome>,
+  ): Promise<WriteOutcome> {
+    const { submissionId, generation } = key.ref;
+    try {
+      return await retryWrite(() => write(key), {
+        firstWaitMs: this.services.timings.writeRetryMs,
+        // an incomplete run fails every try alike
+        mayRetry: (error) =>
+          !this.isClosed &&
+          !(error instanceof ProtocolError) &&
+          !(error instanceof IncompleteRunError),
+        onRetry: (reason) =>
+          this.logger.warn(
+            `Judge ${this.name}: storing seq ${key.seq} of submission ${submissionId} gen ${generation} ${reason}`,
+          ),
+      });
+    } catch (error) {
+      if (error instanceof ProtocolError) throw error;
+      throw new NotStoredError((error as Error).message);
+    }
   }
 
   private afterWrite(

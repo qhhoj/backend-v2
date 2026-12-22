@@ -16,7 +16,10 @@ import {
 } from '@libs/judging';
 import type { GenerationPlan } from '@libs/judging';
 import { DispatcherService } from '../src/dispatch/dispatcher.service';
-import { GENERATION_RETENTION_MS } from '../src/generations/generations.repository';
+import {
+  GENERATION_RETENTION_MS,
+  GenerationsRepository,
+} from '../src/generations/generations.repository';
 import { FakeJudge } from './fake-judge';
 import { seedJudge } from './fixtures';
 import { setupBridgeTest } from './setup';
@@ -227,6 +230,20 @@ describe('Test generation (bridge + gRPC FakeJudge)', () => {
       .openDownloadStream(done.resultFileId as never)
       .toArray();
     expect(Buffer.concat(stored).equals(zip)).toBe(true);
+  });
+
+  it('marks the row done when its first write fails and a later try lands', async () => {
+    const judge = await capable();
+    const id = await seed();
+    await publish(id);
+    await judge.next('generate');
+    await judge.uploadGeneratedTests(id, [randomBytes(MIB)]);
+    const failing = jest
+      .spyOn(bridge.module.get(GenerationsRepository), 'complete')
+      .mockRejectedValueOnce(new Error('mongo down'));
+    judge.generationDone(id);
+    await toBe(id, 'done');
+    failing.mockRestore();
   });
 
   it('refuses an upload over the plan cap with RESOURCE_EXHAUSTED and leaves no file behind', async () => {
