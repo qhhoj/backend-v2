@@ -206,6 +206,8 @@ export class JudgeLinkServer {
   private onSocket(socket: Socket): void {
     if (this.accepting) return this.serve(socket);
     socket.pause();
+    // grpc-js listens only once the socket is served; an unheard 'error' ends the process
+    socket.on('error', () => socket.destroy());
     this.held.add(socket);
     socket.once('close', () => this.held.delete(socket));
   }

@@ -80,6 +80,7 @@ function setup(authenticate: jest.Mock) {
   const internals = server as unknown as {
     openSession(call: FakeCall): Promise<void>;
     serve(socket: Socket): void;
+    onSocket(socket: Socket): void;
     sessions: Set<unknown>;
   };
   const open = (call: FakeCall) => internals.openSession(call);
@@ -87,6 +88,7 @@ function setup(authenticate: jest.Mock) {
     server,
     open,
     serve: (socket: Socket) => internals.serve(socket),
+    connect: (socket: Socket) => internals.onSocket(socket),
     sessions: internals.sessions,
   };
 }
@@ -216,5 +218,20 @@ describe('JudgeLinkServer', () => {
     await open(new FakeCall('bad name!', 'key'));
     const [[line]] = warned.mock.calls as string[][];
     expect(line).toContain('(invalid name)');
+  });
+
+  it('drops a connection that fails while it waits for start-up to finish, and keeps running', () => {
+    const { connect } = setup(jest.fn());
+    const socket = Object.assign(new EventEmitter(), {
+      destroyed: false,
+      pause: () => undefined,
+      destroy: () => {
+        socket.destroyed = true;
+        socket.emit('close');
+      },
+    });
+    connect(socket as unknown as Socket);
+    socket.emit('error', new Error('read ECONNRESET'));
+    expect(socket.destroyed).toBe(true);
   });
 });
