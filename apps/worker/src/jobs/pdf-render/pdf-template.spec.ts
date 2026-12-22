@@ -3,7 +3,7 @@ import { buildPdfHtml, formatKilobytes } from './pdf-template';
 const input = {
   title: 'A <b>& B</b>',
   descriptionHtml:
-    '<p>x</p><div class="h-scrollable-table"><table class="table"><tr><td>1</td></tr></table></div><img src="/media/images/a.png"><a href="//cdn.test/x">x</a>',
+    '<p>x</p><img src="/media/images/a.png"><a href="//cdn.test/x">x</a>',
   timeLimit: 1.5,
   memoryLimit: 262144,
   languageLimits: [{ language: 'Python 3', timeLimit: 3, memoryLimit: 524288 }],
@@ -24,16 +24,21 @@ describe('pdf template', () => {
   ])('formats %d KB as %s', (kilobytes, expected) =>
     expect(formatKilobytes(kilobytes)).toBe(expected),
   );
-  it('escapes the title, unwraps tables, resolves media to the volume and protocol-relative urls to https', () => {
+  it('escapes the title, resolves media to the volume and protocol-relative urls to https', () => {
     const html = buildPdfHtml(input);
     expect(html).toContain('<h2>A &lt;b&gt;&amp; B&lt;/b&gt;</h2>');
     expect(html).toContain('<title>A &lt;b&gt;&amp; B&lt;/b&gt;</title>');
-    expect(html).not.toContain('h-scrollable-table');
-    expect(html).toContain('<table class="table"><tr><td>1</td></tr></table>');
     expect(html).toContain('src="file:///var/lib/qhhoj/media/images/a.png"');
     expect(html).toContain('href="https://cdn.test/x"');
     expect(html).toContain(
       '<link rel="stylesheet" href="file:///repo/node_modules/katex/dist/katex.min.css">',
+    );
+  });
+  it('keeps a container that ends right after its table', () => {
+    const descriptionHtml =
+      '<div class="note"><table border="1"><tr><td>1</td></tr></table></div><p>after</p>';
+    expect(buildPdfHtml({ ...input, descriptionHtml })).toContain(
+      descriptionHtml,
     );
   });
   it.each([
