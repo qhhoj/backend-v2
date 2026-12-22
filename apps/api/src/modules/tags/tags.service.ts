@@ -21,6 +21,7 @@ import {
   TagResponse,
 } from './dto/tag.response';
 import { UserSummaryResponse } from '../shared/dto/user-summary.response';
+import { RevisionsRepository } from '../shared/revisions.repository';
 import { TagGroupsQuerier } from './tag-groups.querier';
 import { parseProblemLink } from './tag-links';
 import { TagProblemsRepository } from './tag-problems.repository';
@@ -39,6 +40,7 @@ export class TagsService {
     private readonly tags: TagsQuerier,
     private readonly repository: TagProblemsRepository,
     private readonly users: UsersRepository,
+    private readonly revisions: RevisionsRepository,
   ) {}
 
   async list(
@@ -111,7 +113,8 @@ export class TagsService {
           ? this.alreadyExists(parsed.code)
           : error;
       });
-    await this.repository.appendRevision({
+    await this.revisions.append({
+      entity: 'tagProblem',
       entityId: problem._id,
       action: 'create',
       userId: auth.principal.userId,
@@ -161,7 +164,8 @@ export class TagsService {
       )
         added.push(tag);
     if (added.length)
-      await this.repository.appendRevision({
+      await this.revisions.append({
+        entity: 'tagProblem',
         entityId: problem._id,
         action: 'assign',
         userId: auth.principal.userId,

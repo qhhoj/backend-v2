@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '@libs/auth';
+import { SharedApiModule } from '../shared/shared-api.module';
 import { TagGroupsQuerier } from './tag-groups.querier';
 import { TagProblemsRepository } from './tag-problems.repository';
 import { TagsController } from './tags.controller';
@@ -7,7 +8,7 @@ import { TagsQuerier } from './tags.querier';
 import { TagsService } from './tags.service';
 
 @Module({
-  imports: [AuthModule],
+  imports: [AuthModule, SharedApiModule],
   controllers: [TagsController],
   providers: [
     TagGroupsQuerier,
@@ -15,6 +16,6 @@ import { TagsService } from './tags.service';
     TagProblemsRepository,
     TagsService,
   ],
-  exports: [TagGroupsQuerier, TagsQuerier, TagProblemsRepository],
+  exports: [TagProblemsRepository],
 })
 export class TagsApiModule {}
