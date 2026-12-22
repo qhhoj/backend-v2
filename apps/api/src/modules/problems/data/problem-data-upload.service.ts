@@ -295,7 +295,10 @@ export class ProblemDataUploadService {
       after: stored,
       comment: `${kind} uploaded`,
     });
-    await this.sourceChecks.afterFileChange(problem._id, kind, stored);
+    await this.sourceChecks.afterFileChange(problem._id, kind, {
+      data: stored,
+      dataVersion: version + 1,
+    });
     await this.storage.afterWrite(organizationId);
     return this.store.response(auth.principal, problem, stored, archiveFiles);
   }

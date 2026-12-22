@@ -30,8 +30,9 @@ export interface PdfRenderJob {
 export interface SourceCheckJob {
   problemId: string;
   kind: 'customChecker' | 'customGrader';
-  /** The uploaded name; a later upload or removal makes the job a no-op. */
   file: string;
+  /** The `dataVersion` on the problem's check row; any other makes the job a no-op. Absent on jobs queued before it. */
+  dataVersion?: number;
 }
 
 export type SolversRecomputeReason = 'deleted' | 'restored';
@@ -240,7 +241,7 @@ export const problemJobs = {
   sourceCheck: defineJob<SourceCheckJob>({
     queue: 'source-compile-check',
     name: 'source-compile-check',
-    options: { removeOnComplete: true, removeOnFail: 100 },
+    options: { ...JOB_RETRY, removeOnComplete: true, removeOnFail: 100 },
     describe: ({ kind, file }) => `Compile check of ${kind} ${file}`,
     concurrency: 2,
   }),

@@ -128,6 +128,8 @@ export class SourceCheck {
   /** Compile log of an `error`, reason of an `unavailable`; empty otherwise. */
   @Prop({ default: '' }) log!: string;
   @Prop({ type: Date, default: null }) checkedAt!: Date | null;
+  /** The problem's `dataVersion` the check was queued for: a new file can keep the old name. Absent on older rows. */
+  @Prop({ type: Number }) dataVersion?: number;
 }
 export const SourceCheckSchema = SchemaFactory.createForClass(SourceCheck);
 

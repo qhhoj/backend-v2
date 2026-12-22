@@ -75,11 +75,10 @@ export class ProblemDataService {
       comment: 'Data edited from site',
     });
     if (stored.grader !== previous.grader)
-      await this.sourceChecks.afterFileChange(
-        problem._id,
-        'customGrader',
-        stored,
-      );
+      await this.sourceChecks.afterFileChange(problem._id, 'customGrader', {
+        data: stored,
+        dataVersion: version + 1,
+      });
     return this.store.response(auth.principal, problem, stored, archiveFiles);
   }
 
@@ -121,7 +120,10 @@ export class ProblemDataService {
       after: stored,
       comment: `${kind} removed`,
     });
-    await this.sourceChecks.afterFileChange(problem._id, kind, stored);
+    await this.sourceChecks.afterFileChange(problem._id, kind, {
+      data: stored,
+      dataVersion: version + 1,
+    });
     return this.store.response(auth.principal, problem, stored, archiveFiles);
   }
 

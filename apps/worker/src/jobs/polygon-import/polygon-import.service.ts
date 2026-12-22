@@ -638,10 +638,7 @@ export class PolygonImportService {
     );
     if (attention || pdfAttention) return attention ?? pdfAttention;
     return this.attentionOnFailure(job.code, async () => {
-      await this.sourceChecks.checkAfterImport(
-        applied.problemId,
-        read.imported,
-      );
+      await this.sourceChecks.checkAfterImport(applied, read.imported);
     });
   }
 

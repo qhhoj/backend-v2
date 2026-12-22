@@ -43,8 +43,7 @@ describe('checkOf', () => {
   const now = new Date('2026-10-11T00:00:00Z');
 
   it('a finished compile is ok', () => {
-    expect(checkOf({ kind: 'done' }, 'chk.cpp', now)).toEqual({
-      file: 'chk.cpp',
+    expect(checkOf({ kind: 'done' }, now)).toEqual({
       status: 'ok',
       log: '',
       checkedAt: now,
@@ -54,7 +53,6 @@ describe('checkOf', () => {
   it("a compile error is the teacher's, with the log cut to size", () => {
     const check = checkOf(
       failure('COMPILE', 'COMPILE_ERROR', 'x'.repeat(MAX_LOG_CHARS + 5)),
-      'chk.cpp',
       now,
     );
     expect(check.status).toBe('error');
@@ -63,13 +61,13 @@ describe('checkOf', () => {
 
   it('anything else means no judge could check it, with the reason', () => {
     expect(
-      checkOf(failure('JOB', 'INTERNAL', 'judge disconnected'), 'chk.cpp', now),
+      checkOf(failure('JOB', 'INTERNAL', 'judge disconnected'), now),
     ).toMatchObject({
       status: 'unavailable',
       log: 'JOB INTERNAL: judge disconnected',
     });
     for (const kind of ['timeout', 'no-judge', 'cancelled'] as const)
-      expect(checkOf({ kind }, 'chk.cpp', now).status).toBe('unavailable');
+      expect(checkOf({ kind }, now).status).toBe('unavailable');
   });
 });
 
