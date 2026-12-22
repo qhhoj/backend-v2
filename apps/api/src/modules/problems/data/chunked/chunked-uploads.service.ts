@@ -8,7 +8,6 @@ import {
   invalidField,
   RateLimitService,
 } from '@libs/common';
-import { isProblemRenamed } from '@libs/problems';
 import { rejectFile, saveMultipartFile } from '../../../shared/multipart';
 import type { ProblemDocument } from '../../core/problems.repository';
 import {
@@ -123,14 +122,8 @@ export class ChunkedUploadsService {
   }
 
   /**
-   * Answers like the single archive upload. Already stored (see `storedState`) answers the stored data and charges
-   * nothing, so a complete retried after a lost answer, a lost marker or a restart never stores twice. Every chunk must
-   * be received and one upload of the budget spent before the stored check, which may hash the stored archive; the hit
-   * is given back when the answer is "stored". Otherwise it gives back a charge a previous complete still holds (the
-   * process died inside its write), joins and checks the chunks, and stores them pinned to the data version it read: a
-   * write that lands meanwhile, including a second complete after a lost lock, makes this one 409 `conflict` (refunded
-   * if it had spent). A size or sha256 mismatch, or a refused zip, drops the session (nothing charged); any other
-   * refusal keeps the chunks, so complete can be retried.
+   * Answers like the single archive upload, and a repeat of a stored one answers the same without a charge.
+   * Wrong bytes or a refused zip end the session; after any other refusal, complete can be retried.
    */
   async complete(
     auth: AuthContext,
@@ -164,7 +157,7 @@ export class ChunkedUploadsService {
     return answer;
   }
 
-  /** Under the session's lock: a chunk or complete running is 409 `busy`, so a cancel never answers while a complete may still store. A stored upload (the same durable check as complete, made only when every chunk is received) can no longer be cancelled (404) and is marked completed, so a repeated cancel reads no file; dropping it gives back a charge a crashed complete still holds. */
+  /** A stored upload can no longer be cancelled (404); a chunk or complete still running is 409 `busy`. */
   async cancel(
     auth: AuthContext,
     target: { code: string; id: string },
@@ -258,17 +251,12 @@ export class ChunkedUploadsService {
     }
   }
 
-  /** The chunks in one `stageUpload` file, refused (and the session dropped) unless they are the announced file; a part lost on disk is 409 `chunks_missing` and must be sent again. A problem renamed meanwhile also drops the session (409 issue `problem_renamed`): it can only be resumed under the old code. */
+  /** The chunks joined in one staged file; the session ends when they are not the announced file. */
   private async assembleVerified(
     problem: ProblemDocument,
     session: UploadSession,
   ): Promise<string> {
-    const staged = await this.store
-      .stageUpload(problem)
-      .catch(async (error: unknown) => {
-        if (isProblemRenamed(error)) await this.drop(session);
-        throw error;
-      });
+    const staged = await this.store.stageUpload(problem);
     try {
       const { bytes, sha256 } = await this.parts.assemble(
         session.id,

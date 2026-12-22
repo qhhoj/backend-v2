@@ -66,13 +66,16 @@ export class HeldCharges {
     await this.sessions.releaseCharge(id);
   }
 
-  /** The sweep's part: settles the charges of sessions that are gone. Each takes the session's lock, so a complete still writing (it renews the lock) is skipped. */
+  /** The sweep's part: settles the charges of sessions that are gone. Each takes the session's lock, so a complete still writing (it renews the lock) is skipped. One that fails is left for the next sweep. */
   async settleAbandoned(): Promise<void> {
     for (const id of await this.sessions.heldChargeIds())
       await this.sessions
         .withSessionLock(id, () => this.settleIfGone(id))
         .catch((error: unknown) => {
-          if (!isBusy(error)) throw error;
+          if (!isBusy(error))
+            this.logger.error(
+              `Settling the abandoned charge of upload ${id} failed: ${(error as Error).message}`,
+            );
         });
   }
 
