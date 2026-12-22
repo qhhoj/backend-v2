@@ -11,11 +11,11 @@ import { BridgeModule } from '../src/bridge.module';
 import { MigrationsModule } from '../../worker/src/migrations/migrations.module';
 import { WorkerModule } from '../../worker/src/worker.module';
 import { workerTuning } from '../../worker/src/worker-tuning';
-import { bridgeTuning } from '../src/bridge-tuning';
 import {
   apiConfig,
   bridgeConfig,
   ENV,
+  STREAM_TUNING,
   TUNING,
   workerConfig,
 } from '@libs/common';
@@ -40,7 +40,7 @@ const ALL_FIELDS = new Set(
   ),
 );
 const ALL_TUNING = new Set(
-  [apiTuning, workerTuning, bridgeTuning].flatMap((tuning) =>
+  [apiTuning, workerTuning, STREAM_TUNING].flatMap((tuning) =>
     Object.keys(tuning),
   ),
 );
@@ -50,7 +50,7 @@ const PROCESSES: Process[] = [
   ['api', AppModule, apiConfig, apiTuning],
   ['worker', WorkerModule, workerConfig, workerTuning],
   ['worker migrate', MigrationsModule, workerConfig, workerTuning],
-  ['bridge', BridgeModule, bridgeConfig, bridgeTuning],
+  ['bridge', BridgeModule, bridgeConfig, STREAM_TUNING],
 ];
 
 /** The fields each class that injects `token` reads (`<name>.<field>`, its own source and its base classes'), by class name. */

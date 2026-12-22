@@ -102,7 +102,7 @@ interface JudgingInputs {
     | 'mirrorRoot'
   >;
   source: string;
-  language: Pick<Language, 'fileOnly' | 'fileSizeLimit'> | null;
+  language: Pick<Language, 'fileOnly'> | null;
   contestMeta: ContestMeta | undefined;
 }
 
@@ -506,9 +506,7 @@ export class SubmissionsRepository {
         })
         .lean(),
       this.sources.findById(submissionId).lean(),
-      this.languages
-        .findById(submission.language, { fileOnly: 1, fileSizeLimit: 1 })
-        .lean(),
+      this.languages.findById(submission.language, { fileOnly: 1 }).lean(),
       submission.contest
         ? this.contestMetaOf([submissionId])
         : Promise.resolve(new Map<string, ContestMeta>()),
