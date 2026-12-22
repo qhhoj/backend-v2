@@ -151,7 +151,7 @@ export class ProblemExternalJudgeService {
       );
   }
 
-  /** Every mapped language exists and takes typed source. */
+  /** Every mapped language exists and takes typed source; an active link maps at least one, or nobody could submit. */
   private assertMappable(dto: PutExternalJudgeDto): void {
     const problems = dto.languages.flatMap(({ languageId }) => {
       const language = this.languages.byId(languageId);
@@ -160,6 +160,8 @@ export class ProblemExternalJudgeService {
         ? [`${language.name} takes a file and cannot be mapped.`]
         : [];
     });
+    if (dto.isActive && dto.languages.length === 0)
+      problems.push('An active link needs at least one language.');
     if (problems.length)
       throw new AppError('validation_failed', 400, 'Invalid language mapping', {
         languages: problems,

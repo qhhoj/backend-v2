@@ -119,6 +119,10 @@ export class ProblemCloneService {
           withCodeTaken(() =>
             this.repository.create({
               ...copied,
+              // The clone has no external judge link, so it takes the languages from before one.
+              allowedLanguages:
+                source.externalJudge?.previousLanguages ??
+                source.allowedLanguages,
               materialUrl: material?.url ?? null,
               materialBytes: material ? source.materialBytes : 0,
               code: dto.code,
