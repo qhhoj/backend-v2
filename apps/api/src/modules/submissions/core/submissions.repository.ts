@@ -20,6 +20,7 @@ import {
 import {
   effectsDue,
   JUDGE_COMMAND_BATCH,
+  JUDGEABLE_PENDING,
   requeueUpdate,
   SOLVED_FILTER,
 } from '@libs/judging';
@@ -233,6 +234,17 @@ export class SubmissionsRepository {
       )
       .exec();
     return modifiedCount;
+  }
+
+  /** A row waiting for its contest's final judging is queued now; false when it no longer waits. */
+  async queuePending(id: string, priority: number): Promise<boolean> {
+    const { modifiedCount } = await this.submissions
+      .updateOne(
+        { _id: id, ...JUDGEABLE_PENDING },
+        requeueUpdate(priority, { keepsPin: true }),
+      )
+      .exec();
+    return modifiedCount > 0;
   }
 
   /** Legacy `Submission.reject`, once judging is over: result RJ, no points, cases cleared. */
