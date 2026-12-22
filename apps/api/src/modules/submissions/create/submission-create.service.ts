@@ -262,6 +262,8 @@ export class SubmissionCreateService {
       {
         key: `submit-lock:user:${principal.userId}`,
         ttlSeconds: USER_LOCK_SECONDS,
+        // An uploaded file is saved under the lock, which can take longer than the expiry.
+        renew: true,
         busyMessage: 'Another submission is being created; try again',
       },
       async () => {
