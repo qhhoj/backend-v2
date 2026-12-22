@@ -19,8 +19,7 @@ import type { JudgesRepository } from '../judges/judges.repository';
 import type { AssignRequest } from '../submissions/assign-request';
 import type { RunsService } from '../submissions/runs.service';
 import type { WriteOutcome } from '../submissions/write-outcome';
-import { TIMER_ACCEPT_CLOCK } from './accept-clock';
-import { TIMER_HANDSHAKE_CLOCK } from './handshake-clock';
+import { TIMER_CLOCK } from '../clock';
 import { JudgeSession } from './judge-session';
 import type { SessionCall } from './judge-session';
 
@@ -181,8 +180,8 @@ describe('JudgeSession', () => {
         runs: runs as unknown as RunsService,
         judges: judges as unknown as JudgesRepository,
         timings: TIMINGS,
-        acceptClock: TIMER_ACCEPT_CLOCK,
-        handshakeClock: TIMER_HANDSHAKE_CLOCK,
+        acceptClock: TIMER_CLOCK,
+        handshakeClock: TIMER_CLOCK,
       },
     );
   });
@@ -591,8 +590,8 @@ describe('JudgeSession', () => {
         runs: runs as unknown as RunsService,
         judges: judges as unknown as JudgesRepository,
         timings: TIMINGS,
-        acceptClock: TIMER_ACCEPT_CLOCK,
-        handshakeClock: TIMER_HANDSHAKE_CLOCK,
+        acceptClock: TIMER_CLOCK,
+        handshakeClock: TIMER_CLOCK,
       },
     );
     await online();

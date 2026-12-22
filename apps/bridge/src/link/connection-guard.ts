@@ -1,6 +1,6 @@
 import type { Socket } from 'node:net';
-import { TIMER_HANDSHAKE_CLOCK } from './handshake-clock';
-import type { HandshakeClock } from './handshake-clock';
+import { TIMER_CLOCK } from '../clock';
+import type { HandshakeClock } from '../clock';
 
 interface Tracked {
   socket: Socket;
@@ -54,7 +54,7 @@ export class ConnectionGuard {
     private readonly onUnauthenticatedClose: (
       closed: UnauthenticatedClose,
     ) => void = () => undefined,
-    private readonly clock: HandshakeClock = TIMER_HANDSHAKE_CLOCK,
+    private readonly clock: HandshakeClock = TIMER_CLOCK,
   ) {}
 
   /** False: refuse the socket (the caller destroys it). */

@@ -1,6 +1,6 @@
 import type { AssignmentRef } from '@libs/judge-proto';
-import { TIMER_GRACE_CLOCK } from './grace-clock';
-import type { GraceClock } from './grace-clock';
+import { TIMER_CLOCK } from '../clock';
+import type { GraceClock } from '../clock';
 
 /** A run whose judge went away; it waits `graceMs` for the judge to resume it. */
 export interface GraceEntry {
@@ -27,7 +27,7 @@ export class GraceRegistry {
   constructor(
     private readonly graceMs: number,
     private readonly onExpire: (entry: GraceEntry) => void,
-    private readonly clock: GraceClock = TIMER_GRACE_CLOCK,
+    private readonly clock: GraceClock = TIMER_CLOCK,
   ) {}
 
   /** `abortRequested`: the api aborted the run before the bridge noticed the judge was gone; an abort already recorded for this generation is kept. */

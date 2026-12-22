@@ -29,7 +29,7 @@ import type { RunsService } from '../submissions/runs.service';
 import { IncompleteRunError } from '../submissions/write-outcome';
 import type { RunKey, WriteOutcome } from '../submissions/write-outcome';
 import { retryWrite } from '../write-retry';
-import type { AcceptClock } from './accept-clock';
+import type { AcceptClock, HandshakeClock } from '../clock';
 import { MAX_LOG_BYTES, MAX_MESSAGES_PER_SECOND } from './link-limits';
 import { MessageRate } from './message-rate';
 import {
@@ -44,7 +44,6 @@ import {
 } from './messages';
 import type { DecodedJudgeMessage, FinalReport, HelloInfo } from './messages';
 import { assignOf, limitsOf } from './outbound';
-import type { HandshakeClock } from './handshake-clock';
 import { flood, ProtocolError, seqGap } from './protocol-error';
 
 /** Legacy: the reported ping is the mean of the last 6 round trips. */

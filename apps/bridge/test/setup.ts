@@ -29,15 +29,13 @@ import { BridgeModule } from '../src/bridge.module';
 import { BRIDGE_TIMINGS } from '../src/bridge-timings';
 import { bridgeTuning } from '../src/bridge-tuning';
 import type { BridgeTimings } from '../src/bridge-timings';
-import { GRACE_CLOCK, TIMER_GRACE_CLOCK } from '../src/dispatch/grace-clock';
-import type { GraceClock } from '../src/dispatch/grace-clock';
-import { ACCEPT_CLOCK, TIMER_ACCEPT_CLOCK } from '../src/link/accept-clock';
-import type { AcceptClock } from '../src/link/accept-clock';
 import {
+  ACCEPT_CLOCK,
+  GRACE_CLOCK,
   HANDSHAKE_CLOCK,
-  TIMER_HANDSHAKE_CLOCK,
-} from '../src/link/handshake-clock';
-import type { HandshakeClock } from '../src/link/handshake-clock';
+  TIMER_CLOCK,
+} from '../src/clock';
+import type { AcceptClock, GraceClock, HandshakeClock } from '../src/clock';
 import { JudgeLinkServer } from '../src/link/judge-link.server';
 
 /** Milliseconds instead of seconds; `resyncMs` stays long so a test sees only the dispatches it caused (restart tests shorten it). No test waits for the idle or accept clock to expire, so both are long enough that a loaded host (event-loop stalls of seconds) never drops a judge or releases a slow Accepted mid-test. `handshakeMs` is also the socket deadline from accept to an authenticated session: a loaded host takes over a second for a judge's first connect, so it is seconds too, and short enough that a socket left without a session dies within a test. */
@@ -77,9 +75,9 @@ export async function closeAfterFailedInit(module: TestingModule) {
 export async function setupBridgeTest({
   timings = {},
   env = {},
-  acceptClock = TIMER_ACCEPT_CLOCK,
-  graceClock = TIMER_GRACE_CLOCK,
-  handshakeClock = TIMER_HANDSHAKE_CLOCK,
+  acceptClock = TIMER_CLOCK,
+  graceClock = TIMER_CLOCK,
+  handshakeClock = TIMER_CLOCK,
 }: {
   timings?: Partial<BridgeTimings>;
   /** Extra environment, e.g. the judge port's TLS pair. */
