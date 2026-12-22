@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type Redis from 'ioredis';
 import { PrincipalService, shieldingRights, UsersRepository } from '@libs/auth';
 import type { Principal, UserDocument } from '@libs/auth';
@@ -38,6 +38,8 @@ const BULK_DISQUALIFY_WINDOW_SECONDS = 60 * 60;
 /** Disqualifying participants (one or a bulk run) and the cheating ban that follows. */
 @Injectable()
 export class ContestDisqualificationService {
+  private readonly logger = new Logger(ContestDisqualificationService.name);
+
   constructor(
     private readonly contestsService: ContestsService,
     private readonly contests: ContestsRepository,
@@ -70,7 +72,7 @@ export class ContestDisqualificationService {
     return ParticipationSummaryResponse.from(updated, contest);
   }
 
-  /** `disqualify` for many rows of one contest, one after another; an id not in the contest is reported and the rest still apply. The ranking is purged and rescored once, even when a later row fails unexpectedly, then each changed user's cheating ban is checked. */
+  /** `disqualify` for many rows of one contest, one after another; an id not in the contest is reported and the rest still apply. Each changed user's cheating ban is checked, and the ranking is purged and rescored once, even when a row fails unexpectedly. */
   async disqualifyMany(
     principal: Principal,
     key: string,
@@ -89,10 +91,12 @@ export class ContestDisqualificationService {
         results.push(
           await this.disqualifyOne(contest, id, disqualified, changedUsers),
         );
+      await this.checkCheatingBans(contest, unique(changedUsers));
     } finally {
-      if (changedUsers.length > 0) await this.afterDisqualifying(contest);
+      // Also for unchanged rows: repeating a run whose rescore was not queued repairs it.
+      if (results.some((result) => result.outcome !== 'failed'))
+        await this.afterDisqualifying(contest);
     }
-    await this.checkCheatingBans(contest, unique(changedUsers));
     const count = (outcome: BulkVisibilityOutcome) =>
       results.filter((result) => result.outcome === outcome).length;
     return { results, done: count('done'), failed: count('failed') };
@@ -165,8 +169,12 @@ export class ContestDisqualificationService {
   }
 
   private async afterDisqualifying(contest: ContestDocument): Promise<void> {
-    await purgeRankingCache(this.redis, contest._id);
-    void this.rescores.enqueue({ contestId: contest._id });
+    await purgeRankingCache(this.redis, contest._id).catch((error: Error) =>
+      this.logger.error(
+        `Boards of contest ${contest._id} not purged: ${error.message}`,
+      ),
+    );
+    await this.rescores.add({ contestId: contest._id });
   }
 
   /** Legacy `check_ban`, off unless the `contest.banAfterDisqualifications` setting is above 0: at the threshold the account is banned, unlisted, signed out everywhere and its API token revoked, like a staff ban, so the lift brings neither back; below it, only this ban is lifted, and the account is active again only if it was before the ban (as a manual unban). Staff accounts are never banned this way: a staff ban needs a moderator holding their rights. */
