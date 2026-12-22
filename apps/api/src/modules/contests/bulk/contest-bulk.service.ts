@@ -4,7 +4,7 @@ import type { Principal } from '@libs/auth';
 import { AppError, RateLimitService } from '@libs/common';
 import type { Contest } from '@libs/database';
 import type { ContestDocument } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import { ContestEditFieldsService } from '../editing/contest-edit-fields.service';
 import { ContestEditingService } from '../editing/contest-editing.service';
 import { MAX_TAGS_PER_CONTEST } from '../editing/dto/contest-edit.dto';
@@ -39,7 +39,7 @@ const tooManyTags = () =>
 @Injectable()
 export class ContestBulkService {
   constructor(
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly editFields: ContestEditFieldsService,
     private readonly editing: ContestEditingService,
     private readonly rateLimit: RateLimitService,
@@ -105,10 +105,7 @@ export class ContestBulkService {
     editOf: (contest: ContestDocument) => BulkEdit,
   ): Promise<BulkContestResultResponse> {
     try {
-      const contest = await this.contestsService.editableContest(
-        principal,
-        key,
-      );
+      const contest = await this.viewers.editableContest(principal, key);
       const { patch, guard } = editOf(contest);
       if (!patch) return { key, outcome: 'unchanged' };
       const fields = await this.editFields.toFields(principal, patch, contest);

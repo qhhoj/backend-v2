@@ -6,13 +6,11 @@ import type { SubmissionListItemResponse } from '../../submissions/core/dto/subm
 import { SubmissionsService } from '../../submissions/core/submissions.service';
 import { ContestAccess } from '../core/contest-access';
 import { ContestViewerService } from '../core/contest-viewer.service';
-import { ContestsService } from '../core/contests.service';
 
 /** Legacy contest submission lists: everyone's when `canSeeFullSubmissionList`, else the viewer's own. Before the start the list is empty for whoever may not see the problems yet. */
 @Injectable()
 export class ContestSubmissionsService {
   constructor(
-    private readonly contestsService: ContestsService,
     private readonly viewers: ContestViewerService,
     private readonly submissions: SubmissionsService,
   ) {}
@@ -23,7 +21,7 @@ export class ContestSubmissionsService {
     query: SubmissionListQueryDto,
     now = new Date(),
   ): Promise<Paginated<SubmissionListItemResponse>> {
-    const contest = await this.contestsService.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     const viewer = await this.viewers.viewerOf(principal, contest, now);
     const contestId = contest._id;
     if (

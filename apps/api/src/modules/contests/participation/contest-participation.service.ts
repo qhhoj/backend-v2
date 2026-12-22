@@ -18,7 +18,7 @@ import type { FilterQuery } from 'mongoose';
 import { ContestAccess } from '../core/contest-access';
 import { ContestsRepository } from '../core/contests.repository';
 import type { ContestDocument } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import { ContestRankingService } from '../ranking/contest-ranking.service';
 import { CurrentContestService } from '../core/current-contest.service';
 import { ParticipationSummaryResponse } from '../core/dto/contest-detail.response';
@@ -87,7 +87,7 @@ interface JoinContext {
 @Injectable()
 export class ContestParticipationService {
   constructor(
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly contests: ContestsRepository,
     private readonly participationRows: ParticipationsRepository,
     private readonly currentContest: CurrentContestService,
@@ -103,7 +103,7 @@ export class ContestParticipationService {
     credentials: JoinCredentials,
     now = new Date(),
   ): Promise<ParticipationSummaryResponse> {
-    const contest = await this.contestsService.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     this.assertMayRegister(principal, contest, now);
     if (
       await this.participationRows.findOne(contest._id, principal.userId, LIVE)
@@ -165,7 +165,7 @@ export class ContestParticipationService {
       JOIN_USER_LIMIT,
       JOIN_WINDOW_SECONDS,
     );
-    const contest = await this.contestsService.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     const phase = contestPhase(contest, now);
     const isSpectatorOnly = this.isEditorOrTester(principal, contest);
     if (phase === 'upcoming' && !isSpectatorOnly)
@@ -303,7 +303,7 @@ export class ContestParticipationService {
   }
 
   async leave(principal: Principal, key: string): Promise<void> {
-    const contest = await this.contestsService.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     const pointer = await this.participationRows.currentIdOf(principal.userId);
     const participation = pointer
       ? await this.participationRows.findById(pointer)
@@ -347,7 +347,7 @@ export class ContestParticipationService {
     query: ParticipationListQueryDto,
     now = new Date(),
   ): Promise<Paginated<ParticipationResponse>> {
-    const contest = await this.contestsService.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     const canEdit = ContestAccess.canEdit(
       principal,
       ContestAccess.accessView(contest),

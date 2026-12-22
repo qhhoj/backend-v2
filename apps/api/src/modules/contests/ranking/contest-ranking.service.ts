@@ -27,7 +27,6 @@ import { ContestViewerService } from '../core/contest-viewer.service';
 import { ContestBoardCacheService } from '../core/contest-board-cache.service';
 import { ContestsRepository } from '../core/contests.repository';
 import type { ContestDocument } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
 import type { ParticipationDocument } from '../core/participations.repository';
 import type {
   OwnStandingResponse,
@@ -111,7 +110,6 @@ const ownScore = ({ score, cumtime }: Pick<Standing, 'score' | 'cumtime'>) => ({
 @Injectable()
 export class ContestRankingService {
   constructor(
-    private readonly contestsService: ContestsService,
     private readonly viewers: ContestViewerService,
     private readonly participations: ParticipationsRepository,
     private readonly rankingUsers: RankingUsersRepository,
@@ -127,7 +125,7 @@ export class ContestRankingService {
     key: string,
     { withVirtual, rankingAccess, now = new Date() }: RankingRequest,
   ): Promise<RankingResponse> {
-    const contest = await this.contestsService.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     const accessView = ContestAccess.accessView(contest);
     const canEdit = ContestAccess.canEdit(principal, accessView);
     // Non-editors only ever see frozen standings during a freeze, their own row included.

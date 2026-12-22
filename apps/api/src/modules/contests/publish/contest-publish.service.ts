@@ -14,7 +14,7 @@ import { ProblemsRepository } from '../../problems/core/problems.repository';
 import type { ProblemDocument } from '../../problems/core/problems.repository';
 import { RevisionsRepository } from '../../shared/revisions.repository';
 import type { ContestDocument } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import type {
   EditorialOutcome,
   PublishedProblemResponse,
@@ -34,7 +34,7 @@ interface PublishRun extends PublishOptions {
 @Injectable()
 export class ContestPublishService {
   constructor(
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly problems: ProblemsRepository,
     private readonly editing: ProblemEditingService,
     private readonly revisions: RevisionsRepository,
@@ -47,10 +47,7 @@ export class ContestPublishService {
     options: PublishOptions,
     now = new Date(),
   ): Promise<PublishProblemsResponse> {
-    const contest = await this.contestsService.editableContest(
-      auth.principal,
-      key,
-    );
+    const contest = await this.viewers.editableContest(auth.principal, key);
     if (contestPhase(contest, now) !== 'ended') throw contestNotEnded();
     const release = options.dryRun ? null : await this.spendRun(auth);
     try {

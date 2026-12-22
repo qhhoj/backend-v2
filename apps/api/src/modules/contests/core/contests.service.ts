@@ -180,7 +180,7 @@ export class ContestsService {
     key: string,
     now = new Date(),
   ): Promise<ContestDetailResponse> {
-    const contest = await this.visibleContest(principal, key);
+    const contest = await this.viewers.visibleContest(principal, key);
     const viewerFacts = await this.viewers.viewerOf(principal, contest, now);
     const access = this.viewerResponseOf(principal, contest, viewerFacts, now);
     if (access.canEdit) await this.refreshCounts(contest);
@@ -283,17 +283,5 @@ export class ContestsService {
       liveStatus: liveStatusOf(contest, viewer.live, now),
       isCurrent: viewer.current !== null,
     };
-  }
-
-  visibleContest(
-    principal: Principal | null,
-    key: string,
-  ): Promise<ContestDocument> {
-    return this.viewers.visibleContest(principal, key);
-  }
-
-  /** `visibleContest` plus legacy `is_editable_by` (403 when visible but not editable). */
-  editableContest(principal: Principal, key: string): Promise<ContestDocument> {
-    return this.viewers.editableContest(principal, key);
   }
 }

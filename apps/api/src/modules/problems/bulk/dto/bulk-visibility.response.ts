@@ -1,21 +1,16 @@
 import { ApiProperty } from '@nestjs/swagger';
-
-export const BULK_VISIBILITY_OUTCOMES = [
-  'done',
-  'unchanged',
-  'failed',
-] as const;
-export type BulkVisibilityOutcome = (typeof BULK_VISIBILITY_OUTCOMES)[number];
+import { BULK_OUTCOMES } from '../../../shared/dto/bulk-outcome';
+import type { BulkOutcome } from '../../../shared/dto/bulk-outcome';
 
 export class BulkVisibilityResultResponse {
   /** The problem code from the request. */
   code!: string;
   /** `done` when the problem changed, `unchanged` when it already had that visibility (and date), `failed` when the edit was refused. */
   @ApiProperty({
-    enum: BULK_VISIBILITY_OUTCOMES,
+    enum: BULK_OUTCOMES,
     enumName: 'BulkVisibilityOutcome',
   })
-  outcome!: BulkVisibilityOutcome;
+  outcome!: BulkOutcome;
   /** Set when failed: the error code the single-problem PATCH would answer (`not_found`, `forbidden`, ...). */
   reason?: string;
 }

@@ -12,13 +12,13 @@ import type {
   ContestRescoreJob,
 } from '@libs/contests';
 import { ContestsRepository } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import type { ContestActionsResponse } from './dto/contest-actions.response';
 
 @Injectable()
 export class ContestActionsService {
   constructor(
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly contests: ContestsRepository,
     @InjectJob(contestJobs.rescore)
     private readonly rescores: JobProducer<ContestRescoreJob>,
@@ -39,7 +39,7 @@ export class ContestActionsService {
     principal: Principal,
     key: string,
   ): Promise<ContestActionsResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     const [rescore, judgeFinal, rate, publish, replay, dataExport, pending] =
       await Promise.all([
         contestActionState(this.rescores, contest._id),

@@ -16,7 +16,7 @@ import { uuidStr } from '@libs/database';
 import { SettingsService } from '@libs/settings';
 import { ContestsRepository } from '../core/contests.repository';
 import type { ContestDocument } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import {
   AccountBans,
   CONTEST_CHEATING_BAN_REASON,
@@ -27,7 +27,7 @@ import type {
   BulkDisqualifyResponse,
   BulkDisqualifyResultResponse,
 } from './dto/participation.response';
-import type { BulkVisibilityOutcome } from '../../problems/bulk/dto/bulk-visibility.response';
+import type { BulkOutcome } from '../../shared/dto/bulk-outcome';
 import { ParticipationsRepository } from '../core/participations.repository';
 import type { ParticipationDocument } from '../core/participations.repository';
 
@@ -41,7 +41,7 @@ export class ContestDisqualificationService {
   private readonly logger = new Logger(ContestDisqualificationService.name);
 
   constructor(
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly contests: ContestsRepository,
     private readonly participationRows: ParticipationsRepository,
     private readonly users: UsersRepository,
@@ -61,7 +61,7 @@ export class ContestDisqualificationService {
     participationId: string,
     isDisqualified: boolean,
   ): Promise<ParticipationSummaryResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     const { updated, userId } = await this.applyDisqualified(
       contest,
       participationId,
@@ -78,7 +78,7 @@ export class ContestDisqualificationService {
     key: string,
     { ids, disqualified }: BulkDisqualifyDto,
   ): Promise<BulkDisqualifyResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     await this.rateLimit.reserve(
       [`participations-bulk-disqualify:user:${principal.userId}`],
       BULK_DISQUALIFY_LIMIT,
@@ -97,7 +97,7 @@ export class ContestDisqualificationService {
       if (results.some((result) => result.outcome !== 'failed'))
         await this.afterDisqualifying(contest);
     }
-    const count = (outcome: BulkVisibilityOutcome) =>
+    const count = (outcome: BulkOutcome) =>
       results.filter((result) => result.outcome === outcome).length;
     return { results, done: count('done'), failed: count('failed') };
   }

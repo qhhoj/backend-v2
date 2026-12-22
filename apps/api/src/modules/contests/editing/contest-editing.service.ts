@@ -35,6 +35,7 @@ import { ProblemsRepository } from '../../problems/core/problems.repository';
 import { ContestsRepository } from '../core/contests.repository';
 import type { ContestDocument } from '../core/contests.repository';
 import { ParticipationsRepository } from '../core/participations.repository';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import { ContestsService } from '../core/contests.service';
 import type { ContestDetailResponse } from '../core/dto/contest-detail.response';
 import type { QueuedResponse } from '../core/dto/queued.response';
@@ -154,6 +155,7 @@ export class ContestEditingService {
   constructor(
     private readonly contests: ContestsRepository,
     private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly editFields: ContestEditFieldsService,
     private readonly problems: ProblemsRepository,
     private readonly participationRows: ParticipationsRepository,
@@ -188,7 +190,7 @@ export class ContestEditingService {
     newKey: string,
     startTime?: string,
   ): Promise<ContestDetailResponse> {
-    const source = await this.contestsService.editableContest(principal, key);
+    const source = await this.viewers.editableContest(principal, key);
     if (RESERVED_CONTEST_KEYS.includes(newKey))
       throw invalidField('key', 'This key is reserved.', 'key_reserved');
     const { _id, createdAt, updatedAt, ...settings } =
@@ -259,7 +261,7 @@ export class ContestEditingService {
     key: string,
     dto: UpdateContestDto,
   ): Promise<ContestDetailResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     const fields = await this.editFields.toFields(principal, dto, contest);
     // The organization rights were checked against these stored values, so the save holds only while they are unchanged.
     const touchesOrganizations =
@@ -447,7 +449,7 @@ export class ContestEditingService {
 
   /** An editor's manual rescore (legacy admin action). */
   async rescore(principal: Principal, key: string): Promise<QueuedResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     await this.rescores.add({ contestId: contest._id });
     return { queued: true };
   }
@@ -458,7 +460,7 @@ export class ContestEditingService {
     key: string,
     now = new Date(),
   ): Promise<QueuedResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     if (contest.formatName !== 'final_submission')
       throw new AppError(
         'conflict',

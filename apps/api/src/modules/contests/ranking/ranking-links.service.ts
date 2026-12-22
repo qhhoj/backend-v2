@@ -6,7 +6,7 @@ import { RANKING_LINK_TOKEN_PATTERN, uuidStr } from '@libs/database';
 import { ContestAccess } from '../core/contest-access';
 import { ContestRankingService } from './contest-ranking.service';
 import { ContestsRepository } from '../core/contests.repository';
-import { ContestsService } from '../core/contests.service';
+import { ContestViewerService } from '../core/contest-viewer.service';
 import type { UpdateRankingLinkDto } from './dto/ranking-link.dto';
 import {
   PublicRankingResponse,
@@ -24,7 +24,7 @@ import {
 export class RankingLinksService {
   constructor(
     private readonly links: RankingLinksRepository,
-    private readonly contestsService: ContestsService,
+    private readonly viewers: ContestViewerService,
     private readonly contests: ContestsRepository,
     private readonly rankings: ContestRankingService,
     private readonly rateLimit: RateLimitService,
@@ -43,7 +43,7 @@ export class RankingLinksService {
     key: string,
     now = new Date(),
   ): Promise<RankingLinkResponse> {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     return RankingLinkResponse.from(
       await this.links.getOrCreate(contest._id, now),
       now,
@@ -126,7 +126,7 @@ export class RankingLinksService {
   }
 
   private async linkOf(principal: Principal, key: string) {
-    const contest = await this.contestsService.editableContest(principal, key);
+    const contest = await this.viewers.editableContest(principal, key);
     const link = await this.links.findByContest(contest._id);
     if (!link)
       throw new AppError(
