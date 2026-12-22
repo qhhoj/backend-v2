@@ -10,7 +10,7 @@ export const EDITORIAL_OUTCOMES = [
 ] as const;
 export type EditorialOutcome = (typeof EDITORIAL_OUTCOMES)[number];
 
-/** The three enum properties are union aliases: the plugin drops them without the explicit decorators (R3). */
+/** The result for one problem of the contest. */
 export class PublishedProblemResponse {
   /** Id of the problem. */
   problemId!: string;

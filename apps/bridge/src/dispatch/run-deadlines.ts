@@ -15,7 +15,10 @@ interface RunDeadline extends RunBudget {
   timer: NodeJS.Timeout | null;
 }
 
-/** Per-run deadline timers by `windingKey`, with the budget each is computed from (time limit, then Started's case count). A run in grace keeps its budget with the timer paused, so a resume restarts the same allowance. */
+/**
+ * Deadline timers per run. A run in grace keeps its budget while the timer is
+ * paused, so a resume restarts the same allowance.
+ */
 export class RunDeadlines {
   private readonly runs = new Map<string, RunDeadline>();
 
@@ -31,7 +34,10 @@ export class RunDeadlines {
     this.restore(key, { timeLimitSeconds, caseCount: null }, onExpiry);
   }
 
-  /** At a resume after a bridge restart: the budget read back from the row, from now, the same formula as a run that never left. */
+  /**
+   * At a resume after a bridge restart: the budget read back from the row, from
+   * now, the same formula as a run that never left.
+   */
   restore(key: string, budget: RunBudget, onExpiry: () => void): void {
     this.clear(key);
     const run = { timer: null, ...budget };

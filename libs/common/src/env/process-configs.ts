@@ -14,7 +14,10 @@ import {
 import { processConfig } from './env';
 import type { ConfigOf } from './env';
 
-/** The env each process reads (`deploy/env.production.example` lists them all; `process-configs.spec.ts` checks the examples against these). */
+/**
+ * The env variables of each process. `deploy/env.production.example` lists them
+ * all, and a test checks the examples against these.
+ */
 export const apiConfig = processConfig(
   logging,
   mongo,

@@ -63,13 +63,20 @@ interface ContestPlan {
   fields: Omit<NewSubmission, 'user' | 'problem' | 'language'>;
   entry: NewContestSubmission;
   maxSubmissions: number | null;
-  /** A running FSO contest: stored PD, judged at its end; these skip the unfinished limit (PD rows are not unfinished) and are capped per participation and problem instead. */
+  /**
+   * A running FSO contest: the submission is stored as PD and judged at the
+   * end. It is outside the unfinished limit, so it has a cap per participation
+   * and problem.
+   */
   finalOnly: boolean;
   /** Live rows copy the contest's lock. */
   takesLock: boolean;
 }
 
-/** Typed text, or an upload that is saved to media just before its row is written and removed again if the row is not. */
+/**
+ * Typed text, or an upload that is saved to media just before its row is
+ * written and removed again if the row is not.
+ */
 type PendingSource = { text: string } | { file: Buffer; path: string };
 
 /** What one submit call wants stored and judged. */
@@ -112,7 +119,10 @@ function assertExternalAllowed(
     );
 }
 
-/** Legacy `ProblemSubmit.form_valid`; inside a current contest that lists the problem the submission is a contest submission (priority 0, lock, pretests, `maxSubmissions`, FSO pending). */
+/**
+ * A submission to a problem of the current contest is a contest submission,
+ * with the contest's rules.
+ */
 @Injectable()
 export class SubmissionCreateService {
   constructor(
@@ -151,7 +161,10 @@ export class SubmissionCreateService {
     });
   }
 
-  /** Legacy file submission: a multipart form (`language`, optional `judgeId`, `file`) for a file-only language; the file is stored under the media root and its media URL becomes the source (the bridge makes it absolute for the judge). */
+  /**
+   * For file-only languages. The file is stored under the media root and its
+   * media URL becomes the source.
+   */
   async submitFile(
     auth: AuthContext,
     code: string,
@@ -191,7 +204,10 @@ export class SubmissionCreateService {
     );
   }
 
-  /** Not banned, a chosen judge only for editors and only when online with the problem; then the contest's submission cap and the unfinished-submission limit. The row is dated with the instant the contest window was checked against, so a submission is a contest submission exactly when its date is inside the window, however long the lock and the limits take. */
+  /**
+   * The row is dated with the time the contest window was checked, so a slow
+   * lock cannot put a contest submission outside the window.
+   */
   private async create(
     principal: Principal,
     draft: SubmissionDraft,
@@ -222,7 +238,10 @@ export class SubmissionCreateService {
     return { id };
   }
 
-  /** An edit of the contest saved since it was read missed this row, so the lock and the wait for final judging are read again; true while the row waits. */
+  /**
+   * An edit of the contest saved since it was read missed this row, so the lock
+   * and the wait for final judging are read again; true while the row waits.
+   */
   private async followContest(id: string, plan: ContestPlan): Promise<boolean> {
     const contest = await this.contests.findById(plan.entry.contest);
     if (!contest) return plan.finalOnly;
@@ -239,7 +258,11 @@ export class SubmissionCreateService {
     ));
   }
 
-  /** A judge-graded problem without an `init.yml` or without a data-version stamp (a mirror's data is its root's) has no saved test cases, so every run would end in an internal error. Gated on the files, not on `data.cases`: some working problems keep an `init.yml` with no cases in Mongo. */
+  /**
+   * Without test data every run ends in an internal error. The check reads the
+   * files, because some working problems have an `init.yml` with no cases in
+   * Mongo.
+   */
   private async assertHasTests(problem: ProblemDocument): Promise<void> {
     if (problem.externalJudge?.isActive) return;
     const judgedId = judgedProblemIdOf(problem);
@@ -255,7 +278,11 @@ export class SubmissionCreateService {
     );
   }
 
-  /** Spam-permitted users skip the per-user lock unless a contest cap applies; everyone else counts under it, so two parallel submits cannot both pass a limit. */
+  /**
+   * Spam-permitted users skip the per-user lock unless a contest cap applies;
+   * everyone else counts under it, so two parallel submits cannot both pass a
+   * limit.
+   */
   private insertWithinLimits(
     principal: Principal,
     {
@@ -380,7 +407,11 @@ export class SubmissionCreateService {
     }
   }
 
-  /** Legacy `form_valid` in a contest: only when the current contest lists the problem. A spectator who is not contest staff (a contestant whose window ended) cannot submit to it until the contest ends (403 `spectator_cannot_submit`), then submits as practice; contest staff keep contest submissions on their spectator row (hidden, no standings effect), as in legacy. */
+  /**
+   * A spectator who is not contest staff cannot submit until the contest ends,
+   * then submits as practice. Staff keep contest submissions with no standings
+   * effect.
+   */
   private contestPlan(
     principal: Principal,
     current: CurrentParticipation | null,
@@ -468,7 +499,7 @@ export class SubmissionCreateService {
     return language;
   }
 
-  /** Legacy `judge_choices`: editors only, among online judges that run the language (judges no longer report problems: every judge sees the whole data root). */
+  /** Only problem editors may choose a judge. */
   private async assertJudge(
     principal: Principal,
     problem: ProblemDocument,

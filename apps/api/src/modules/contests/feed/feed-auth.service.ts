@@ -62,7 +62,11 @@ export class FeedAuthService {
     private readonly rateLimit: RateLimitService,
   ) {}
 
-  /** HTTP Basic, user `feed`, password the contest's newest feed key. Every attempt spends one per-IP budget before the contest is looked up (a right key gives its hit back), so a locked IP gets the same 429 for every contest key, real, hidden or made up, and the answer never tells whether a contest exists. A right key then spends the key's own request budget. */
+  /**
+   * Every attempt spends a per-IP budget before the contest lookup, and a right
+   * key gets it back. A locked IP gets 429 for any key, so answers never reveal
+   * whether a contest exists.
+   */
   async authorize(
     request: FeedRequest,
     contestKey: string,
@@ -110,7 +114,10 @@ export class FeedAuthService {
     return this.qualified(contest, feedKey, now);
   }
 
-  /** Not expired or revoked, and its owner is still an active editor of the contest who has revoked no credential since the mint. */
+  /**
+   * Not expired or revoked, and its owner is still an active editor of the
+   * contest who has revoked no credential since the mint.
+   */
   private async qualified(
     contest: ContestDocument,
     feedKey: FeedKeyRecord,

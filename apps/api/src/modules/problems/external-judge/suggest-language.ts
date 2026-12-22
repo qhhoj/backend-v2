@@ -39,7 +39,10 @@ function similarity(first: string, second: string): number {
   );
 }
 
-/** The best score of the language's names; a tie goes to the longer (more specific) name, so `cpp20` beats `cpp` for "G++20". */
+/**
+ * The best score of the language's names; a tie goes to the longer (more
+ * specific) name, so `cpp20` beats `cpp` for "G++20".
+ */
 function scoreOf(remote: string, language: NamedLanguage): Match {
   const names = [
     language.key,
@@ -61,7 +64,10 @@ const isBetter = (match: Match, than: Match): boolean =>
   match.score > than.score ||
   (match.score === than.score && match.length > than.length);
 
-/** The site language a remote OJ language most likely is (by name), or null when none is close enough. The first best one wins a tie. */
+/**
+ * The site language a remote OJ language most likely is (by name), or null when
+ * none is close enough. The first best one wins a tie.
+ */
 export function suggestLanguage(
   remoteName: string,
   siteLanguages: readonly NamedLanguage[],

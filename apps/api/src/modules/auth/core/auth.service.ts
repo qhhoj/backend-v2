@@ -31,7 +31,10 @@ import {
   SUCCESS_IP_LIMIT,
 } from './rate-limits';
 
-/** Correct passwords of one account (login and confirmation share it), claimed before the hash and kept only on success: a valid-credential loop cannot run PBKDF2 without limit, and nobody else can keep it (a wrong attempt holds a unit only while its hash runs). */
+/**
+ * Limits how often a correct password can force a PBKDF2 hash. A unit is kept
+ * only on success, so a stranger cannot use up an account's budget.
+ */
 const passwordSuccessBudget = (userId: string) => ({
   key: `password-success:user:${userId}`,
   limit: SUCCESS_ACCOUNT_LIMIT,
@@ -56,7 +59,11 @@ export class AuthService {
     @Inject(ENV) private readonly env: ApiConfig,
   ) {}
 
-  /** The epoch is read before the user document the password is checked against, so a sign-out landing between the two reads cannot leave a stale hash with a current epoch. */
+  /**
+   * The epoch is read before the user document the password is checked against,
+   * so a sign-out landing between the two reads cannot leave a stale hash with
+   * a current epoch.
+   */
   private async userAndEpoch(username: string) {
     const found = await this.users.findByUsername(username);
     if (!found) return { user: null, epoch: 0 };
@@ -72,9 +79,8 @@ export class AuthService {
   ) {
     const { user, epoch } = await this.userAndEpoch(username);
     const address = limiterAddress(ip);
-    // The tight budget is per (account, address): typos lock only that username from that address, and failures from
-    // elsewhere never lock the owner out; the per-(account, network) budget caps one site's addresses together, and the
-    // address ceiling brakes spraying across many usernames.
+    // The tight budget is per account and address, so a stranger's typos cannot
+    // lock the owner out. The network and address budgets stop wider spraying.
     const account = user
       ? `user:${user._id}`
       : `name:${username.normalize('NFKC').toLowerCase()}`;
@@ -117,7 +123,11 @@ export class AuthService {
     return opened;
   }
 
-  /** A sign-out of every session (password change or reset, staff set-password, ban, sign out everywhere) that ran while this login was in flight must not leave the new session behind. */
+  /**
+   * A sign-out of every session (password change or reset, staff set-password,
+   * ban, sign out everywhere) that ran while this login was in flight must not
+   * leave the new session behind.
+   */
   private async assertNotSignedOutSince(
     sessionId: string,
     userId: string,
@@ -133,9 +143,9 @@ export class AuthService {
   }
 
   /**
-   * Both budgets are claimed before the hash, so concurrent attempts cannot race past either, and a refused attempt
-   * costs nothing: failures are given back on a correct password, correct passwords on a wrong one; a check that fails
-   * to run (hash queue full) gives both back.
+   * Both budgets are claimed before the hash, so parallel attempts cannot pass
+   * either one. The unused claim is returned after the check, and both if it
+   * fails to run.
    */
   private async verifyMetered(
     budgets: { failureBudgets: Budget[]; successBudgets: Budget[] },
@@ -168,8 +178,8 @@ export class AuthService {
   }
 
   /**
-   * Best effort, after the password was accepted: a refused or failed rehash (the hash queue is full) never stops the
-   * session from being opened, and the next login tries again. Compare-and-set: if the password changed since verification, keep the newer one.
+   * A failed rehash must not block the login, and the next one tries again. The
+   * write is a compare-and-set, so a newer password wins.
    */
   private async upgradeWeakHash(
     user: UserDocument,
@@ -200,7 +210,9 @@ export class AuthService {
   }
 
   /**
-   * Shared by every login method (password, social); callers run `assertLoginAllowed` first. Opens a session and replaces `previousSessionId`.
+   * Shared by every login method (password, social); callers run
+   * `assertLoginAllowed` first. Opens a session and replaces
+   * `previousSessionId`.
    * lastLogin is recorded once no second factor is pending.
    */
   async startSession(
@@ -224,7 +236,11 @@ export class AuthService {
     );
   }
 
-  /** The single session-opening path (also used by impersonation, which must not touch lastLogin). The session carries the credential epoch of `user` as read, so a revocation after that read ends it. */
+  /**
+   * The single session-opening path (also used by impersonation, which must not
+   * touch lastLogin). The session carries the credential epoch of `user` as
+   * read, so a revocation after that read ends it.
+   */
   async openSession(
     user: UserDocument,
     data: Pick<
@@ -248,7 +264,10 @@ export class AuthService {
     };
   }
 
-  /** Re-entry of the current password; shares the `password-confirm` failure budget across every caller, and the correct-password budget with login. */
+  /**
+   * Re-entry of the current password; shares the `password-confirm` failure
+   * budget across every caller, and the correct-password budget with login.
+   */
   async confirmPassword(auth: AuthContext, password: string): Promise<void> {
     const { userId } = auth.principal;
     // Claimed before verifying, like login, so a stolen session cannot brute-force the current password.
@@ -305,7 +324,8 @@ export class AuthService {
         409,
         'Password was changed by another request',
       );
-    // Only this session moves to the new epoch; the other records are deleted, and refused by the guard if they are not.
+    // Only this session moves to the new epoch; the other records are deleted,
+    // and refused by the guard if they are not.
     await this.sessions.update(auth.sessionId!, {
       passwordPwned: false,
       credentialEpoch: changed.credentialEpoch,
@@ -340,7 +360,11 @@ export class AuthService {
     await this.sessions.destroyAllForUser(userId);
   }
 
-  /** A stolen session cookie alone must not mint a credential that outlives the session, so the password is re-entered. The token is written only if no revocation landed while the password was checked. */
+  /**
+   * A stolen session cookie alone must not mint a credential that outlives the
+   * session, so the password is re-entered. The token is written only if no
+   * revocation landed while the password was checked.
+   */
   async regenerateApiToken(
     auth: AuthContext,
     currentPassword: string,

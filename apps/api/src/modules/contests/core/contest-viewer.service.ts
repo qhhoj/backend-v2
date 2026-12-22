@@ -68,7 +68,10 @@ export class ContestViewerService {
     return contest;
   }
 
-  /** Contests whose full submission list the viewer may not see now (only those in `among` when given); other users' submissions of these leave every submission list, the public submission feed and the public user pages. */
+  /**
+   * Contests whose full submission list the viewer may not see now. Other
+   * users' submissions to them leave every list, feed and user page.
+   */
   async hiddenSubmissionContests(
     principal: Principal | null,
     now: Date,
@@ -138,7 +141,11 @@ export class ContestViewerService {
     };
   }
 
-  /** Per contest id, the viewer's own state on a list page: one read of their rows in these contests and one of their current pointer; empty for a signed-out visitor. */
+  /**
+   * Per contest id, the viewer's own state on a list page: one read of their
+   * rows in these contests and one of their current pointer; empty for a
+   * signed-out visitor.
+   */
   async listViewersOf(
     principal: Principal | null,
     contests: readonly Contest[],
@@ -166,7 +173,10 @@ export class ContestViewerService {
     );
   }
 
-  /** `visibleContest` plus legacy `is_editable_by` (403 when visible but not editable). */
+  /**
+   * Like `visibleContest`, but answers 403 to a viewer who may not edit the
+   * contest.
+   */
   async editableContest(
     principal: Principal,
     key: string,

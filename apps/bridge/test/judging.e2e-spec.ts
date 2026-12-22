@@ -42,7 +42,10 @@ const caseOf = (position: number, status: Status): Partial<Case> => ({
   outputPrefix: 'secret output',
 });
 
-/** The real api and the real bridge on one Mongo and one Redis, with a fake judge over gRPC: the flows no single app's suite sees. */
+/**
+ * The real api and the real bridge on one Mongo and one Redis, with a fake
+ * judge over gRPC: the flows no single app's suite sees.
+ */
 describe('judging across the api and the bridge', () => {
   let api: ApiTest;
   let bridge: TestingModule;
@@ -87,8 +90,8 @@ describe('judging across the api and the bridge', () => {
     judge.started(refs.get(id)!, 2);
   };
   /**
-   * Sends two cases (AC, then `second`) and Final GRADED, and waits for the Final's ack: the bridge acks after the verdict write and the graded job.
-   * The row is not the sync point: it reads D as soon as the write lands, and the bridge enqueues the graded job only after that write returns.
+   * Waits for the Final's ack, not for the row. The row reads D before the
+   * bridge enqueues the graded job.
    */
   const grade = async (id: string, second: Status) => {
     const ref = refs.get(id)!;

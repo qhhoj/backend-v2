@@ -72,7 +72,6 @@ export class ContestAnnouncementsService {
     );
   }
 
-  /** Legacy `ContestAnnounce`: stored, then pushed when the contest pushes announcements. */
   async create(
     principal: Principal,
     key: string,
@@ -91,7 +90,10 @@ export class ContestAnnouncementsService {
     return AnnouncementResponse.from(announcement);
   }
 
-  /** Legacy admin `resend_view`: pushes again to the open streams; inboxes keep one entry per announcement, so only users the first fan-out missed are notified. */
+  /**
+   * Pushes the announcement again. Inboxes keep one entry per announcement, so
+   * only users whom the first send missed are notified.
+   */
   async resend(principal: Principal, key: string, id: string): Promise<void> {
     const contest = await this.viewers.editableContest(principal, key);
     if (!(await this.announcements.findInContest(contest._id, id)))
@@ -182,9 +184,9 @@ export class ContestAnnouncementsService {
   }
 
   /**
-   * The contest's labels and, once its problem codes are public to its viewers (it ended, or its board is visible and it
-   * started), the problem page of each. Before that the HTML stores label-only anchors, which each reader's page resolves
-   * from the problems that reader may see. Resolved when the text is saved, so a later reorder does not move old links.
+   * Problem links are stored only once the codes are public, else label-only
+   * anchors that each reader's page resolves. Links are fixed when the text is
+   * saved, so a reorder does not move them.
    */
   private async problemLinks(contest: ContestDocument): Promise<ProblemLinks> {
     if (!areProblemCodesPublic(contest, new Date()))
@@ -218,7 +220,10 @@ export class ContestAnnouncementsService {
   }
 }
 
-/** Whether every viewer of the contest already sees its problem codes: after the end, or on a visible board once started. */
+/**
+ * Whether every viewer of the contest already sees its problem codes: after the
+ * end, or on a visible board once started.
+ */
 function areProblemCodesPublic(contest: ContestDocument, now: Date): boolean {
   const phase = contestPhase(contest, now);
   if (phase === 'ended') return true;

@@ -8,7 +8,10 @@ export interface AuthFailureLimits {
   windowMs: number;
 }
 
-/** Failed key checks per address in fixed windows, in memory: an address at `maxPerWindow` is locked out until its window ends. Expired windows are dropped as new failures arrive, so the table holds only recently failing addresses. */
+/**
+ * An address with `maxPerWindow` failed key checks is locked out until its
+ * window ends. Expired windows are dropped, so the table stays small.
+ */
 export class AuthFailures {
   private readonly windows = new Map<string, Window>();
 

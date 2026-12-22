@@ -9,7 +9,10 @@ import { QuotaService } from '../../organizations/quota/quota.service';
 import type { ProblemDocument } from '../core/problems.repository';
 import { problemChargeSubject } from './problem-charge-subject';
 
-/** The problem side of the storage meter (`QuotaLedger.assertStorage`): which organization a problem is charged to and the bytes a write adds. */
+/**
+ * The problem side of the storage meter (`QuotaLedger.assertStorage`): which
+ * organization a problem is charged to and the bytes a write adds.
+ */
 @Injectable()
 export class ProblemStorageQuota {
   constructor(
@@ -26,7 +29,10 @@ export class ProblemStorageQuota {
     return chargedOrganization(principal, problemChargeSubject(problem));
   }
 
-  /** An edit that changes the organization a problem is charged to (a move) must fit the new one's storage with every byte the problem holds. */
+  /**
+   * An edit that changes the organization a problem is charged to (a move) must
+   * fit the new one's storage with every byte the problem holds.
+   */
   async assertMoveFits(
     principal: Pick<Principal, 'isSuperuser'>,
     problem: ProblemDocument,
@@ -56,7 +62,10 @@ export class ProblemStorageQuota {
     await this.ledger.assertStorage(organizationId, write.addedBytes);
   }
 
-  /** After a file write: warns the organization's admins once it passes 80% of storage. Never throws (see `QuotaService.afterStorageWrite`). */
+  /**
+   * After a file write: warns the organization's admins once it passes 80% of
+   * storage. Never throws (see `QuotaService.afterStorageWrite`).
+   */
   async afterWrite(organizationId: string | null): Promise<void> {
     if (organizationId === null) return;
     await this.quota.afterStorageWrite(organizationId);

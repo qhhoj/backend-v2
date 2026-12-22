@@ -5,7 +5,10 @@ import {
   TESTCASE_VISIBILITIES,
 } from '@libs/database';
 
-/** The three visibility codes, each a named enum in the document so the create, update and detail shapes share one type. */
+/**
+ * The three visibility codes, each a named enum in the document so the create,
+ * update and detail shapes share one type.
+ */
 export const ApiSubmissionSourceVisibility = (required = true) =>
   ApiProperty({
     enum: SUBMISSION_SOURCE_VISIBILITIES,

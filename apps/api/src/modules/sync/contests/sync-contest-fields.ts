@@ -26,7 +26,10 @@ const peopleSetFieldsOf = (
     ]),
   );
 
-/** The request as the contest edit service's DTO, every synced field explicit: a PUT replaces, so an omitted optional field returns to its default and an identical resend compares equal. A problem still in the contest keeps the settings people set on it (`storedProblems`). */
+/**
+ * A PUT replaces, so omitted fields return to their defaults and a resend
+ * compares equal. Kept problems keep the settings that people set.
+ */
 export function toEditDto(
   dto: SyncContestDto,
   problemIds: ReadonlyMap<string, string>,
@@ -67,7 +70,10 @@ type SyncedFields = Pick<
   | 'problems'
 >;
 
-/** The fields sync controls, in a shape where equal contests compare equal however dates, ids and config keys are spelled. */
+/**
+ * The fields sync controls, in a shape where equal contests compare equal
+ * however dates, ids and config keys are spelled.
+ */
 export const comparableOf = (contest: SyncedFields) => ({
   name: contest.name,
   description: contest.description,

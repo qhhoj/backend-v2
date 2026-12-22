@@ -4,16 +4,19 @@ import { baseSchemaOptions, IdProp } from '../schema';
 
 const UUID = MongooseSchema.Types.UUID;
 
-/** Legacy `Rating`: one per rated live participation. */
+/** One row per rated live participation. */
 @Schema({ ...baseSchemaOptions, collection: 'ratings' })
 export class Rating {
   @IdProp() _id!: string;
   @Prop({ type: UUID, required: true }) user!: string;
   @Prop({ type: UUID, required: true }) contest!: string;
   @Prop({ type: UUID, required: true }) participation!: string;
-  /** The contest's end, copied: history reads and re-rating ranges order and filter by it (Mongo has no join for `-contest__end_time`). */
+  /**
+   * The contest's end, copied: history reads and re-rating ranges order and
+   * filter by it (Mongo has no join for `-contest__end_time`).
+   */
   @Prop({ type: Date, required: true }) contestEndTime!: Date;
-  /** 1-based; tied participants share the mean of their places (2.5). Legacy truncated it into an integer column. */
+  /** 1-based. Tied participants share the mean of their places, such as 2.5. */
   @Prop({ required: true, min: 1 }) rank!: number;
   @Prop({ required: true }) rating!: number;
   @Prop({ required: true }) mean!: number;

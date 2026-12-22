@@ -38,9 +38,16 @@ interface Group {
   cases: number[];
 }
 
-/** problem.xml is untrusted: bounds keep the dependency closure and the output finite; the distinct-test bound is the requester's `maxCases`, and real problems have far fewer groups. */
+/**
+ * problem.xml is untrusted: bounds keep the dependency closure and the output
+ * finite; the distinct-test bound is the requester's `maxCases`, and real
+ * problems have far fewer groups.
+ */
 const MAX_GROUPS = 1000;
-/** Judged cases once batches copy their dependencies' tests: the bridge's per-submission case limit (`MAX_SUBMISSION_CASES`). */
+/**
+ * Judged cases once batches copy their dependencies' tests: the bridge's
+ * per-submission case limit (`MAX_SUBMISSION_CASES`).
+ */
 const MAX_JUDGED_CASES = 10_000;
 const MAX_POINTS = 1_000_000;
 const MAX_PATTERN_WIDTH = 9;
@@ -128,7 +135,10 @@ function findTestset(root: XmlElement): XmlElement {
 const testElementsOf = (testset: XmlElement): XmlElement[] =>
   childrenOf(childOf(testset, 'tests') ?? testset, 'test');
 
-/** The `<test>` elements of the `tests` testset, in file order (test N of the plan is element N-1). */
+/**
+ * The `<test>` elements of the `tests` testset in file order: test N is element
+ * N-1.
+ */
 export const testNodesOf = (root: XmlElement): XmlElement[] =>
   testElementsOf(findTestset(root));
 
@@ -209,7 +219,10 @@ const plannedTest = (index: number, patterns: PathPatterns): PlannedTest => {
   };
 };
 
-/** Names the repacked files, reads each test's points and adds every grouped test to its group's `cases`. Mutates `groups`: expandBatches and eachTestCases read those `cases`, so this must run before them. */
+/**
+ * Mutates `groups` by filling their `cases`, so it must run before
+ * `expandBatches` and `eachTestCases`.
+ */
 function assignTestsToGroups(
   testNodes: XmlElement[],
   patterns: PathPatterns,
@@ -253,7 +266,10 @@ function groupClosure(group: Group, groups: Map<string, Group>): number[] {
   return [...cases].sort((left, right) => left - right);
 }
 
-/** Complete-group groups as batches over their dependency closure. `maxCases` bounds distinct tests (readTestNodes); the copies only count against the judge's case limit, on top of the `plainCaseCount` plain cases. */
+/**
+ * `maxCases` limits distinct tests. Copies made by dependencies count only
+ * against the judge's case limit.
+ */
 function expandBatches(
   groups: Map<string, Group>,
   plainCaseCount: number,
@@ -279,7 +295,11 @@ const eachTestCases = (groups: Map<string, Group>): number[] =>
 
 const toThousandths = (points: number) => Math.round(points * POINT_PRECISION);
 
-/** Fractional points become integers sharing one divisor (gcd of all points in thousandths), so their ratios hold. Batch members carry no points in the rows, so scaling every case entry is safe. */
+/**
+ * Fractional points become integers sharing one divisor (gcd of all points in
+ * thousandths), so their ratios hold. Batch members carry no points in the
+ * rows, so scaling every case entry is safe.
+ */
 function scaleToIntegerPoints(
   { batches, plainCases }: PlannedRows,
   declaredCasePoints: number[],
@@ -302,7 +322,11 @@ function scaleToIntegerPoints(
   };
 }
 
-/** A testlib checker's or interactor's `quitp(x)` is x points of the test, which the judge reads against the rescaled points. testlib's std:: checkers never award partial points and the percent flag makes x relative, so only a custom checker or an interactor without it is refused. */
+/**
+ * A testlib `quitp(x)` counts as points of the test, which breaks after
+ * rescaling. Only a custom checker or interactor without percent mode is
+ * refused.
+ */
 function refuseRescaledCheckerPoints(root: XmlElement): void {
   const checker = descendant(root, 'checker');
   const customChecker =
@@ -361,7 +385,10 @@ const caseBlock = (
   ],
 });
 
-/** S/E-wrapped batches, then plain cases in test order; every 0-point block goes after all scoring ones, because the judge stops at a failed 0-point case. A problem scoring nothing gives its last block one point (legacy). */
+/**
+ * 0-point blocks go last, because the judge stops at a failed 0-point case. A
+ * problem that scores nothing gives its last block one point.
+ */
 function buildCaseRows(
   { batches, plainCases }: PlannedRows,
   scoring: { tests: PlannedTest[]; casePoints: number[] },
@@ -384,7 +411,10 @@ function buildCaseRows(
   return ordered.flatMap((block) => block.rows);
 }
 
-/** Polygon's `input-file`/`output-file`, empty for stdin/stdout. The judge redirects both files or neither, so a package naming only one is refused. */
+/**
+ * Polygon's `input-file`/`output-file`, empty for stdin/stdout. The judge
+ * redirects both files or neither, so a package naming only one is refused.
+ */
 export function fileIoNamesOf(root: XmlElement): FileIoNames {
   const judging = descendant(root, 'judging');
   const inputFile = judging?.attributes['input-file'] ?? '';
@@ -435,7 +465,10 @@ function readLimitsAndGraderArgs(
   };
 }
 
-/** Legacy `parse_tests`: complete-group groups become batches (a batch also runs every test of the groups it depends on), each-test groups become plain cases, 0-point rows go last, fractional points are scaled to integers (refused for a custom checker that may award absolute partial points), and a problem scoring nothing gives its last case one point. */
+/**
+ * Complete groups become batches with their dependencies, and each-test groups
+ * become plain cases. Fractional points are scaled to integers.
+ */
 export function planTests(
   root: XmlElement,
   options: TestPlanOptions,

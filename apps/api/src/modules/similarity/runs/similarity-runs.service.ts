@@ -8,7 +8,10 @@ import { RECENT_RUNS_LIMIT } from '../core/rate-limits';
 import { SimilarityAccessService } from '../core/similarity-access.service';
 import { SimilarityRunsRepository } from '../core/similarity-runs.repository';
 
-/** Reads runs of scopes the caller edits. A run whose job is gone is released first, or it would read as active for good. */
+/**
+ * Reads runs of scopes the caller edits. A run whose job is gone is released
+ * first, or it would read as active for good.
+ */
 @Injectable()
 export class SimilarityRunsService {
   constructor(

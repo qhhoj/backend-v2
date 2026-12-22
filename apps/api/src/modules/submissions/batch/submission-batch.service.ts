@@ -37,7 +37,7 @@ const loggedFilter = (
 ): SubmissionBatchFilterDto =>
   Object.fromEntries(Object.entries(dto).filter(([key]) => key !== 'dryRun'));
 
-/** Legacy changelist `judge` and `recalculate_score` actions over any filter; every run is logged. */
+/** Bulk rejudge and rescore over a filter. Every run is logged. */
 @Injectable()
 export class SubmissionBatchService {
   constructor(
@@ -53,7 +53,11 @@ export class SubmissionBatchService {
     private readonly contestRescores: JobProducer<ContestRescoreJob>,
   ) {}
 
-  /** Matches at batch priority; publishes no events (up to 100k `queued` would flood every feed; pages see `processing` from the bridge); above `BULK_REJUDGE_LIMIT` needs `judge.rejudge_submission_lot`. */
+  /**
+   * Matches at batch priority; publishes no events (up to 100k `queued` would
+   * flood every feed; pages see `processing` from the bridge); above
+   * `BULK_REJUDGE_LIMIT` needs `judge.rejudge_submission_lot`.
+   */
   async rejudge(
     principal: Principal,
     dto: BulkRejudgeDto,
@@ -84,7 +88,10 @@ export class SubmissionBatchService {
     return { count, dryRun: false, allowed, sample: [] };
   }
 
-  /** A contest scope recomputes that contest's results; otherwise every matched problem is rescored (its submissions' points from their case totals, then its users, stats and contests), so the effect reaches all of a problem's submissions, which is what a points change needs. */
+  /**
+   * A contest scope recomputes only that contest. Otherwise each matched
+   * problem is rescored as a whole, which a change of its points needs.
+   */
   async rescore(
     principal: Principal,
     dto: BulkRescoreDto,
@@ -103,7 +110,11 @@ export class SubmissionBatchService {
     return { ...result, dryRun: false };
   }
 
-  /** The newest batch runs with who ran them. Their filters name contests, problems and users, so only `judge.edit_all_problem` sees everyone's runs; others see their own. */
+  /**
+   * The newest batch runs with who ran them. Their filters name contests,
+   * problems and users, so only `judge.edit_all_problem` sees everyone's runs;
+   * others see their own.
+   */
   async recent(principal: Principal): Promise<SubmissionBatchLogResponse[]> {
     const rows = await this.log.recent(
       LOG_SIZE,

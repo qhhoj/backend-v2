@@ -34,7 +34,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from blog-votes.e2e-spec.ts
 {
   describe('blog votes', () => {
     beforeAll(() => api.reset());
@@ -120,7 +119,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from blog-moderation.e2e-spec.ts
 {
   const MODERATION_URL = '/api/internal/admin/posts';
 
@@ -220,7 +218,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from blog-posts.e2e-spec.ts
 {
   describe('blog reads', () => {
     beforeAll(() => api.reset());

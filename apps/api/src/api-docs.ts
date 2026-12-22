@@ -3,9 +3,8 @@ import scalarApiReference from '@scalar/fastify-api-reference';
 import { OPENAPI_PATH } from './openapi';
 
 /**
- * Serves a Scalar reference at `GET /api/docs/` (`/api/docs` redirects) rendering the OpenAPI document.
- * The bundle comes from the api itself (no third-party script or font) and the document URL is relative
- * to the host, so the page works on every host nginx serves the api on.
+ * Serves the API reference at `GET /api/docs/`. The script comes from the api
+ * and the document URL is relative, so the page works on every host.
  */
 export function setupApiDocs(app: NestFastifyApplication): void {
   void app

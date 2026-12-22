@@ -36,7 +36,10 @@ const SOURCE_KINDS: readonly DataFileKind[] = DATA_FILE_KINDS.filter(
   (kind) => kind !== 'archive',
 );
 
-/** Size of a file that really sits inside `root` (a symlink out of the root throws, as everywhere else files are served); null when it does not exist. */
+/**
+ * Size of a file that really sits inside `root` (a symlink out of the root
+ * throws, as everywhere else files are served); null when it does not exist.
+ */
 async function sizeInside(root: string, path: string): Promise<number | null> {
   await assertRealPathInside(root, path);
   return stat(path).then(
@@ -57,7 +60,10 @@ export class ProblemPackageService {
     @Inject(ENV) private readonly env: WorkerConfig,
   ) {}
 
-  /** Builds `<code>.<key>.zip` for the problem as it is now (the key in the job only says what the api saw; an edit since then simply produces the newer key). Returns the key written. A data write under way is waited out, up to `dataWaitAttempts` builds `dataWaitMs` apart, then the job fails with `PACKAGE_DATA_WRITING`. */
+  /**
+   * Builds the zip for the problem as it is now, which may be newer than the
+   * job's key. A data write under way is waited out, then the job fails.
+   */
   async build(job: ProblemPackageJob): Promise<string> {
     for (let attempt = 1; ; attempt += 1) {
       try {
@@ -90,12 +96,9 @@ export class ProblemPackageService {
   }
 
   /**
-   * Checked before the files are read and again before the zip takes its name, so a data write under way never leaves
-   * its files cached under the current key (`DataState`): a write's marker is waited out (`build`); a stamp behind the
-   * `dataVersion` read (a save that stopped after its Mongo write, its files maybe half moved) fails with
-   * `PACKAGE_DATA_UNSAVED` until the next save. A stamp ahead is finished, as judges read it: a write that lands during
-   * the build leaves its zip under the older key, which the api no longer asks for. No data lock is taken: the bridge
-   * would hold the problem's submissions for the whole build.
+   * Checked before reading and before the rename, so half-written files are
+   * never cached. No data lock, because the bridge would hold submissions for
+   * the whole build.
    */
   private async assertDataFinished(problem: Problem): Promise<void> {
     const state = await this.dataFiles.dataState(
@@ -134,7 +137,11 @@ export class ProblemPackageService {
     ];
   }
 
-  /** The test archive and `init.yml` under `data/`, the other named files and the helper headers under `sources/`; a name the data row lists but the directory lacks is left out. */
+  /**
+   * The test archive and `init.yml` under `data/`, the other named files and
+   * the helper headers under `sources/`; a name the data row lists but the
+   * directory lacks is left out.
+   */
   private async dataEntries(problem: Problem): Promise<PackageEntry[]> {
     const named: Array<[string, string]> = [['data/init.yml', 'init.yml']];
     const data = problem.data;

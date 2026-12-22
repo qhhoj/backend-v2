@@ -61,7 +61,7 @@ export class LeaderboardsRepository {
       .exec();
   }
 
-  /** Ties listed before the user (legacy `id__lt`). */
+  /** Among equal values, users with a smaller id rank first. */
   countTiedBefore(
     field: LeaderboardField,
     value: number | null,

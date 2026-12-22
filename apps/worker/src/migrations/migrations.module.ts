@@ -18,7 +18,10 @@ import { workerTuning } from '../worker-tuning';
 /** Every migration, in the order they run. Append-only: a new one goes at the end. */
 const IN_ORDER: Type<Migration>[] = [ContestTagCatalogueMigration];
 
-/** What `worker migrate` boots: data access only, no queue, processor or schedule, so nothing but the migrations touches the live site. */
+/**
+ * What `worker migrate` boots: data access only, no queue, processor or
+ * schedule, so nothing but the migrations touches the live site.
+ */
 @Module({
   imports: [
     EnvModule.forRoot(workerConfig, workerTuning),

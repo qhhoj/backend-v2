@@ -32,7 +32,10 @@ export class NotificationsRepository {
     private readonly notifications: Model<Notification>,
   ) {}
 
-  /** Merges into the user's unread row of the group, else inserts one; an insert that loses on the unique partial index (a concurrent writer) retries from the merge, up to `MERGE_ATTEMPTS`, so a row read in between gets a fresh unread row. Returns the row id. */
+  /**
+   * Merges into the user's unread row of the group, else inserts one. An insert
+   * that loses to a concurrent writer retries from the merge.
+   */
   async merge(
     userId: string,
     draft: NotificationDraft,

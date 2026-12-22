@@ -1,13 +1,13 @@
 import { MINUTE_MS } from '@libs/common';
 import { createHash } from 'node:crypto';
 
-/** Rows kept in memory; the oldest are dropped past it (legacy `deque(maxlen=5000)`). */
+/** Rows kept in memory. The oldest ones are dropped beyond this. */
 export const ACTIVITY_BUFFER_MAX = 5000;
 export const ACTIVITY_FLUSH_ROWS = 200;
 export const ACTIVITY_FLUSH_MS = 2000;
 /** `users.lastAccess` and the IP are written at most this often per user. */
 export const ACCESS_WRITE_SECONDS = 300;
-/** Legacy realtime window. */
+/** A user is active for this long after the last request. */
 export const ACTIVE_WINDOW_MS = 30 * MINUTE_MS;
 export const ACTIVITY_TEXT_MAX = 500;
 export const ACTIVITY_DAYS_MAX = 90;
@@ -58,7 +58,11 @@ export const isTrackedPath = (path: string): boolean =>
   !UNTRACKED_PATHS.includes(path) &&
   !UNTRACKED_PREFIXES.some((prefix) => path.startsWith(prefix));
 
-/** A stable key per visitor that never contains the session id (a credential): cookie session, API token user, or the anonymous address-and-agent fingerprint. */
+/**
+ * A stable key per visitor that never contains the session id (a credential):
+ * cookie session, API token user, or the anonymous address-and-agent
+ * fingerprint.
+ */
 export function activitySessionKey({
   sessionId,
   userId,

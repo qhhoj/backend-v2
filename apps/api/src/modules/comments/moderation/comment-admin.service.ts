@@ -26,7 +26,10 @@ const STATE_FILTER: Record<AdminCommentState, FilterQuery<Comment>> = {
   hidden: { hidden: true },
 };
 
-/** Legacy `CommentAdmin` list (search by body or author, filter hidden): every comment of the site for `judge.change_comment`, newest first. Comments on pages the moderator cannot read are left out of the page (still counted in `total`), like the report queue. */
+/**
+ * The site-wide comment list for moderators. Comments on pages they cannot read
+ * are left out of the page but still counted in `total`.
+ */
 @Injectable()
 export class CommentAdminService {
   constructor(

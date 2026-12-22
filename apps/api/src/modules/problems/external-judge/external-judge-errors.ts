@@ -11,7 +11,10 @@ const STATUS: Record<ExternalJudgeErrorCode, number> = {
   external_judge_unavailable: 503,
 };
 
-/** Runs an external judge call and answers its failure with the error code as the HTTP error code (the message is fixed: no base URL, no token). */
+/**
+ * Runs an external judge call and answers its failure with the error code as
+ * the HTTP error code (the message is fixed: no base URL, no token).
+ */
 export async function askExternalJudge<Result>(
   call: () => Promise<Result>,
 ): Promise<Result> {

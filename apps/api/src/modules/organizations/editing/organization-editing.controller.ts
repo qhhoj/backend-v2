@@ -51,15 +51,12 @@ export class OrganizationEditingController {
    * Create an organization
    *
    * @remarks
-   * Requires `judge.add_organization`. The creator is always an admin;
-   * `adminIds` adds more (others than the creator need
-   * `judge.edit_all_organization`: 422 `not_a_member`). New organizations are unlisted until staff lists
-   * them, and the short name defaults to the first 20 characters of the slug.
-   * `isUnlisted`, `slots` and `shortName` need `judge.edit_all_organization`
-   * (403 `forbidden`). A taken slug is 400 `validation_failed`. A user may
-   * administer at most three organizations unless the actor holds
-   * `judge.spam_organization`: issue code `admin_cap` on `adminIds`, a 403
-   * for the creator and a 400 for another admin. Recorded in the history.
+   * Requires `judge.add_organization`. You become an admin, and new
+   * organizations start unlisted. Adding other admins needs
+   * `judge.edit_all_organization` (422 `not_a_member`), as do `isUnlisted`,
+   * `slots` and `shortName` (403 `forbidden`). A taken slug is 400
+   * `validation_failed`. Without `judge.spam_organization`, a user administers
+   * at most three (issue `admin_cap`: 403 for you, 400 for others).
    */
   @Post()
   @RequirePermission('judge.add_organization')
@@ -74,17 +71,12 @@ export class OrganizationEditingController {
    * Edit an organization
    *
    * @remarks
-   * Organization administrators only. Changes the fields sent (null is refused
-   * for `slots`); `about` is re-rendered, `adminIds` is the whole new admin
-   * list and must not be empty, and new admins are subject to the three-
-   * organization cap. A new admin must already be a member, unless the actor
-   * holds `judge.edit_all_organization`: 422 `not_a_member` on `adminIds`. An
-   * admin who is removed loses the admin role when they administer no other
-   * organization. Staff fields `isUnlisted`, `slots` and `shortName` need
-   * `judge.edit_all_organization`. A slug that is taken is 400
-   * `validation_failed`; the admin cap is issue code `admin_cap`. New admins
-   * become members, so 409 `organization_full` when those not yet members do
-   * not fit in `slots`. Changed fields are recorded in the history.
+   * For the organization's admins and `judge.edit_all_organization` holders.
+   * `adminIds` replaces the whole list; a new admin must be a member (422
+   * `not_a_member`) unless you hold that permission. `isUnlisted`, `slots` and
+   * `shortName` need it too. A taken slug is 400 `validation_failed`, the limit
+   * of three organizations is `admin_cap`, and no free slot is 409
+   * `organization_full`.
    */
   @Patch(':slug')
   update(
@@ -99,16 +91,11 @@ export class OrganizationEditingController {
    * Delete an organization
    *
    * @remarks
-   * Superusers only (403 `forbidden`; no permission grants it). A soft delete:
-   * the organization disappears from every read and its slug stays reserved.
-   * Its problems and contests are kept and unlinked, keeping their privacy
-   * flags (an organization-private one left with no organization is visible
-   * only to its editors). Its posts are kept, unlinked and hidden. Members
-   * lose the membership, pending join requests are rejected, and the
-   * organization's problem tags are removed. Recorded in the revision log
-   * (its history page is gone with it). Returns 204, also when repeated on
-   * a deleted slug (which finishes an interrupted delete); 404 `not_found`
-   * for an unknown slug. Needs a browser session (API tokens get 403).
+   * Superusers only (403 `forbidden`), from a browser session (API tokens get
+   * 403). A soft delete: the slug stays reserved. Problems and contests are
+   * unlinked and keep their privacy, and posts are unlinked and hidden.
+   * Memberships, join requests and the organization's tags are removed. Returns
+   * 204, also for a repeated delete, and 404 `not_found` for an unknown slug.
    */
   @SessionOnly()
   @NoImpersonation()

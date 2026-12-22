@@ -22,7 +22,10 @@ export class FakeAuthenticator {
   private readonly userVerified: boolean;
   private signCount = 0;
 
-  /** `userVerified: false` models a key that only proves presence (no PIN/biometric); `shared` reuses that key and credential id. */
+  /**
+   * `userVerified: false` models a key that only proves presence (no
+   * PIN/biometric); `shared` reuses that key and credential id.
+   */
   constructor(
     private readonly rpId: string,
     private readonly origin: string,

@@ -15,7 +15,10 @@ export interface ExportRow {
   isDisqualified: boolean;
   /** For the source's file name. */
   extension: string;
-  /** False for a problem deleted since the contest: its sources are for their owners and staff only, so only the CSV row is exported. */
+  /**
+   * False for a problem deleted since the contest: its sources are for their
+   * owners and staff only, so only the CSV row is exported.
+   */
   hasSource: boolean;
 }
 

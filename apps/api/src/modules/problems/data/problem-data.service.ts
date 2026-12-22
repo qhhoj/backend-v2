@@ -90,7 +90,10 @@ export class ProblemDataService {
     return yaml;
   }
 
-  /** Clears the field and recompiles first (Mongo stays authoritative), then drops the file unless another field still names it. */
+  /**
+   * Clears the field and recompiles first (Mongo stays authoritative), then
+   * drops the file unless another field still names it.
+   */
   async deleteFile(
     auth: AuthContext,
     code: string,
@@ -127,7 +130,10 @@ export class ProblemDataService {
     return this.store.response(auth.principal, problem, stored, archiveFiles);
   }
 
-  /** Legacy `problem_data_file`: editors only (manually managed problems included), an unsafe or unknown name is a 404. */
+  /**
+   * Also serves manually managed problems, so their editors can still download
+   * files.
+   */
   async download(
     auth: AuthContext,
     code: string,

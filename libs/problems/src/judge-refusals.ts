@@ -12,7 +12,10 @@ interface CheckerChoice {
   checkerArgs: JsonObject | null;
 }
 
-/** Largest `output_limit_length` judge-v2 accepts (`plan.rs` `MAX_OUTPUT_LIMIT`); above it every submission is an internal error. */
+/**
+ * The largest `output_limit_length` that the judge accepts (`MAX_OUTPUT_LIMIT`
+ * in `plan.rs`). Above it, every submission is an internal error.
+ */
 export const JUDGE_MAX_OUTPUT_LIMIT = 64 * 1024 * 1024;
 
 /** The part of a data configuration the judge may refuse. */
@@ -56,7 +59,10 @@ const tooLarge = (outputLimit: number | null) =>
   (outputLimit <= 0 || outputLimit > JUDGE_MAX_OUTPUT_LIMIT);
 const OUTPUT_LIMIT_MESSAGE = `the judge accepts an output limit of 1 to ${JUDGE_MAX_OUTPUT_LIMIT} bytes (64 MiB); leave it empty for the default.`;
 
-/** An output limit judge-v2 refuses when it plans the cases (`InitError::Invalid`): problem-wide, batch or case; an `E` row emits none. */
+/**
+ * An output limit judge-v2 refuses when it plans the cases
+ * (`InitError::Invalid`): problem-wide, batch or case; an `E` row emits none.
+ */
 function outputLimitRefusal(data: JudgedSettings): JudgeRefusal | null {
   if (tooLarge(data.outputLimit))
     return {
@@ -86,11 +92,18 @@ function checkerRefusal(data: JudgedSettings): JudgeRefusal | null {
   };
 }
 
-/** Every scored row is a plain pretest: the judge's full run grades those at 0 (decision 185, judge-v2 `Pass::FullRunPretest`), so a full run could never score. */
+/**
+ * Every scored row is a plain pretest. The judge grades those at 0 in a full
+ * run (`Pass::FullRunPretest` in judge-v2), so a full run could never score.
+ */
 export const ALL_PLAIN_PRETESTS_MESSAGE =
   'A full run would score 0: plain pretest cases are worth 0 outside a pretest run. Give points to a non-pretest case or to a batch.';
 
-/** Points as init.yml writes them (a `C` row outside a batch, or an `S` row) are all on plain pretests. A set with no points at all is left to `compileInitYaml`'s own check. */
+/**
+ * Points as init.yml writes them (a `C` row outside a batch, or an `S` row) are
+ * all on plain pretests. A set with no points at all is left to
+ * `compileInitYaml`'s own check.
+ */
 function fullRunPointsRefusal(data: JudgedSettings): JudgeRefusal | null {
   let inBatch = false;
   let written = 0;
@@ -109,10 +122,8 @@ function fullRunPointsRefusal(data: JudgedSettings): JudgeRefusal | null {
 }
 
 /**
- * A setting judge-v2 cannot grade: a `generator` and `nobigmath` (refused as unsupported, so every submission
- * waits in the queue), an output limit above 64 MiB (`plan_cases`), and cases graded with different checkers
- * (grader `single_checker`). Also a case set whose points are all on plain pretests: the judge
- * accepts it, but every full run scores 0.
+ * Settings that the judge cannot grade, or that would score every full run 0,
+ * such as points only on plain pretests.
  */
 export function judgeRefusal(data: JudgedSettings): JudgeRefusal | null {
   if (data.generator)

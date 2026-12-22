@@ -33,11 +33,18 @@ import {
 } from './write-outcome';
 import type { RunKey, StoredRun, WriteOutcome } from './write-outcome';
 
-/** `Final{RETRY}` answers a submission may get; the last one is IE. A RETRY Unsupported is a refusal and a transient one (data, runtime, sandbox) a deferral: neither counts. */
+/**
+ * `Final{RETRY}` answers a submission may get; the last one is IE. A RETRY
+ * Unsupported is a refusal and a transient one (data, runtime, sandbox) a
+ * deferral: neither counts.
+ */
 export const MAX_RETRIES = 3;
 export const RETRY_LIMIT_MESSAGE = 'The judge could not run this submission';
 
-/** Final stores that may fail in a row without cost: a Mongo primary election (about 12 s at the default 10 s election timeout) can outlast one session's store retries (about 7.5 s) once or twice; a third in a row is a broken write, not a failover, so from then on each counts toward the RETRY cap. */
+/**
+ * A Mongo election (about 12 s) can outlast one session's store retries (about
+ * 7.5 s) once or twice. After more failures, each counts toward the RETRY cap.
+ */
 export const FREE_UNSTORED_REQUEUES = 2;
 export const UNSTORED_LIMIT_MESSAGE =
   'The result of this submission could not be saved';
@@ -58,7 +65,11 @@ const IN_FLIGHT = [...IN_FLIGHT_STATUSES];
 const GRADABLE: readonly SubmissionStatus[] = ['P', 'G'];
 const GRADED_JOB_FIELDS = { user: 1, problem: 1 } as const;
 
-/** A refusal as written: unlike a stored `RefusingJudge` (old entries have none), it always names the data version, so the build catches a write that drops it. */
+/**
+ * A refusal as written: unlike a stored `RefusingJudge` (old entries have
+ * none), it always names the data version, so the build catches a write that
+ * drops it.
+ */
 export type Refusal = Required<RefusingJudge>;
 
 /** Back to QU after the judge could not run it. The seq stays, so a replayed Final counts as a
@@ -78,7 +89,10 @@ const runFilter = (key: RunKey, statuses: readonly SubmissionStatus[]) => ({
   status: { $in: [...statuses] },
 });
 
-/** A started run (G) is graded only from the cases its Started announced: a short or holed run would score as if the missing cases passed. */
+/**
+ * A started run (G) is graded only from the cases its Started announced: a
+ * short or holed run would score as if the missing cases passed.
+ */
 function assertCompleteRun(
   row: Pick<Submission, 'status' | 'judgeCaseCount' | 'cases'>,
 ): void {
@@ -93,7 +107,11 @@ function assertCompleteRun(
     );
 }
 
-/** Every write a judge message causes: one `updateOne` that also advances `judgeSeq`, so a replay, a gap or another run's message changes nothing; a miss is classified by one read. */
+/**
+ * Every write a judge message causes: one `updateOne` that also advances
+ * `judgeSeq`, so a replay, a gap or another run's message changes nothing; a
+ * miss is classified by one read.
+ */
 @Injectable()
 export class RunWritesRepository {
   private readonly logger = new Logger(RunWritesRepository.name);
@@ -132,7 +150,10 @@ export class RunWritesRepository {
     });
   }
 
-  /** `$push` only while fewer than `MAX_SUBMISSION_CASES - cases.length` are stored; the first case of a batch marks the submission batched. */
+  /**
+   * `$push` only while fewer than `MAX_SUBMISSION_CASES - cases.length` are
+   * stored; the first case of a batch marks the submission batched.
+   */
   async cases(key: RunKey, cases: SubmissionCase[]): Promise<WriteOutcome> {
     if (!cases.length) return this.write(key, ['G'], {});
     const { matchedCount } = await this.submissions.updateOne(
@@ -152,7 +173,10 @@ export class RunWritesRepository {
     return matchedCount === 1 ? 'applied' : this.miss(key, ['G'], cases.length);
   }
 
-  /** Legacy `on_grading_end`, also from P: totals from the stored cases, points from the problem's current points. A G row whose Started named a case count must hold exactly positions 1..count, or `IncompleteRunError` is thrown and nothing is written (a P row's count is stale from an earlier claim; the external adapter stores none). */
+  /**
+   * A G row must hold every case that Started announced, or nothing is written.
+   * Missing cases would otherwise score as passed.
+   */
   async finishGraded(
     key: RunKey,
     dataVersionUsed: number,
@@ -221,7 +245,10 @@ export class RunWritesRepository {
     });
   }
 
-  /** Final RETRY: back to QU without spending `requeueCount` (the judge could not run it), until the third RETRY, which is IE. */
+  /**
+   * Final RETRY: back to QU without spending `requeueCount` (the judge could
+   * not run it), until the third RETRY, which is IE.
+   */
   async retry(key: RunKey, log: string): Promise<RetryOutcome> {
     const row = await this.submissions
       .findOneAndUpdate(
@@ -248,7 +275,11 @@ export class RunWritesRepository {
     return { ...failed, requeued: false };
   }
 
-  /** Final RETRY Unsupported: back to QU with that judge build and the data version it refused recorded in `refusedBy`, so it is not offered the row again until the data changes; `retryCount` is untouched, so a refusal never ends in IE. */
+  /**
+   * Records the refusing judge build and data version, so the row is not
+   * offered to it until the data changes. A refusal never counts toward the
+   * RETRY cap.
+   */
   refuse(key: RunKey, refusal: Refusal): Promise<FinishOutcome> {
     return this.finish(key, {
       $set: requeueByJudge(key),
@@ -256,7 +287,11 @@ export class RunWritesRepository {
     });
   }
 
-  /** Final RETRY with a transient reason: back to QU, held back until the deferral's `retryAfter`, `retryCount` untouched; IE once the row has waited the whole deferral window. The read is safe: the write filters on the run's seq again. */
+  /**
+   * Requeues with a backoff, and ends IE once the row has waited the whole
+   * deferral window. The read is safe, because the write filters on the run's
+   * seq again.
+   */
   async defer(
     key: RunKey,
     { reason, log }: { reason: DeferralReason; log: string },
@@ -291,7 +326,10 @@ export class RunWritesRepository {
     return { ...failed, requeued: false };
   }
 
-  /** The run's Final could not be stored: back to QU with partial results dropped, free for the first `FREE_UNSTORED_REQUEUES`, then each spends a RETRY; IE once those are spent. Null when the row moved on. */
+  /**
+   * Free for the first `FREE_UNSTORED_REQUEUES`, then each requeue spends a
+   * RETRY, and the row ends IE when none are left. Null when the row moved on.
+   */
   async requeueUnstored(
     ref: AssignmentRef,
     judgeName: string,

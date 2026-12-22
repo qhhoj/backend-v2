@@ -13,7 +13,10 @@ export interface TicketTimelineDraft {
   target: string | null;
 }
 
-/** The stored state an update was decided on: the timeline is derived from it and the repository's compare-and-set guards on it. */
+/**
+ * The stored state an update was decided on: the timeline is derived from it
+ * and the repository's compare-and-set guards on it.
+ */
 export interface TicketStateSnapshot {
   isOpen: boolean;
   isContributive: boolean;
@@ -88,7 +91,10 @@ export type TimelineEntry<Message, Event> =
   | { kind: 'message'; at: Date; message: Message }
   | { kind: 'event'; at: Date; event: Event };
 
-/** Messages and events by time. Messages are listed first and `sort` is stable, so at the same instant a message precedes an event (the reply that closes a ticket reads before "closed") and entries of one kind keep their stored order. */
+/**
+ * Messages come first and `sort` is stable, so at the same instant a reply
+ * reads before the event it caused, such as "closed".
+ */
 export function mergeTimeline<
   Message extends { createdAt: Date },
   Event extends { at: Date },

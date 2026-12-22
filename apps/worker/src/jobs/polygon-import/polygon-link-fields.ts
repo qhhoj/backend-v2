@@ -6,7 +6,10 @@ import type {
 import { importOptionsOf, linkWriteOf } from '@libs/problems';
 import type { PolygonImportJob, PolygonSource } from '@libs/problems';
 
-/** What a successful import learnt of the package beyond the job: the statement title it applied, the package's editable settings, and when. */
+/**
+ * What a successful import learnt of the package beyond the job: the statement
+ * title it applied, the package's editable settings, and when.
+ */
 export interface SyncedPackage {
   title: string;
   settings: SyncedSettingFingerprints;
@@ -51,7 +54,10 @@ export function newLink(
   };
 }
 
-/** `$set` paths of the problem update: the whole link on `link`, only the revision and sync fields on `sync` (the switch and options stay). */
+/**
+ * `$set` paths of the problem update: the whole link on `link`, only the
+ * revision and sync fields on `sync` (the switch and options stay).
+ */
 export function linkChanges(
   job: PolygonImportJob,
   synced: SyncedPackage,

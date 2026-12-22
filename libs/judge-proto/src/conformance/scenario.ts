@@ -8,7 +8,10 @@ import type { Bindings } from './expand';
 import { mismatch } from './matcher';
 import type { Json } from './matcher';
 
-/** Mirrors judge-v2 `crates/conformance/src/scenario.rs`: a wire transcript; `judge` steps travel judge -> bridge, `bridge` steps bridge -> judge. */
+/**
+ * Mirrors judge-v2 `crates/conformance/src/scenario.rs`: a wire transcript;
+ * `judge` steps travel judge -> bridge, `bridge` steps bridge -> judge.
+ */
 export type Role = 'bridge' | 'judge';
 export type JsonObject = { [key: string]: Json };
 export type ApiAction =

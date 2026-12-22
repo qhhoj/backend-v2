@@ -117,7 +117,8 @@ describe('PandocService process handling', () => {
     expect(Date.now() - started).toBeLessThan(10_000);
   });
   it('settles at the timeout even when a grandchild outside the group keeps the pipes', async () => {
-    // Settling takes ~0.3s; waiting for the orphan's pipes would take its full 30s, so 10s separates the two on any runner.
+    // Settling takes ~0.3s; waiting for the orphan's pipes would take its full
+    // 30s, so 10s separates the two on any runner.
     const orphan = fakePandoc('setsid sleep 30 &\nsleep 30', {
       timeoutMs: 300,
     });

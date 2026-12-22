@@ -29,9 +29,12 @@ export interface ContestAccessView extends ContestTimes {
 
 /** What only the viewer's participations tell (`ContestViewerService`). */
 export interface ViewerFacts {
-  /** Legacy `is_in_contest`: the current participation is in this contest, which has started (or the viewer spectates). */
+  /**
+   * The current participation is in this contest, and the contest has started
+   * or the viewer spectates.
+   */
   inContest: boolean;
-  /** Legacy `has_completed_contest`: the viewer's live participation has ended. */
+  /** The viewer's live participation has ended. */
   completedLive: boolean;
 }
 export const NO_FACTS: ViewerFacts = { inContest: false, completedLive: false };
@@ -63,14 +66,16 @@ function accessView(contest: Contest): ContestAccessView {
 
 const has = (principal: Principal | null, permission: Permission) =>
   principal !== null && hasPermission(principal, permission);
-/** Legacy `editor_ids`: authors and curators. */
 const isEditor = (principal: Principal | null, contest: ContestAccessView) =>
   principal !== null &&
   (contest.authors.includes(principal.userId) ||
     contest.curators.includes(principal.userId));
 const isTester = (principal: Principal | null, contest: ContestAccessView) =>
   principal !== null && contest.testers.includes(principal.userId);
-/** A spectator row (virtual −1) keeps its user in the contest while they are on its staff lists (`isEditor`, `isTester`), or when it continues their own live run that has ended (`hasEndedLiveRow`: a contestant whose time ran out; a registration or a running live row does not count). */
+/**
+ * A spectator row (virtual -1) holds only for staff, or after the user's own
+ * live run has ended. A registration or a running live row does not count.
+ */
 const keepsSpectating = (
   principal: Principal | null,
   contest: ContestAccessView,
@@ -94,7 +99,6 @@ const isContestStaff = (
   contest: ContestAccessView,
 ) => isEditorOrSiteEditor(principal, contest) || isTester(principal, contest);
 
-/** Legacy `is_editable_by`. */
 const canEdit = (principal: Principal | null, contest: ContestAccessView) =>
   has(principal, 'judge.edit_all_contest') ||
   (has(principal, 'judge.edit_own_contest') && isEditor(principal, contest));
@@ -113,7 +117,10 @@ function editorOfFilter(userId: string): { $or: FilterQuery<Contest>[] } {
   return { $or: [{ authors: userId }, { curators: userId }] };
 }
 
-/** The balloon screen: editors, and balloon volunteers (`balloonStaff`) the editors listed. Whether the contest has balloons on is the caller's check. */
+/**
+ * The balloon screen: editors, and balloon volunteers (`balloonStaff`) the
+ * editors listed. Whether the contest has balloons on is the caller's check.
+ */
 const canViewBalloons = (
   principal: Principal | null,
   contest: ContestAccessView,
@@ -144,7 +151,6 @@ function isInvited(principal: Principal, contest: ContestAccessView): boolean {
   );
 }
 
-/** Legacy `access_check`. */
 function canSee(
   principal: Principal | null,
   contest: ContestAccessView,
@@ -172,7 +178,11 @@ function isBannedFrom(
   );
 }
 
-/** Whether a user who sees the contest may also take part in it: staff listed only to watch a private contest (`isListedStaff`) are not contestants unless invited. */
+/**
+ * Whether a user who sees the contest may also take part in it: staff listed
+ * only to watch a private contest (`isListedStaff`) are not contestants unless
+ * invited.
+ */
 function canCompete(principal: Principal, contest: ContestAccessView): boolean {
   return isInsider(principal, contest) || isInvited(principal, contest);
 }
@@ -203,7 +213,7 @@ function countsAsCurrent(
   );
 }
 
-/** Mongo filter with exactly `canSee`'s semantics (legacy `get_visible_contests`), for lists. */
+/** The list filter. It must match exactly what `canSee` allows. */
 function visibleFilter(principal: Principal | null): FilterQuery<Contest> {
   if (!principal)
     return { isVisible: true, isPrivate: false, isOrganizationPrivate: false };
@@ -242,14 +252,20 @@ function visibleFilter(principal: Principal | null): FilterQuery<Contest> {
   };
 }
 
-/** Whether the viewer may see the board of one contest by its scoreboard visibility and their roles alone, whatever they took part in. */
+/**
+ * Whether the viewer may see the board of one contest by its scoreboard
+ * visibility and their roles alone, whatever they took part in.
+ */
 const boardVisible = (
   principal: Principal | null,
   contest: ContestAccessView,
   now: Date,
 ): boolean => canSeeFullScoreboard(principal, contest, now, NO_FACTS);
 
-/** Whether the viewer may read results derived from the board (ranks, performances, ratings): visible to them and not frozen for them. */
+/**
+ * Whether the viewer may read results derived from the board (ranks,
+ * performances, ratings): visible to them and not frozen for them.
+ */
 function boardReadable(
   principal: Principal | null,
   contest: ContestAccessView,
@@ -261,7 +277,6 @@ function boardReadable(
   );
 }
 
-/** Legacy `show_scoreboard`. */
 function showScoreboard(contest: ContestAccessView, now: Date): boolean {
   const phase = contestPhase(contest, now);
   if (contest.scoreboardVisibility === 'H' || phase === 'upcoming')
@@ -271,7 +286,6 @@ function showScoreboard(contest: ContestAccessView, now: Date): boolean {
   );
 }
 
-/** Legacy `can_see_full_scoreboard`. */
 function canSeeFullScoreboard(
   principal: Principal | null,
   contest: ContestAccessView,
@@ -285,7 +299,6 @@ function canSeeFullScoreboard(
   return contest.scoreboardVisibility === 'P' && facts.completedLive;
 }
 
-/** Legacy `can_see_own_scoreboard`. */
 function canSeeOwnScoreboard(
   principal: Principal | null,
   contest: ContestAccessView,
@@ -297,7 +310,10 @@ function canSeeOwnScoreboard(
   return facts.inContest || facts.completedLive;
 }
 
-/** Legacy `can_see_full_submission_list`: never during a freeze for non-editors (legacy's own comment: the list has no freeze logic). */
+/**
+ * The submission list has no freeze logic, so only editors may see all of it
+ * during a freeze.
+ */
 function canSeeFullSubmissionList(
   principal: Principal | null,
   contest: ContestAccessView,
@@ -324,7 +340,11 @@ function isProblemListOpen(
   );
 }
 
-/** Before the start only the contest's authors, curators, editors and testers learn its problem set; the ranking and the statistics leave it out for everyone else. */
+/**
+ * Before the start only the contest's authors, curators, editors and testers
+ * learn its problem set; the ranking and the statistics leave it out for
+ * everyone else.
+ */
 function hidesProblemsBeforeStart(
   principal: Principal | null,
   contest: ContestAccessView,

@@ -38,7 +38,11 @@ export const isSafeNotificationPath = (path: string): boolean =>
 export const notificationExpiry = (lastActivityAt: Date): Date =>
   new Date(lastActivityAt.getTime() + NOTIFICATION_RETENTION_DAYS * DAY_MS);
 
-/** Checks kind and groupKey (the merge path skips schema validation) and cuts the texts to their column sizes (bulk writes skip schema validation). An unsafe path is a programming error: it throws. */
+/**
+ * Checks kind and groupKey (the merge path skips schema validation) and cuts
+ * the texts to their column sizes (bulk writes skip schema validation). An
+ * unsafe path is a programming error: it throws.
+ */
 export function fitDraft(draft: NotificationDraft): NotificationDraft {
   if (!NOTIFICATION_KINDS.includes(draft.kind))
     throw new Error(`Unknown notification kind: ${draft.kind}`);

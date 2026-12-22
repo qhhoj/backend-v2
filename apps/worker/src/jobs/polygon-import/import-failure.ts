@@ -26,7 +26,11 @@ export function importFailureOf(error: unknown): ImportFailure {
   return { code: 'import_failed', params: {}, message: GENERIC_FAILURE };
 }
 
-/** The error BullMQ records: a `PolygonImportError` as a `JobFailure` the api shows; anything else (paths, driver details) under its own message, for the logs only. `final`: no attempt is left. */
+/**
+ * The error BullMQ records: a `PolygonImportError` as a `JobFailure` the api
+ * shows; anything else (paths, driver details) under its own message, for the
+ * logs only. `final`: no attempt is left.
+ */
 export function recordedErrorOf(error: unknown, final: boolean): Error {
   if (error instanceof PolygonImportError)
     return new JobFailure(error.message, final);

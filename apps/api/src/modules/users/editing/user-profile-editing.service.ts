@@ -66,7 +66,9 @@ const emailChanges = (user: UserDocument, email: string): Changes => ({
     : {}),
 });
 
-/** Staff edits of another user's profile (legacy Django `ProfileAdmin` plus the `auth.User` e-mail and active flag). Every write leaves a `user` revision. */
+/**
+ * Staff edits of another user's profile. Every write leaves a `user` revision.
+ */
 @Injectable()
 export class UserProfileEditingService {
   private readonly logger = new Logger(UserProfileEditingService.name);
@@ -88,7 +90,11 @@ export class UserProfileEditingService {
     return this.respond(await editableTarget(this.users, principal, username));
   }
 
-  /** Not on yourself (your own settings have their own checks). Every check runs before the first write; a write that loses a race (409) keeps the earlier ones, and whatever was written is audited. */
+  /**
+   * Not on yourself (your own settings have their own checks). Every check runs
+   * before the first write; a write that loses a race (409) keeps the earlier
+   * ones, and whatever was written is audited.
+   */
   async update(
     auth: AuthContext,
     username: string,
@@ -123,7 +129,10 @@ export class UserProfileEditingService {
     return this.respond((await this.users.findById(user._id))!);
   }
 
-  /** Holds the e-mail lock for a new address (as registration does) and the superuser lock to deactivate a superuser. */
+  /**
+   * Holds the e-mail lock for a new address (as registration does) and the
+   * superuser lock to deactivate a superuser.
+   */
   private locked(
     principal: Principal,
     user: UserDocument,
@@ -185,7 +194,10 @@ export class UserProfileEditingService {
       await this.mailResetLink(user._id);
   }
 
-  /** A new e-mail plus the public reset form is an account takeover, so it needs the admin's password and credential budget like a password set. */
+  /**
+   * A new e-mail plus the public reset form is an account takeover, so it needs
+   * the admin's password and credential budget like a password set.
+   */
   private async confirmForEmail(
     auth: AuthContext,
     currentPassword: string | undefined,
@@ -255,7 +267,10 @@ export class UserProfileEditingService {
     return isActive;
   }
 
-  /** False when the user changed meanwhile. A ban is lifted only by the unban action, so a banned account never matches. */
+  /**
+   * False when the user changed meanwhile. A ban is lifted only by the unban
+   * action, so a banned account never matches.
+   */
   private async writeActivation(
     user: UserDocument,
     isActive: boolean,
@@ -294,7 +309,10 @@ export class UserProfileEditingService {
     }
   }
 
-  /** E-mails are not uniquely indexed (legacy duplicates): checked before the password confirmation, and again under the lock. */
+  /**
+   * E-mails are not uniquely indexed, so the check runs before the password
+   * confirmation and again under the lock.
+   */
   private async assertEmailFree(
     user: UserDocument,
     email: string,
@@ -304,7 +322,10 @@ export class UserProfileEditingService {
       throw new ValidationFailedError('E-mail rejected', [EMAIL_TAKEN]);
   }
 
-  /** The old mailbox may be in other hands, so everything issued through it is revoked. The new one counts as verified. */
+  /**
+   * The old mailbox may be in other hands, so everything issued through it is
+   * revoked. The new address counts as verified.
+   */
   private async writeEmail(user: UserDocument, email: string): Promise<void> {
     await this.users.revokeCredentials(user._id, {
       email,

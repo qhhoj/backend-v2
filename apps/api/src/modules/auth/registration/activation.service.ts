@@ -56,7 +56,10 @@ export class ActivationService {
     };
   }
 
-  /** Always resolves the same way whether or not the email belongs to a pending signup; mails go out in the background so timing does not tell. */
+  /**
+   * Always resolves the same way whether or not the email belongs to a pending
+   * signup; mails go out in the background so timing does not tell.
+   */
   async resend(email: string, ip: string): Promise<void> {
     assertMailAvailable(this.mailer);
     // Never released: every request spends budget.

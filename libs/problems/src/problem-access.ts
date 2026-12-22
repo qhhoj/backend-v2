@@ -30,7 +30,7 @@ function accessView(problem: Problem): ProblemAccessView {
 /** A suggested problem that has not been published. */
 const isSuggesting = (problem: ProblemAccessView) =>
   problem.suggester !== null && !problem.isPublic;
-/** Legacy `editor_ids`: authors, curators and the suggester. */
+/** The suggester counts as an editor too. */
 const isEditor = (principal: Principal, problem: ProblemAccessView) =>
   problem.authors.includes(principal.userId) ||
   problem.curators.includes(principal.userId) ||
@@ -51,14 +51,20 @@ function canEdit(
   return isEditor(principal, problem);
 }
 
-/** The viewer's current contest (`CurrentContestService.scopeOf`): before it starts every problem is hidden; once started its problems are visible whatever their publicity (legacy `is_accessible_by` step 1). */
+/**
+ * The viewer's current contest. Before it starts, every problem is hidden. Once
+ * started, its problems are visible whatever their publicity.
+ */
 export interface ContestScope {
   contestId: string;
   started: boolean;
   problemIds: readonly string[];
 }
 
-/** Visible to everyone, visitors included (`visibleFilter(null)`): public and not organization-private, whose `isPublic` reaches only members. */
+/**
+ * Visible to everyone, visitors included (`visibleFilter(null)`): public and
+ * not organization-private, whose `isPublic` reaches only members.
+ */
 const isSitePublic = (
   problem: Pick<ProblemAccessView, 'isPublic' | 'isOrganizationPrivate'>,
 ): boolean => problem.isPublic && !problem.isOrganizationPrivate;
@@ -74,7 +80,6 @@ function canSee(
   }
   const has = (permission: Permission) =>
     principal !== null && hasPermission(principal, permission);
-  // A public problem is never "suggesting", so the spec's "public & not suggesting" is just `isPublic`.
   if (isSitePublic(problem)) return true;
   if (problem.isPublic) {
     if (has('judge.see_organization_problem')) return true;
@@ -144,14 +149,21 @@ function visibleFilter(
     : own;
 }
 
-/** Mongo filter with `isEditor`'s semantics: the problems the user authors, curates or suggested, whatever their permissions (a staff member's own problems). */
+/**
+ * Mongo filter with `isEditor`'s semantics: the problems the user authors,
+ * curates or suggested, whatever their permissions (a staff member's own
+ * problems).
+ */
 function editorOfFilter(userId: string): { $or: FilterQuery<Problem>[] } {
   return {
     $or: [{ authors: userId }, { curators: userId }, { suggester: userId }],
   };
 }
 
-/** Mongo filter with exactly `canEdit`'s semantics (legacy `get_editable_problems`), for the ticket list's "editor of the linked problem" leg; null edits nothing, `{}` everything. */
+/**
+ * The list filter for problems the viewer may edit. It must match `canEdit`
+ * exactly. Null means none and `{}` means all.
+ */
 function editableFilter(
   principal: Principal | null,
 ): FilterQuery<Problem> | null {

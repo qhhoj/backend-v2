@@ -15,7 +15,11 @@ export interface ScoringContestFields extends ContestTimes {
   problems: ReadonlyArray<{ problem: string; points: number }>;
 }
 
-/** What every format needs to score one participation. The recompute and the replay build both come here, so they cannot drift. `divisorsOf` holds ioi16's divisors per problem id. */
+/**
+ * What every format needs to score one participation. The recompute and the
+ * replay build both come here, so they cannot drift. `divisorsOf` holds ioi16's
+ * divisors per problem id.
+ */
 export function scoringContextOf(
   contest: ScoringContestFields,
   participation: ParticipationTimes,

@@ -38,10 +38,17 @@ export class SubmissionLanguageResponse {
 }
 
 export class SubmissionTestSummaryResponse {
-  /** `case`: one entry per test case in judging order; `batch`: one entry per batch (the problem shows only batch results). */
+  /**
+   * `case`: one entry per test case in judging order; `batch`: one entry per
+   * batch (the problem shows only batch results).
+   */
   @ApiProperty({ enum: ['case', 'batch'] })
   unit!: 'case' | 'batch';
-  /** Verdict of each entry, at most 100: `AC`, `WA`, `TLE`, `MLE`, `OLE`, `IR`, `RTE` or `SC`. For `batch`, the first non-accepted case of each batch among the first 100 cases. */
+  /**
+   * Verdict of each entry, at most 100: `AC`, `WA`, `TLE`, `MLE`, `OLE`, `IR`,
+   * `RTE` or `SC`. For `batch`, the first non-accepted case of each batch among
+   * the first 100 cases.
+   */
   @ApiProperty({ enum: CASE_STATUSES, isArray: true })
   statuses!: CaseStatus[];
   /** Batch number of each entry, from 1; null for a case outside any batch. Same length as `statuses`. */
@@ -61,9 +68,17 @@ export class SubmissionContestResponse {
   key!: string;
   /** The contest's name. */
   name!: string;
-  /** Points this submission scored in the contest (the case ratio of the contest problem's points, as the scoreboard counts them); null when the problem left the contest and no contest row holds them. */
+  /**
+   * Points this submission scored in the contest (the case ratio of the contest
+   * problem's points, as the scoreboard counts them); null when the problem
+   * left the contest and no contest row holds them.
+   */
   points!: number | null;
-  /** Whole minutes from the start of the run it was made in to the submission, as the scoreboard counts them (`participationStart`); only for the submitter's own submission made within that run, null otherwise. */
+  /**
+   * Whole minutes from the start of the run it was made in to the submission,
+   * as the scoreboard counts them (`participationStart`); only for the
+   * submitter's own submission made within that run, null otherwise.
+   */
   minute!: number | null;
 }
 
@@ -85,10 +100,19 @@ export class SubmissionListItemResponse {
   language!: SubmissionLanguageResponse | null;
   /** When the submission was made. */
   date!: Date;
-  /** Judging state: `QU` queued, `P` processing, `G` grading, `D` done, `IE` internal error, `CE` compile error, `AB` aborted, `PD` pending final judging at contest end. */
+  /**
+   * Judging state: `QU` queued, `P` processing, `G` grading, `D` done, `IE`
+   * internal error, `CE` compile error, `AB` aborted, `PD` pending final
+   * judging at contest end.
+   */
   @ApiProperty({ enum: SUBMISSION_STATUSES, enumName: 'SubmissionStatus' })
   status!: SubmissionStatus;
-  /** Verdict: `AC` accepted, `WA` wrong answer, `TLE` time limit, `MLE` memory limit, `OLE` output limit, `IR` invalid return, `RTE` runtime error, `CE` compile error, `IE` internal error, `SC` short circuited, `AB` aborted, `RJ` rejected; null while unjudged. */
+  /**
+   * Verdict: `AC` accepted, `WA` wrong answer, `TLE` time limit, `MLE` memory
+   * limit, `OLE` output limit, `IR` invalid return, `RTE` runtime error, `CE`
+   * compile error, `IE` internal error, `SC` short circuited, `AB` aborted,
+   * `RJ` rejected; null while unjudged.
+   */
   @ApiProperty({
     enum: SUBMISSION_RESULTS,
     enumName: 'SubmissionResult',
@@ -105,7 +129,12 @@ export class SubmissionListItemResponse {
   time!: number | null;
   /** KiB (largest case). */
   memory!: number | null;
-  /** The first test results, only on the submission lists and only when the viewer could see them on the submission page (signed in; another user's contest submission only for the problem's editors and `judge.view_all_submission`); null otherwise. */
+  /**
+   * The first test results, only on the submission lists and only when the
+   * viewer could see them on the submission page (signed in; another user's
+   * contest submission only for the problem's editors and
+   * `judge.view_all_submission`); null otherwise.
+   */
   testSummary!: SubmissionTestSummaryResponse | null;
   /** The contest it was submitted in, when the viewer may see that contest; null otherwise and outside a contest. */
   contest!: SubmissionContestResponse | null;

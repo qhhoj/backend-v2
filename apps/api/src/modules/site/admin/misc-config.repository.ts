@@ -10,7 +10,10 @@ export class MiscConfigRepository {
     @InjectModel(MiscConfig.name) private readonly config: Model<MiscConfig>,
   ) {}
 
-  /** Creates or replaces by key; two first writes of one key race to the unique index, so the loser retries as an update. */
+  /**
+   * Creates or replaces by key; two first writes of one key race to the unique
+   * index, so the loser retries as an update.
+   */
   async upsert(key: string, value: string): Promise<void> {
     await retryOnDuplicateKey(
       () =>

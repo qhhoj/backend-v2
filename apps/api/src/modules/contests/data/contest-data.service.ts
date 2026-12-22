@@ -106,7 +106,6 @@ export class ContestDataService {
     return { stream, filename: `${contest.key}-data.zip` };
   }
 
-  /** Legacy `ContestDataMixin`: off without a root (404), editors only (403), ended only (409). */
   private async dataContest(principal: Principal, key: string, now: Date) {
     const root = this.env.contestDataRoot;
     if (!root)

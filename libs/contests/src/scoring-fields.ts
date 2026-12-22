@@ -2,9 +2,8 @@ import { uuidStr } from '@libs/database';
 import type { Contest } from '@libs/database';
 
 /**
- * The contest fields a participation's results depend on: the worker's scoring read projects exactly these, and an
- * edit that changes one (as `scoringKeyOf` compares it) queues a rescore. A new top-level field joins both; a problem
- * sub-field the worker starts scoring on must also join `SCORING_PARTS.problems`.
+ * The fields that results depend on. A change to one queues a rescore. A new
+ * problem sub-field used in scoring must also join `SCORING_PARTS.problems`.
  */
 export const SCORING_CONTEST_FIELDS = [
   'formatName',
@@ -19,7 +18,11 @@ export const SCORING_CONTEST_FIELDS = [
 export type ScoringContestField = (typeof SCORING_CONTEST_FIELDS)[number];
 export type ScoringKeyInput = Pick<Contest, ScoringContestField>;
 
-/** Fields of which only a part scores: whether a time limit is set (it moves a live row's start between the contest start and its join), and each problem's id, points, partial and order. */
+/**
+ * Fields of which only a part scores: whether a time limit is set (it moves a
+ * live row's start between the contest start and its join), and each problem's
+ * id, points, partial and order.
+ */
 const SCORING_PARTS: Partial<
   Record<ScoringContestField, (contest: ScoringKeyInput) => unknown>
 > = {

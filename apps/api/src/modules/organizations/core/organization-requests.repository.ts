@@ -54,7 +54,6 @@ export class OrganizationRequestsRepository {
     return row && uuidStr(row._id);
   }
 
-  /** Legacy pending, approved and rejected tabs, newest first, through `{organization, state, _id}`. */
   list(
     organizationId: string,
     state: OrganizationRequestState,
@@ -64,7 +63,10 @@ export class OrganizationRequestsRepository {
     return this.page({ organization: organizationId, state }, page, pageSize);
   }
 
-  /** The staff queue across organizations, newest first, through `{state, _id}`; `among` keeps the requests of those users or organizations. */
+  /**
+   * The staff queue across organizations, newest first, through `{state, _id}`;
+   * `among` keeps the requests of those users or organizations.
+   */
   listAll(
     state: OrganizationRequestState,
     page: number,

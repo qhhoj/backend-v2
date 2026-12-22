@@ -15,7 +15,11 @@ export class UserSuggestionsController {
    * Suggest users by username prefix
    *
    * @remarks
-   * Signed-in callers only (the admin username pickers). Returns up to 10 users whose username starts with `prefix`, ignoring case, in username order, with only their id and username. Banned and unlisted users are included, as their profile pages are. 60 requests per user per minute, then 429 `rate_limited` with `Retry-After`.
+   * Signed-in callers only (the admin username pickers). Returns up to 10 users
+   * whose username starts with `prefix`, ignoring case, in username order, with
+   * only their id and username. Banned and unlisted users are included, as
+   * their profile pages are. 60 requests per user per minute, then 429
+   * `rate_limited` with `Retry-After`.
    */
   @Get()
   suggest(

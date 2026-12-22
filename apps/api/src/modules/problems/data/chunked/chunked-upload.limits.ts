@@ -1,6 +1,9 @@
 import { ZIP_LIMITS } from '@libs/problems';
 
-/** Fixed by the server and returned at create: half of Cloudflare's 100 MB per request, under nginx's 64m on the chunk route. */
+/**
+ * Fixed by the server and returned at create: half of Cloudflare's 100 MB per
+ * request, under nginx's 64m on the chunk route.
+ */
 export const CHUNK_BYTES = 48 * 1024 * 1024;
 /** The zip check refuses an archive that extracts to more (judge-v2's `BACKEND_ARCHIVE_MAX_BYTES` is the same). */
 export const CHUNKED_UPLOAD_MAX_BYTES = ZIP_LIMITS.maxTotalBytes;

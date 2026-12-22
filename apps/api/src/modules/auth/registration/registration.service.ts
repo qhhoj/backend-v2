@@ -75,7 +75,10 @@ export class RegistrationService {
     );
   }
 
-  /** Runs a signup under the per-IP budget and the per-email lock; every signup path (password, social) goes through here. */
+  /**
+   * Runs a signup under the per-IP budget and the per-email lock; every signup
+   * path (password, social) goes through here.
+   */
   async withRegistrationSlot<Result>(
     email: string,
     ip: string,
@@ -95,7 +98,10 @@ export class RegistrationService {
     );
   }
 
-  /** Username/email uniqueness and password policy; throws `validation_failed` with per-field messages. Call under `withRegistrationSlot`. */
+  /**
+   * Username/email uniqueness and password policy; throws `validation_failed`
+   * with per-field messages. Call under `withRegistrationSlot`.
+   */
   async assertRegistrable({
     username,
     email,
@@ -129,7 +135,11 @@ export class RegistrationService {
       throw new ValidationFailedError('Registration rejected', issues);
   }
 
-  /** Unknown, private, unlisted or deleted, or already at `slots`. The `slots` check here only answers early; the insert re-checks it under the member lock. */
+  /**
+   * Unknown, private, unlisted or deleted, or already at `slots`. The `slots`
+   * check here only answers early; the insert re-checks it under the member
+   * lock.
+   */
   private async organizationIssue(
     organizationId: string,
   ): Promise<FieldIssue | null> {
@@ -178,7 +188,7 @@ export class RegistrationService {
     await this.announceMembership(user);
   }
 
-  /** The optional signup choices as user fields; no language chosen means C++17 (owner decision 2026-10-18). */
+  /** With no language chosen, the default is C++17. */
   async profileFields({
     languageId,
     organizationId,
@@ -220,7 +230,10 @@ export class RegistrationService {
     );
   }
 
-  /** Whether any match blocks registration; abandoned signups are reclaimed one by one and the lookup repeated, since legacy data can hold several matches. */
+  /**
+   * Abandoned signups are deleted and the lookup repeats, because imported data
+   * can hold several matches.
+   */
   private async isTaken(
     find: () => Promise<UserDocument | null>,
   ): Promise<boolean> {
@@ -288,7 +301,10 @@ export class RegistrationService {
     }
   }
 
-  /** Hashes the password (queued under the client `ip`) and inserts the user; a username that lost a race maps to the same error as the up-front check. */
+  /**
+   * Hashes the password (queued under the client `ip`) and inserts the user; a
+   * username that lost a race maps to the same error as the up-front check.
+   */
   async createUser(
     {
       password,

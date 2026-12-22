@@ -56,7 +56,10 @@ export class ReplaysRepository {
     );
   }
 
-  /** Null when the build's chunk is gone (a newer build replaced it). Unique `{contest, buildId, stream, chunk}` index. */
+  /**
+   * Null when the build's chunk is gone (a newer build replaced it). Unique
+   * `{contest, buildId, stream, chunk}` index.
+   */
   async findChunk(
     contestId: string,
     buildId: string,

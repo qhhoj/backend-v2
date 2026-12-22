@@ -1,4 +1,7 @@
-/** mongodb-memory-server for unit specs: starting a server throws (startMongo() lands here without the DB global setup). */
+/**
+ * mongodb-memory-server for unit specs: starting a server throws (startMongo()
+ * lands here without the DB global setup).
+ */
 const message = require('./message');
 
 const refuse = () => {

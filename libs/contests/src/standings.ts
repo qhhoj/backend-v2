@@ -3,7 +3,10 @@ import type Redis from 'ioredis';
 import { execOrThrow } from '@libs/common';
 import type { ParticipationScore, ProblemCell } from './formats/format';
 
-/** A participation's result fields as stored (the schema keeps cells untyped), so a participation document fits without a cast. */
+/**
+ * A participation's result fields as stored (the schema keeps cells untyped),
+ * so a participation document fits without a cast.
+ */
 export interface ParticipationResults {
   score: number;
   cumtime: number;
@@ -11,7 +14,7 @@ export interface ParticipationResults {
   frozenScore: number;
   frozenCumtime: number;
   frozenTiebreaker: number;
-  /** Lean reads of contests migrated from legacy may lack the cells; missing is `{}`. */
+  /** Rows imported from the old site may lack the cells. Missing means `{}`. */
   formatData?: Record<string, unknown>;
   frozenFormatData?: Record<string, unknown>;
   isDisqualified: boolean;
@@ -53,7 +56,6 @@ export const standingOf = (
         cells: (results.formatData ?? {}) as Record<string, ProblemCell>,
       };
 
-/** Legacy `order_by('is_disqualified', '-score', 'cumtime', 'tiebreaker')`. */
 export const compareStandings = (
   left: RankedFields,
   right: RankedFields,
@@ -72,7 +74,10 @@ export const sameStanding = (
   left.cumtime === right.cumtime &&
   left.tiebreaker === right.tiebreaker;
 
-/** Legacy `recompute_results` for a disqualified row, applied to the frozen fields too so a frozen board never shows its score. */
+/**
+ * Also applies to the frozen fields, so that a frozen board never shows the old
+ * score.
+ */
 export const disqualify = (score: ParticipationScore): ParticipationScore => ({
   ...score,
   score: DISQUALIFIED_SCORE,
@@ -98,7 +103,10 @@ export const rankingCacheKeys = (contestId: string): string[] =>
     ),
   );
 
-/** The api caches per-problem solver counts per frozen view (`SolverCountsService`); the recomputes that drop the boards drop them too. */
+/**
+ * The api caches per-problem solver counts per frozen view
+ * (`SolverCountsService`); the recomputes that drop the boards drop them too.
+ */
 export const solverCountsCacheKey = (
   contestId: string,
   isFrozenView: boolean,

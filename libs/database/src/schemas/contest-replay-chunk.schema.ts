@@ -5,7 +5,10 @@ import { baseSchemaOptions, IdProp } from '../schema';
 const UUID = MongooseSchema.Types.UUID;
 const Mixed = MongooseSchema.Types.Mixed;
 
-/** One slice of a build's event stream, at most `REPLAY_CHUNK_EVENTS` tuples (`@libs/contests`). `minimize: false` keeps empty cells stored. */
+/**
+ * One slice of a build's event stream, at most `REPLAY_CHUNK_EVENTS` tuples
+ * (`@libs/contests`). `minimize: false` keeps empty cells stored.
+ */
 @Schema({
   ...baseSchemaOptions,
   collection: 'contestReplayChunks',

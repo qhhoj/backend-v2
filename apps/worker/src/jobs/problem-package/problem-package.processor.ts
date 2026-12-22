@@ -14,7 +14,11 @@ export class ProblemPackageProcessor extends JobProcessor<
     super();
   }
 
-  /** An over-cap build fails with the failure the api maps to `409 package_too_large`; every other failure keeps its message in the log only. */
+  /**
+   * An over-cap build fails with the failure the api maps to
+   * `409 package_too_large`; every other failure keeps its message in the log
+   * only.
+   */
   async run(job: ProblemPackageJob): Promise<string> {
     try {
       return await this.packages.build(job);

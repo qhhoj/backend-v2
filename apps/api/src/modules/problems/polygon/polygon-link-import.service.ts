@@ -32,7 +32,10 @@ export class PolygonLinkImportService {
     private readonly resolver: PolygonLinkResolver,
   ) {}
 
-  /** The zip import's checks first (permission, code, references), then the link's (see `PolygonLinkResolver.resolve`). The problem is created private, with the importer as curator (and private to the organization the body names). */
+  /**
+   * Runs the zip import checks, then the link checks. The problem is created
+   * private, with the importer as curator.
+   */
   async importProblem(
     auth: AuthContext,
     { link, ...body }: PolygonLinkImportDto,
@@ -65,7 +68,11 @@ export class PolygonLinkImportService {
     return { jobId };
   }
 
-  /** Re-applies the newest READY package (full or standard; even the one already synced: a manual sync is also a repair) with the link's options; `overwriteLocalEdits` also replaces the settings edited on QHHOJ since the last import. A sync of that package already queued or running (manual or automatic) is answered with its job instead of a second one, and spends nothing; an automatic one the worker delayed is replaced. */
+  /**
+   * Re-applies the newest READY package, even one already synced, so a sync
+   * also repairs. A queued or running sync of that package is returned instead
+   * and spends nothing.
+   */
   async sync(
     auth: AuthContext,
     code: string,
@@ -101,7 +108,10 @@ export class PolygonLinkImportService {
   }
 }
 
-/** A queued sync that keeps the local edits would silently drop an `overwriteLocalEdits` request, so that one is refused until it ends. */
+/**
+ * A queued sync that keeps the local edits would silently drop an
+ * `overwriteLocalEdits` request, so that one is refused until it ends.
+ */
 function joinedSync(
   running: ImportJob,
   overwriteLocalEdits: boolean,
@@ -115,7 +125,10 @@ function joinedSync(
   return { jobId: running.id ?? '' };
 }
 
-/** Auto-sync runs as the linking user and needs the sync permission on every run (the worker re-checks it), and an update replaces the problem's link, so both need it; an importer without it creates a linked problem with `autoSync` false. */
+/**
+ * Auto-sync runs as the linking user and an update replaces the problem's link,
+ * so both need the sync permission.
+ */
 function assertMayChangeLink(auth: AuthContext, changesLink: boolean): void {
   if (changesLink && !hasPermission(auth.principal, POLYGON_SYNC_PERMISSION))
     throw new AppError(

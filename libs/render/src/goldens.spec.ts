@@ -7,7 +7,10 @@ const names = readdirSync(FIXTURES)
   .filter((file) => file.endsWith('.md'))
   .map((file) => file.slice(0, -'.md'.length));
 
-/** `UPDATE_GOLDENS=1 npx jest libs/render/src/goldens.spec.ts` rewrites the .html files; review the diff before committing. */
+/**
+ * `UPDATE_GOLDENS=1` rewrites the .html files. Review the diff before you
+ * commit.
+ */
 describe('render goldens (problem style)', () => {
   it.each(names)('%s renders like its golden', (name) => {
     const html = renderMarkdown(

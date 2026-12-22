@@ -34,7 +34,10 @@ const sessionsOf = (bridge: BridgeTest, name: string): JudgeSession[] =>
       JudgeLinkServer,
     ).sessions,
   ].filter((session) => session.name === name);
-/** Sockets the link server's guard holds an open session of `name` on (private state: a session that passed its key check marks its socket). */
+/**
+ * Sockets the link server's guard holds an open session of `name` on (private
+ * state: a session that passed its key check marks its socket).
+ */
 const markedSocketsOf = (bridge: BridgeTest, name: string): number =>
   [
     ...bridge.module
@@ -49,7 +52,11 @@ const handshakeSeen = (bridge: BridgeTest, name: string) =>
   waitUntil(() =>
     sessionsOf(bridge, name).some((session) => !session.hasHelloed),
   );
-/** Real Hello deadlines, no socket deadline: a TLS handshake and key check slower than `handshakeMs` on a loaded host cannot end a session before its Hello is due. */
+/**
+ * Real Hello deadlines, no socket deadline: a TLS handshake and key check
+ * slower than `handshakeMs` on a loaded host cannot end a session before its
+ * Hello is due.
+ */
 const HELLO_DEADLINE_ONLY: HandshakeClock = {
   arm: (owner, ms, fire) =>
     'judge' in owner ? TIMER_CLOCK.arm(owner, ms, fire) : () => undefined,

@@ -36,9 +36,8 @@ const alreadyClaimed = () =>
   );
 
 /**
- * "Nhận phiếu": one click makes the caller the ticket's handler, so two staff never answer the same ticket. A claim only
- * succeeds on a ticket nobody handles; a second claimer gets 409 `ticket_claimed`, also when both click at once (the write
- * is a compare-and-set on the assignee list). Reassigning a handled ticket stays the staff `assignees` edit.
+ * Claiming stops two staff from answering one ticket. A ticket that someone
+ * else holds gives 409 `ticket_claimed`, also when both claim at once.
  */
 @Injectable()
 export class TicketClaimsService {
@@ -60,7 +59,10 @@ export class TicketClaimsService {
     return this.change(principal, ticketId, handedBack);
   }
 
-  /** A write that lost a race is decided again on the fresh list once: a second claimer then sees the first one's claim. */
+  /**
+   * A write that lost a race is decided again on the fresh list once: a second
+   * claimer then sees the first one's claim.
+   */
   private async change(
     principal: Principal,
     ticketId: string,

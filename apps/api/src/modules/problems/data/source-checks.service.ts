@@ -44,7 +44,10 @@ export class SourceChecksService {
     private readonly checks: JobProducer<SourceCheckJob>,
   ) {}
 
-  /** After the write that made `dataVersion` changed this file: a fresh check is queued, or the old state dropped. */
+  /**
+   * After a data write changed this file, queues a fresh check or drops the old
+   * state.
+   */
   async afterFileChange(
     problemId: string,
     changed: DataFileKind,

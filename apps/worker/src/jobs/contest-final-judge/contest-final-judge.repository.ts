@@ -18,7 +18,11 @@ export type FinalJudgeContest = Pick<
 
 type PendingRow = { _id: unknown; user: unknown; problem: unknown };
 
-/** Pending rows of the contest, newest first (by date, then id), reduced to the first of each participation and problem; a row without a contest entry is its own group. */
+/**
+ * Pending rows of the contest, newest first (by date, then id), reduced to the
+ * first of each participation and problem; a row without a contest entry is its
+ * own group.
+ */
 const newestPendingPipeline = (
   contestId: string,
   contestSubmissions: string,
@@ -79,7 +83,10 @@ export class ContestFinalJudgeRepository {
       .map(uuidStr);
   }
 
-  /** The newest pending row of each participation and problem, by date then id (the order `final_submission` scores in), in batches of `size`. One aggregation over the contest's pending rows; its output is one row per group. A row without a contest entry is its own group. */
+  /**
+   * The newest pending row per participation and problem, which is the one
+   * `final_submission` scores. A row without a contest entry is its own group.
+   */
   async *newestPendingRows(
     contestId: string,
     size: number,
@@ -119,7 +126,11 @@ export class ContestFinalJudgeRepository {
     return rows.map(gradedJobOf);
   }
 
-  /** The api's rejudge reset (`requeueUpdate`) at `priority`, keeping a judge pinned at submit (this is the row's first run); only rows still PD move, so a row leaves PD once. */
+  /**
+   * The api's rejudge reset (`requeueUpdate`) at `priority`, keeping a judge
+   * pinned at submit (this is the row's first run); only rows still PD move, so
+   * a row leaves PD once.
+   */
   async requeue(ids: string[], priority: number): Promise<void> {
     await this.submissions
       .updateMany(

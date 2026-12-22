@@ -5,7 +5,10 @@ import { HEX_SHA256 } from '../uuid';
 
 const UUID = MongooseSchema.Types.UUID;
 
-/** `frozen-until-release`: the feed stops at the freeze until an editor releases it; `live`: no cut, an explicit opt-in. */
+/**
+ * `frozen-until-release`: the feed stops at the freeze until an editor releases
+ * it; `live`: no cut, an explicit opt-in.
+ */
 export const FEED_KEY_MODES = ['frozen-until-release', 'live'] as const;
 export type FeedKeyMode = (typeof FEED_KEY_MODES)[number];
 
@@ -17,9 +20,15 @@ export class ContestFeedKey {
   @Prop({ required: true, match: HEX_SHA256 }) keyHash!: string;
   @Prop({ type: String, default: 'frozen-until-release', enum: FEED_KEY_MODES })
   mode!: FeedKeyMode;
-  /** The editor who minted it; the key stops working when this user can no longer edit the contest. */
+  /**
+   * The editor who minted the key. It stops working when this user can no
+   * longer edit the contest.
+   */
   @Prop({ type: UUID, required: true }) createdBy!: string;
-  /** The minter's credential epoch when the key was minted; the key stops working once it moves on. Keys from before the field read 0. */
+  /**
+   * The minter's credential epoch when the key was minted; the key stops
+   * working once it moves on. Keys from before the field read 0.
+   */
   @Prop({ default: 0 }) credentialEpoch!: number;
   @Prop({ type: Date, required: true }) expiresAt!: Date;
   @Prop({ type: Date, default: null }) revokedAt!: Date | null;

@@ -3,7 +3,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Contest, Problem } from '@libs/database';
 import type { Model } from 'mongoose';
 
-/** An automatic sync waits while a contest that uses the problem runs: its statement and tests must not change under the contestants. */
+/**
+ * An automatic sync waits while a contest that uses the problem runs: its
+ * statement and tests must not change under the contestants.
+ */
 @Injectable()
 export class RunningContestsRepository {
   constructor(

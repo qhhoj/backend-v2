@@ -73,9 +73,9 @@ export class CommentPostingController {
    * Edit a comment
    *
    * @remarks
-   * Changes the comment's body. Allowed for its author (not muted) and for
-   * holders of `judge.change_comment`; a revision with the old text is kept.
-   * Fails with 409 `conflict` if the comment changed meanwhile.
+   * Allowed for the author, unless muted, and for holders of
+   * `judge.change_comment`. The old text is kept as a revision. Fails with 409
+   * `conflict` if the comment changed meanwhile.
    */
   @Patch(':id')
   edit(
@@ -90,13 +90,11 @@ export class CommentPostingController {
    * Delete a comment
    *
    * @remarks
-   * Allowed for its author and for holders of `judge.change_comment` (403
-   * `forbidden` otherwise). The comment stays in its thread as a placeholder
-   * (`deleted: true`, empty `bodyHtml`) so replies keep their context; it can
-   * no longer be edited, voted on, replied to or reported, and its score
-   * leaves the author's contribution. Its edit history becomes
-   * moderator-only. Fails with 404 `not_found` when the comment is unknown,
-   * unreadable or already deleted. Returns the placeholder.
+   * Allowed for the author and for holders of `judge.change_comment` (403
+   * `forbidden`). The comment stays in its thread as a placeholder, so replies
+   * keep their context. It cannot be edited, voted on, replied to or reported
+   * after that, and only moderators see its history. 404 `not_found` when it is
+   * unknown, unreadable or already deleted. Returns the placeholder.
    */
   @Delete(':id')
   remove(

@@ -102,7 +102,10 @@ describe('contest replay build', () => {
   });
   afterAll(() => worker.teardown());
 
-  /** The replay's final frame is the live board: each participant's last event carries its stored totals, and its last event per problem the stored cell. */
+  /**
+   * The replay's final frame is the live board: each participant's last event
+   * carries its stored totals, and its last event per problem the stored cell.
+   */
   const expectFinalFrameStored = async (contest: Contest) => {
     const head = (await headOf(contest))!;
     const events = await eventsOf(contest);

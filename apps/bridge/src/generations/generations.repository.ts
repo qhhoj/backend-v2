@@ -7,7 +7,10 @@ import { generationBucket } from '@libs/judging';
 import type { GenerationFeature, GenerationPlan } from '@libs/judging';
 import { DAY_MS } from '@libs/common';
 
-/** Rows and their files older than this are removed by the resync, whatever state they ended in (the worker normally cleans up). */
+/**
+ * Rows and their files older than this are removed by the resync, whatever
+ * state they ended in (the worker normally cleans up).
+ */
 export const GENERATION_RETENTION_MS = DAY_MS;
 
 /** What a judge needs to run a claimed generation. */
@@ -30,7 +33,11 @@ const runningOn = (id: string, sessionId: string) => ({
   sessionId,
 });
 
-/** The bridge's reads and writes of `testGenerations` rows and their GridFS files. Every transition filters on the state it expects, so a late message changes nothing. */
+/**
+ * The bridge's reads and writes of `testGenerations` rows and their GridFS
+ * files. Every transition filters on the state it expects, so a late message
+ * changes nothing.
+ */
 @Injectable()
 export class GenerationsRepository {
   private readonly logger = new Logger(GenerationsRepository.name);
@@ -58,7 +65,6 @@ export class GenerationsRepository {
     }));
   }
 
-  /** queued -> running on `judge`'s session; null when the row is gone or no longer queued. */
   async claim(
     id: string,
     judge: string,
@@ -152,7 +158,10 @@ export class GenerationsRepository {
     };
   }
 
-  /** Records the finished upload; false when a result is already set or the row moved on (the caller deletes its file). */
+  /**
+   * Records the finished upload; false when a result is already set or the row
+   * moved on (the caller deletes its file).
+   */
   async setResult(
     id: string,
     sessionId: string,
@@ -165,7 +174,11 @@ export class GenerationsRepository {
     return modifiedCount === 1;
   }
 
-  /** Safety net for rows the worker never cleaned up: ended (or, if never started, created) before `now - GENERATION_RETENTION_MS`. Returns how many went. */
+  /**
+   * Safety net for rows the worker never cleaned up: ended (or, if never
+   * started, created) before `now - GENERATION_RETENTION_MS`. Returns how many
+   * went.
+   */
   async deleteExpired(now = new Date()): Promise<number> {
     const cutoff = new Date(now.getTime() - GENERATION_RETENTION_MS);
     const old = await this.generations

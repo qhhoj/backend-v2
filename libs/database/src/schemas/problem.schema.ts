@@ -58,7 +58,11 @@ export class ProblemTranslation {
   @Prop({ required: true, maxlength: 100 }) name!: string;
   @Prop({ default: '' }) description!: string;
   @Prop({ default: '' }) descriptionHtml!: string;
-  /** The description's writer held `judge.problem_full_markup`: only then does it render unsanitized on a full-markup problem. Absent (rows written before it) is false. */
+  /**
+   * The description's writer held `judge.problem_full_markup`: only then does
+   * it render unsanitized on a full-markup problem. Absent (rows written before
+   * it) is false.
+   */
   @Prop({ default: false }) isMarkupTrusted?: boolean;
 }
 
@@ -80,7 +84,11 @@ export class Problem {
   @Prop({ default: '' }) summary!: string;
   @Prop({ default: '' }) description!: string;
   @Prop({ default: '' }) descriptionHtml!: string;
-  /** The description's writer held `judge.problem_full_markup`: only then does it render unsanitized on a full-markup problem. Absent (rows written before it) is false. */
+  /**
+   * The description's writer held `judge.problem_full_markup`: only then does
+   * it render unsanitized on a full-markup problem. Absent (rows written before
+   * it) is false.
+   */
   @Prop({ default: false }) isDescriptionMarkupTrusted?: boolean;
   @Prop({
     required: true,
@@ -135,7 +143,10 @@ export class Problem {
   @Prop({ type: String, default: 'A', enum: TESTCASE_RESULT_VISIBILITIES })
   testcaseResultVisibility!: string;
   @Prop({ default: false }) allowViewFeedback!: boolean;
-  /** Frozen legacy mirrors (2 in production, `mirrorOf` = `mirrorRoot`); no v2 route writes them. A mirror is judged with its root's data: see `judgedProblemIdOf`. */
+  /**
+   * Set only on frozen mirrors from the old site, which no route writes. A
+   * mirror is judged with the data of its root, see `judgedProblemIdOf`.
+   */
   @Prop({ type: UUID, default: null }) mirrorOf!: string | null;
   @Prop({ type: UUID, default: null }) mirrorRoot!: string | null;
   /** Maintained by the submission-effects job. */
@@ -144,12 +155,22 @@ export class Problem {
   /** Test data configuration; null until the data editor or an import writes it. */
   @Prop({ type: ProblemDataSchema, default: null, select: false })
   data!: ProblemData | null;
-  /** Compile checks of the uploaded checker and interactor; kept beside `data` so a data save never overwrites a result the worker wrote meanwhile. Absent (never null, so `$set` on a member works) until the first check. */
+  /**
+   * Kept beside `data`, so a data save never overwrites a result from the
+   * worker. It is absent, never null, until the first check, so that `$set` on
+   * a member works.
+   */
   @Prop({ type: SourceChecksSchema, select: false })
   sourceChecks?: SourceChecks;
-  /** Compare-and-set counter for `data`: bumped by every data write so concurrent editors cannot overwrite each other. */
+  /**
+   * Compare-and-set counter for `data`: bumped by every data write so
+   * concurrent editors cannot overwrite each other.
+   */
   @Prop({ default: 0 }) dataVersion!: number;
-  /** Bytes in the problem's data directory. Recompute-and-set after every data write (and once by the size backfill migration); the storage meter sums it. */
+  /**
+   * Bytes in the problem's data directory. Recompute-and-set after every data
+   * write (and once by the size backfill migration); the storage meter sums it.
+   */
   @Prop({ default: 0, min: 0 }) dataBytes!: number;
   /** Bytes of the uploaded PDF statement (0 when none); set with `pdfStatementUrl`, the storage meter adds it. */
   @Prop({ default: 0, min: 0 }) pdfStatementBytes!: number;
@@ -161,19 +182,34 @@ export class Problem {
   /** Judged by a remote OJ through the external judge; null for a problem judge-v2 judges. */
   @Prop({ type: ExternalJudgeLinkSchema, default: null })
   externalJudge!: ExternalJudgeLink | null;
-  /** Setup readiness, recomputed after every statement, translation or test-data write (see `keepSetupFlagsCurrent`); absent on rows written before it until the backfill migration. */
+  /**
+   * Setup readiness, recomputed after every statement, translation or test-data
+   * write (see `keepSetupFlagsCurrent`); absent on rows written before it until
+   * the backfill migration.
+   */
   @Prop({ type: Object })
   setup?: ProblemSetupFlags;
   /** True unless the problem has a statement and scored points; the admin list's `status=unfinished` filter. */
   @Prop() isSetupUnfinished?: boolean;
   /** Written by Mongoose `timestamps`; read by the organization problem list. */
   updatedAt!: Date;
-  /** Soft delete: set while the problem is in its grace period, and afterwards on the tombstone. Absent while the problem is live (restore `$unset`s it), so `{deletedAt: null}` reads "live". */
+  /**
+   * Soft delete: set while the problem is in its grace period, and afterwards
+   * on the tombstone. Absent while the problem is live (restore `$unset`s it),
+   * so `{deletedAt: null}` reads "live".
+   */
   @Prop({ type: Date }) deletedAt?: Date;
   @Prop({ type: UUID }) deletedBy?: string;
-  /** Set when a purge claims the problem: from now on it cannot be restored. A purge that dies leaves it set while `purgedAt` is absent, and the daily sweep retries it once the claim is an hour old. */
+  /**
+   * Set when a purge claims the problem: from now on it cannot be restored. A
+   * purge that dies leaves it set while `purgedAt` is absent, and the daily
+   * sweep retries it once the claim is an hour old.
+   */
   @Prop({ type: Date }) purgeStartedAt?: Date;
-  /** Set last, when the purge job has removed the heavy assets and emptied the document; it stays as a tombstone keeping `code` and `name`. */
+  /**
+   * Set last, when the purge job has removed the heavy assets and emptied the
+   * document; it stays as a tombstone keeping `code` and `name`.
+   */
   @Prop({ type: Date }) purgedAt?: Date;
 }
 
@@ -198,9 +234,9 @@ ProblemSchema.index(
   { 'externalJudge.isActive': 1 },
   { partialFilterExpression: { 'externalJudge.isActive': true } },
 );
-// Linked problems only: the Polygon list marks linked problems and auto-sync scans them. Unique: one problem per Polygon
-// problem (a deleted one holds its link until the purge clears it). A new name and filter, so the old non-unique index
-// is not in the way; drop `polygonLink.problemId_1` once this one is built.
+// Unique, so there is one problem per Polygon problem, and a deleted one holds
+// its link until the purge. Drop the index `polygonLink.problemId_1` once this
+// one is built.
 ProblemSchema.index(
   { 'polygonLink.problemId': 1 },
   {
@@ -210,7 +246,10 @@ ProblemSchema.index(
   },
 );
 
-/** The problem whose data (code, data version, `init.yml`, tests) judges read for `problem`: its mirror root, else itself. */
+/**
+ * The problem whose data (code, data version, `init.yml`, tests) judges read
+ * for `problem`: its mirror root, else itself.
+ */
 export const judgedProblemIdOf = (
   problem: Pick<Problem, '_id' | 'mirrorRoot'>,
 ): string => uuidStr(problem.mirrorRoot ?? problem._id);

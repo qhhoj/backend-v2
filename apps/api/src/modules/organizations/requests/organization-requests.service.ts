@@ -66,7 +66,6 @@ export class OrganizationRequestsService {
     private readonly settings: SettingsService,
   ) {}
 
-  /** Legacy `RequestJoinOrganization`. */
   async create(
     principal: Principal,
     slug: string,
@@ -111,7 +110,7 @@ export class OrganizationRequestsService {
     }
   }
 
-  /** Legacy `OrganizationRequestView`/`OrganizationRequestLog`: administrators, one state at a time. */
+  /** For administrators only, one state at a time. */
   async list(
     principal: Principal,
     slug: string,
@@ -136,7 +135,7 @@ export class OrganizationRequestsService {
     );
   }
 
-  /** Legacy `OrganizationRequestDetail`: the requester or an administrator. */
+  /** For the requester or an administrator. */
   async detail(
     principal: Principal,
     slug: string,
@@ -154,7 +153,6 @@ export class OrganizationRequestsService {
     return this.respond(request, organization.slug);
   }
 
-  /** Legacy approval formset, one request at a time. A rejection is a compare-and-set; an approval runs under the organization's member lock (`withMemberSlotsLock`). */
   async decide(
     principal: Principal,
     target: { slug: string; requestId: string },
@@ -176,7 +174,10 @@ export class OrganizationRequestsService {
     return this.respond((await this.requests.findById(id))!, organization.slug);
   }
 
-  /** Decides the request (compare-and-set) BEFORE adding the member, so a concurrent rejection can never leave a member behind; a new member is admitted against `slots` (`MemberAdmission`). If adding fails the request is reopened. */
+  /**
+   * The request is decided before the member is added, so a parallel rejection
+   * cannot leave a member behind. If adding fails, the request reopens.
+   */
   private async approve(
     principal: Principal,
     organizationId: string,
@@ -229,7 +230,10 @@ export class OrganizationRequestsService {
       throw alreadyDecided();
   }
 
-  /** The requester finds out in the bell. `notify` logs its own failures: a decision already committed never fails here. */
+  /**
+   * The requester finds out in the bell. `notify` logs its own failures: a
+   * decision already committed never fails here.
+   */
   private notifyDecision(
     organization: { slug: string; name: string },
     request: OrganizationRequest,

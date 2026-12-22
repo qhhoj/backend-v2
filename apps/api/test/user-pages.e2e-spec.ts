@@ -51,7 +51,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from user-pages.e2e-spec.ts
 {
   const DAY = 86_400_000;
   const daysAgo = (days: number, hourUtc: number) => {
@@ -484,7 +483,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from home.e2e-spec.ts
 {
   describe('homepage and user comments', () => {
     beforeAll(() => api.reset());
@@ -640,7 +638,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from comment-pages.e2e-spec.ts
 {
   describe('comment pages', () => {
     beforeAll(() => api.reset());
@@ -775,7 +772,8 @@ afterAll(() => api.teardown());
       expect((await read('problem', 'pg_pub', contestantSession)).locked).toBe(
         false,
       );
-      // A contest problem's existing thread is hidden from its contestants only (legacy showed clarifications instead).
+      // A contest problem's existing thread is hidden from its contestants
+      // only.
       const page = { type: 'problem' as const, id: contestPublic._id };
       const existing = await createComment(api, { page, author: member._id });
       const contestantView = await read(

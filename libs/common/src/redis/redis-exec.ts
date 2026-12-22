@@ -1,6 +1,9 @@
 import { ChainableCommander } from 'ioredis';
 
-/** Runs a multi/pipeline and returns the command results; throws on an aborted transaction or the first command error. */
+/**
+ * Runs a multi/pipeline and returns the command results; throws on an aborted
+ * transaction or the first command error.
+ */
 export const execOrThrow = async (
   pipeline: ChainableCommander,
 ): Promise<unknown[]> => {

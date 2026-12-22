@@ -24,19 +24,13 @@ export class CommentsController {
    * List the comments of a page
    *
    * @remarks
-   * Public. Returns one page of threads (20 top-level comments with all their
-   * replies) of a commentable page, addressed by `type` (problem, editorial,
-   * contest, blog or tagProblem) and its natural `key` (problem code, contest
-   * key, post id). Also reports the page's lock (`pageLocked`), whether it is
-   * locked for the viewer (`locked`), and whether the viewer can comment
-   * (`canComment`) or why not (`postBlock`: `signed_out`, `contest`,
-   * `locked`, `muted`, or `needs_solved` with `solved` and `required`).
-   * Hidden comments are returned only to holders of `judge.change_comment`,
-   * flagged `hidden` with the moderator in `hiddenBy`; deleted comments stay
-   * as placeholders (`deleted`, empty `bodyHtml`). Fails with 404
-   * `not_found` when the page is unknown or unreadable, and 403 `forbidden`
-   * while an official contest closes comments. Contest problem threads are
-   * empty for contestants who are in the contest.
+   * Public. Returns 20 top-level comments per page with all their replies, for
+   * a `type` and its `key` (problem code, contest key or post id). `postBlock`
+   * says why you cannot comment: `signed_out`, `contest`, `locked`, `muted` or
+   * `needs_solved`. Only `judge.change_comment` holders see hidden comments.
+   * 404 `not_found` for an unknown or unreadable page, and 403 `forbidden`
+   * while an official contest closes comments. Contestants see no contest
+   * problem threads.
    */
   @Get('pages/:type/:key')
   page(

@@ -1,4 +1,8 @@
-/** Rejects after `timeoutMs` when `pending` has not settled; `pending` itself keeps running (an ioredis offline-queued command is still delivered when Redis returns). */
+/**
+ * Rejects after `timeoutMs` when `pending` has not settled; `pending` itself
+ * keeps running (an ioredis offline-queued command is still delivered when
+ * Redis returns).
+ */
 export function withinTimeout<T>(
   pending: Promise<T>,
   timeoutMs: number,

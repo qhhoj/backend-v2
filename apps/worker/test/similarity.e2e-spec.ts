@@ -164,7 +164,10 @@ describe('similarity run', () => {
           .then(() => answer(request))
           .then((pairs) => ({ pairs, droppedByCap: 0 })),
       );
-  /** Pairs every two submissions of a group: for tests about what reaches the engine and what the run does around it; the real engine (a Dolos child per group) is kept for the tests about how pairs are found. */
+  /**
+   * Pairs every two submissions, for tests of what surrounds the engine. Tests
+   * of how pairs are found use the real engine.
+   */
   const pairEveryone = ({ submissions }: EngineRequest): EnginePair[] =>
     submissions.flatMap((left, index) =>
       submissions.slice(index + 1).map((right) => fakePair(left, right, 0.9)),
@@ -551,7 +554,8 @@ describe('similarity run', () => {
     await submit(await newUser(), SIEVE);
     await submit(await newUser(), SIEVE_RENAMED);
     const previous = await runAndLoad();
-    // Over the schema's maximum of 1: the insert fails after the earlier run was already deleted in the same transaction.
+    // Over the schema's maximum of 1: the insert fails after the earlier run
+    // was already deleted in the same transaction.
     fakeEngine(({ submissions: [first, second] }) => [
       fakePair(first, second, 1.5),
     ]);

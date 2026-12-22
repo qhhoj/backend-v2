@@ -5,7 +5,11 @@ import type { FastifyRequest } from 'fastify';
 import { maxTestcasesFor } from '../core/dto/limits';
 import { ProblemDataStore } from './problem-data.store';
 
-/** Runs before the validation pipe, so a caller who may not write (or sends too many cases) never costs a validation pass over thousands of rows. The service repeats these checks as the authority. */
+/**
+ * Runs before the validation pipe, so a caller who may not write (or sends too
+ * many cases) never costs a validation pass over thousands of rows. The service
+ * repeats these checks as the authority.
+ */
 @Injectable()
 export class ProblemDataWriteGuard implements CanActivate {
   constructor(private readonly store: ProblemDataStore) {}

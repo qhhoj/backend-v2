@@ -21,8 +21,13 @@ export class UserCreationController {
    * Create user accounts
    *
    * @remarks
-   * Requires `auth.add_user` and a browser session. Creates up to 100 active accounts (no activation mail), optionally all in one organization (`organizationId`, 400 `validation_failed` issue `organization_unknown`). Each row is created or refused on its own, in request order: issues `username_invalid_characters`, `username_taken` (also a name repeated in the request), `email_invalid`, `email_taken`, `invite_needs_email_only` and the signup password policy codes on `password`.
-   * A row without a password gets a generated one, returned only in this response; a row with `invite` gets an unusable password and a reset-link mail (503 `mail_unavailable` for the whole request when mail is off). Every created account is a `user` revision `staff_create`.
+   * Requires `auth.add_user` and a browser session. Creates up to 100 active
+   * accounts, optionally in one organization (400 `validation_failed`,
+   * `organization_unknown`). Each row is created or refused alone:
+   * `username_invalid_characters`, `username_taken`, `email_invalid`,
+   * `email_taken`, `invite_needs_email_only` or a password policy code. Each
+   * account is logged as `staff_create`. A missing password is generated and
+   * returned once, and `invite` mails a link instead (503 `mail_unavailable`).
    */
   @SessionOnly()
   @Post()

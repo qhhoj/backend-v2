@@ -10,11 +10,8 @@ import type {
 } from '../../problems/core/problem-access';
 
 /**
- * Which of a problem's submissions the viewer may see. `onlyContest`: the problem is visible only through
- * the viewer's current contest (`ContestScope`), which opens the problem, not its history, so only that
- * contest's submissions and the viewer's own are served (legacy in-contest lists, `contest_object`).
- * `judge.view_all_submission` keeps every row. The contest gates (`hiddenContestClauses`,
- * `isContestListClosed`) still apply on top.
+ * `onlyContest` means the current contest opens the problem but not its
+ * history, so only that contest's rows and the viewer's own are served.
  */
 export type ProblemRows = 'all' | 'none' | { onlyContest: ContestScope };
 
@@ -60,7 +57,11 @@ export const contestRowsFilter = (
   ],
 });
 
-/** `problemRowsOf` for a whole list: the problems whose every row the viewer sees, and the scope whose remaining problems serve only `contestRowsFilter` rows (null when the list is not narrowed). */
+/**
+ * `problemRowsOf` for a whole list: the problems whose every row the viewer
+ * sees, and the scope whose remaining problems serve only `contestRowsFilter`
+ * rows (null when the list is not narrowed).
+ */
 export function listRowsOf(
   principal: Principal | null,
   scope: ContestScope | null,

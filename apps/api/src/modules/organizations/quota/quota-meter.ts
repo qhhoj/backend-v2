@@ -1,7 +1,10 @@
 import { NEAR_LIMIT_PERCENT } from './quota.constants';
 import type { QuotaMeter } from './quota.types';
 
-/** A limit of 0 admits no positive charge (enforce refuses it, warn logs it as over), so the meter is full and over whatever is used. */
+/**
+ * A limit of 0 admits no positive charge (enforce refuses it, warn logs it as
+ * over), so the meter is full and over whatever is used.
+ */
 const limited = (used: number, limit: number): QuotaMeter => ({
   used,
   limit,

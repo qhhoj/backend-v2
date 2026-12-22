@@ -26,7 +26,7 @@ export class JudgeAddress {
   @Prop({ default: 1 }) connections!: number;
 }
 
-/** Legacy `Judge` + `RuntimeVersion`; the online fields are written only by the bridge. */
+/** Only the bridge writes the online fields. */
 @Schema({ ...baseSchemaOptions, collection: 'judges' })
 export class Judge {
   @IdProp() _id!: string;

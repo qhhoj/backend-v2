@@ -43,17 +43,28 @@ const GRACE_OUTCOME_TEXT: Record<GraceOutcome, string> = {
   stale: 'nothing to do (the row moved on)',
 };
 
-/** A run resumed after a bridge restart whose row gives no budget (problem gone, or Started stored before its case count was kept) assumes this time limit and no case count. */
+/**
+ * A run resumed after a bridge restart whose row gives no budget (problem gone,
+ * or Started stored before its case count was kept) assumes this time limit and
+ * no case count.
+ */
 const UNKNOWN_RUN_BUDGET: RunBudget = { timeLimitSeconds: 20, caseCount: null };
 
-/** A session between Hello and `register`: it holds the runs it resumed; `plan` is open until its Welcome goes out. `reading` holds the listed runs whose row is still being read (by `windingKey`), so a resync tick never requeues them meanwhile; a QU row of that generation or newer voids such a hold, and the resume then drops the run. Kept out of `inFlight`: aborts, grace and slots see a run only once it is resumed. */
+/**
+ * A session between Hello and `register`. `reading` stops a resync from
+ * requeueing listed runs whose rows are still being read. Its runs join
+ * `inFlight` only once resumed.
+ */
 interface Resuming {
   judge: DispatchTarget;
   plan: ResumePlan | null;
   reading: Map<string, AssignmentRef>;
 }
 
-/** The bridge's in-memory view (legacy `JudgeList`): connected judges by name with the runs each holds, runs waiting in grace, and the queue in dispatch order. Mongo stays the truth: nothing is sent before the claim moved QU → P. */
+/**
+ * The in-memory view of judges, runs and queue. Mongo stays the truth, so
+ * nothing is sent before the claim moves the row from QU to P.
+ */
 @Injectable()
 export class DispatcherService {
   private readonly logger = new Logger(DispatcherService.name);
@@ -62,7 +73,11 @@ export class DispatcherService {
   /** Sessions still in their handshake, by judge name. */
   private readonly resuming = new Map<string, Resuming>();
   private readonly grace: GraceRegistry;
-  /** `windingKey`s of held runs the api aborted, until they leave their session: a run that enters grace carries the abort even when its Abort reached a stream already dead. */
+  /**
+   * `windingKey`s of held runs the api aborted, until they leave their session:
+   * a run that enters grace carries the abort even when its Abort reached a
+   * stream already dead.
+   */
   private readonly abortsRequested = new Set<string>();
   private stopped = false;
   private readonly deadlines: RunDeadlines;
@@ -82,7 +97,10 @@ export class DispatcherService {
     );
   }
 
-  /** Hello: an earlier session of the judge is replaced (its runs wait in grace), then each run the judge lists is resumed when Mongo still names this judge and generation (P/G), else dropped. Runs in grace it no longer lists expire now. */
+  /**
+   * Replaces an earlier session, then resumes each listed run that Mongo still
+   * assigns to this judge and generation, and drops the others.
+   */
   async resume(
     judge: DispatchTarget,
     listed: ResumeCandidate[],
@@ -118,7 +136,10 @@ export class DispatcherService {
     await this.offerWork(judge);
   }
 
-  /** Running and claiming ids are skipped and an unchanged queued entry stays put, so resyncs are idempotent; a changed entry (a rejudge) replaces the old one, and a run still held for a rejudged row is void. */
+  /**
+   * Safe to repeat on each resync. A changed entry, such as a rejudge, replaces
+   * the old one and voids a run still held for that row.
+   */
   async enqueue(submissions: QueuedSubmission[]): Promise<void> {
     for (const submission of submissions) await this.enqueueOne(submission);
   }
@@ -134,7 +155,10 @@ export class DispatcherService {
     await this.offerGenerations(judge);
   }
 
-  /** Submissions come first: a generation starts only when none waits for this judge and it keeps a free slot (`mayStartGeneration`). */
+  /**
+   * Submissions come first: a generation starts only when none waits for this
+   * judge and it keeps a free slot (`mayStartGeneration`).
+   */
   private async offerGenerations(judge: DispatchTarget): Promise<void> {
     while (
       this.takesWork(judge) &&
@@ -153,7 +177,11 @@ export class DispatcherService {
     for (const judge of this.connected()) await this.offerWork(judge);
   }
 
-  /** Resync tick: queued generations no command announced are picked up, running ones no live session holds fail, and rows past their retention go with their files. */
+  /**
+   * Resync tick: queued generations no command announced are picked up, running
+   * ones no live session holds fail, and rows past their retention go with
+   * their files.
+   */
   async resyncGenerations(): Promise<void> {
     await this.generations.resync(() => this.heldGenerationIds());
     await this.enqueueGenerations();
@@ -173,7 +201,11 @@ export class DispatcherService {
     return GenerationsService.heldIds(this.sessions());
   }
 
-  /** The run ended (its Final was stored, or the row moved on): the slot is free. After a RETRY the judge may not take the row again until the next resync tick. */
+  /**
+   * The run ended (its Final was stored, or the row moved on): the slot is
+   * free. After a RETRY the judge may not take the row again until the next
+   * resync tick.
+   */
   async runEnded(
     judge: DispatchTarget,
     ref: AssignmentRef,
@@ -192,7 +224,10 @@ export class DispatcherService {
     await this.offerWork(judge);
   }
 
-  /** The session could not store the run's Final (Mongo kept failing). The judge already finished the run, so its slot is free at once (never `winding`: no Final follows). A run the user aborted ends AB (held in grace again while that write fails); any other goes back to the queue (`requeueUnstored`). */
+  /**
+   * The session could not store the Final. The judge has finished the run, so
+   * the slot is free at once, because no other Final follows.
+   */
   async finalNotStored(
     judge: DispatchTarget,
     ref: AssignmentRef,
@@ -208,7 +243,10 @@ export class DispatcherService {
     await this.offerWork(judge);
   }
 
-  /** Back to the queue, free twice since the last rejudge, then spending a RETRY each, IE once those are spent (`RunsService.requeueUnstored`); if that write fails too, the resync's stranded-run reset requeues it, as no session holds it any more. */
+  /**
+   * If this write fails too, the resync requeues the run, because no session
+   * holds it any more.
+   */
   private async requeueUnstored(
     judge: DispatchTarget,
     ref: AssignmentRef,
@@ -228,7 +266,10 @@ export class DispatcherService {
     return this.abortsRequested.has(windingKey(ref));
   }
 
-  /** An Assign not accepted in time: that run alone is aborted and released (QU, no requeue spent) and goes to whoever is free; the judge's other slots are untouched. Its own slot stays taken until the judge's `Final{ABORTED}` for it (`winding`). */
+  /**
+   * Releases only this run, without spending a requeue. Its slot stays taken in
+   * `winding` until the judge sends `Final{ABORTED}`.
+   */
   async acceptTimedOut(
     judge: DispatchTarget,
     ref: AssignmentRef,
@@ -245,7 +286,10 @@ export class DispatcherService {
     await this.offerWork(judge);
   }
 
-  /** The judge answered an Assign with SLOTS_FULL: it never took the run, so the run goes back to QU without spending its requeue, kept away from that judge until the next resync tick (the bridge's slot count was wrong; this is a safety net); a run the user aborted meanwhile ends AB. The session and its other runs go on. */
+  /**
+   * The judge never took the run, so no requeue is spent. The judge gets no
+   * retry of it until the next resync, in case the slot count is wrong.
+   */
   async slotsRefused(judge: DispatchTarget, ref: AssignmentRef): Promise<void> {
     if (judge.inFlight.get(ref.submissionId) !== ref.generation) return;
     const abortRequested = this.abortsRequested.has(windingKey(ref));
@@ -265,7 +309,11 @@ export class DispatcherService {
     );
   }
 
-  /** The bridge let go of a held run (accept timeout, rejudge void, stale write): judge-v2 frees a slot only when the run's process returns, so the run keeps its slot as `winding` until the judge's `Final` for it. False when the judge does not hold that generation. */
+  /**
+   * judge-v2 frees a slot only when the run's process returns, so a run the
+   * bridge lets go keeps its slot until `Final`. False when the judge does not
+   * hold that generation.
+   */
   windDown(judge: DispatchTarget, ref: AssignmentRef): boolean {
     if (!this.keepSlotWinding(judge, ref)) return false;
     this.runs.forget(ref);
@@ -294,7 +342,10 @@ export class DispatcherService {
     }, this.timings.runMarginMs).unref();
   }
 
-  /** Starts the run's deadline: a judge that keeps answering pings but never sends `Final` would hold the slot and the row for ever. */
+  /**
+   * Starts the run's deadline: a judge that keeps answering pings but never
+   * sends `Final` would hold the slot and the row for ever.
+   */
   private armDeadline(
     judge: DispatchTarget,
     ref: AssignmentRef,
@@ -305,7 +356,11 @@ export class DispatcherService {
     );
   }
 
-  /** The judge's applied Started names the case count: the run's deadline restarts from now with an allowance per case (never shorter than the Assign's), so a long legitimate run is not taken away. */
+  /**
+   * The judge's applied Started names the case count: the run's deadline
+   * restarts from now with an allowance per case (never shorter than the
+   * Assign's), so a long legitimate run is not taken away.
+   */
   runStarted(
     judge: DispatchTarget,
     ref: AssignmentRef,
@@ -325,7 +380,10 @@ export class DispatcherService {
     this.deadlines.clear(windingKey(ref));
   }
 
-  /** The judge still holds the run: its slot winds down (freed by the judge's `Final{ABORTED}`), the judge is told to stop, and the run is requeued once, internal error the second time (same as a lost judge); a run the user aborted ends AB. A run whose Final is being stored (`settling`) is left to that store: the judge finished it, and `runEnded` or `finalNotStored` frees the slot. */
+  /**
+   * Treats an overdue run like a lost judge. A run whose Final is being stored
+   * is left alone, because the judge has finished it.
+   */
   private async deadlineExpired(
     judge: DispatchTarget,
     ref: AssignmentRef,
@@ -350,7 +408,10 @@ export class DispatcherService {
     if (judge.winding.delete(windingKey(ref))) await this.offerWork(judge);
   }
 
-  /** The session ended: forget it unless already replaced; its runs wait in grace (requeue once / IE when it expires). While stopping nothing changes: the rows stay P/G for a resume or the next start's resync. */
+  /**
+   * The session's runs wait in grace. While the bridge stops, the rows stay P
+   * or G, so they can be resumed later.
+   */
   async judgeLost(judge: DispatchTarget): Promise<void> {
     if (this.stopped) return;
     if (this.judges.get(judge.name) === judge) this.judges.delete(judge.name);
@@ -360,7 +421,10 @@ export class DispatcherService {
     for (const other of this.connected()) await this.offerWork(other);
   }
 
-  /** A running run is told to stop (the judge answers Final ABORTED); one in grace is aborted when it resumes or expires; a queued one is dropped (the api already wrote AB). The abort sticks when the judge turns out to be gone (`abortsRequested`). Best-effort: a run still being claimed is not reached, the user aborts again. */
+  /**
+   * A queued run is only dropped, because the api has already written AB. A run
+   * that is still being claimed is not reached, so the user must abort again.
+   */
   abort(submissionId: string): void {
     for (const judge of this.judges.values()) {
       const generation = judge.inFlight.get(submissionId);
@@ -382,7 +446,11 @@ export class DispatcherService {
     }
   }
 
-  /** Mongo is the truth for access: of the sessions whose rows were read (`read`, then `access`), one still registered that is now blocked, deleted or holds a rotated key is dropped, and a changed `isDisabled` is applied. A session registered during the read passed its own key check after it began, so it waits for the next tick. Covers a lost command. Returns the names dropped, for the link to revoke. */
+  /**
+   * Applies blocks, key changes and disables whose commands were lost. A
+   * session registered after the read waits for the next tick. Returns the
+   * names dropped.
+   */
   async reconcile(
     read: DispatchTarget[],
     access: JudgeAccess[],
@@ -447,7 +515,11 @@ export class DispatcherService {
     return [...this.judges.values()];
   }
 
-  /** Runs a registered or handshaking judge holds (a claim in flight included), runs a handshaking judge is still reading to resume, and runs waiting in grace: the resync never requeues these. */
+  /**
+   * Runs a registered or handshaking judge holds (a claim in flight included),
+   * runs a handshaking judge is still reading to resume, and runs waiting in
+   * grace: the resync never requeues these.
+   */
   heldIds(): string[] {
     const live = this.sessions().flatMap((judge) => [...judge.inFlight.keys()]);
     const reading = [...this.resuming.values()].flatMap(({ reading }) =>
@@ -472,7 +544,10 @@ export class DispatcherService {
     return this.stopped;
   }
 
-  /** A row read before a claim that went through (a resync racing a dispatch) is stale: the session keeps its run, nothing is re-dispatched. */
+  /**
+   * A row read before a claim that went through (a resync racing a dispatch) is
+   * stale: the session keeps its run, nothing is re-dispatched.
+   */
   private async enqueueOne(submission: QueuedSubmission): Promise<void> {
     this.voidOlderRuns(submission);
     if (this.isHeld(submission.id)) return;
@@ -483,7 +558,11 @@ export class DispatcherService {
     this.queue.insert(submission);
   }
 
-  /** The row is QU at `generation`, so a run of that generation or older still held (live, resumed by a handshaking session, or in grace) is void: the judge is told to stop, and the slot comes back with its `Final{ABORTED}` (`winding`). A newer run (claimed after the row was read), a claim in flight, and a run whose Final is being stored (`settling`: a RETRY's own requeue read by a resync tick before the session ended the run) are kept. */
+  /**
+   * A QU row voids held runs of its generation or older. A run whose Final is
+   * being stored is kept, because a resync can read the row that a RETRY just
+   * requeued.
+   */
   private voidOlderRuns(submission: QueuedSubmission): void {
     this.grace.discard(submission.id, submission.generation);
     this.clearDeadline({
@@ -517,7 +596,10 @@ export class DispatcherService {
     return this.sessions().some((judge) => judge.inFlight.has(submissionId));
   }
 
-  /** CONTINUE when the row still names this judge and generation and nothing voided the run during the read (`reading`), else DROP. */
+  /**
+   * CONTINUE when the row still names this judge and generation and nothing
+   * voided the run during the read (`reading`), else DROP.
+   */
   private async resumeOne(
     judge: DispatchTarget,
     ref: AssignmentRef,
@@ -556,7 +638,10 @@ export class DispatcherService {
     plan.abort.push(ref);
   }
 
-  /** A resumed run gets its kept budget again from now; after a bridge restart, the one its row gives (time limit, stored Started's case count). */
+  /**
+   * A resumed run gets its kept budget again from now; after a bridge restart,
+   * the one its row gives (time limit, stored Started's case count).
+   */
   private resumeDeadline(
     judge: DispatchTarget,
     ref: AssignmentRef,
@@ -568,7 +653,9 @@ export class DispatcherService {
     this.deadlines.restore(windingKey(ref), budget, onExpiry);
   }
 
-  /** A newer session of the same judge takes over (the registered one, or one still in its handshake): the old one's runs wait in grace for it to resume them. */
+  /**
+   * Puts the old session's runs in grace, so the newer session can resume them.
+   */
   private replace(judge: DispatchTarget): void {
     const earlier = [
       this.judges.get(judge.name),
@@ -589,7 +676,10 @@ export class DispatcherService {
       this.resuming.delete(judge.name);
   }
 
-  /** An abort for a run a handshaking session resumed: into its Welcome's abort list while that is open, else straight to the judge. */
+  /**
+   * An abort for a run a handshaking session resumed: into its Welcome's abort
+   * list while that is open, else straight to the judge.
+   */
   private abortResumed(submissionId: string): boolean {
     for (const { judge } of this.resuming.values()) {
       const generation = judge.inFlight.get(submissionId);
@@ -602,7 +692,10 @@ export class DispatcherService {
     return false;
   }
 
-  /** An Abort for a session still building its Welcome joins the Welcome's abort list (nothing may precede the Welcome); otherwise it goes out now. */
+  /**
+   * An Abort for a session still building its Welcome joins the Welcome's abort
+   * list (nothing may precede the Welcome); otherwise it goes out now.
+   */
   private sendAbort(judge: DispatchTarget, ref: AssignmentRef): void {
     const plan = this.resuming.get(judge.name)?.plan;
     if (this.resuming.get(judge.name)?.judge !== judge || !plan)
@@ -615,12 +708,17 @@ export class DispatcherService {
     if (!listed) plan.abort.push(ref);
   }
 
-  /** Held runs wait in grace, carrying an api abort, unless a newer session of the judge already resumed them; winding runs are over for the bridge, and the session that counted them is gone. */
+  /**
+   * Held runs wait in grace, carrying an api abort, unless a newer session of
+   * the judge already resumed them; winding runs are over for the bridge, and
+   * the session that counted them is gone.
+   */
   private holdInGrace(judge: DispatchTarget): void {
     const held: string[] = [];
     for (const [submissionId, generation] of judge.inFlight) {
       const ref = { submissionId, generation };
-      // a run another live session holds keeps its mark: that holder owns the abort (it ends with `runEnded` or `keepSlotWinding`)
+      // a run another live session holds keeps its mark: that holder owns the
+      // abort (it ends with `runEnded` or `keepSlotWinding`)
       if (generation > 0 && !this.heldElsewhere(judge, submissionId)) {
         this.grace.hold(
           ref,
@@ -654,7 +752,10 @@ export class DispatcherService {
     ]);
   }
 
-  /** A failed write (Mongo) holds the run in grace again, so the retry still spends the requeue; the resync's stranded-run reset would not. A failed enqueue after a requeue is left to the resync (the row is QU). */
+  /**
+   * A failed write holds the run in grace again, so the retry still spends the
+   * requeue. The resync's reset would not spend it.
+   */
   private async graceExpired(entry: GraceEntry): Promise<void> {
     const { ref, judgeName } = entry;
     this.clearDeadline(ref);
@@ -677,7 +778,10 @@ export class DispatcherService {
     if (outcome === 'requeued') await this.dispatchRequeued(ref.submissionId);
   }
 
-  /** The row is QU: a failed read or enqueue is left to the resync. Runs from a timer, so nothing may reject (an unhandled rejection kills the process). */
+  /**
+   * The row is QU: a failed read or enqueue is left to the resync. Runs from a
+   * timer, so nothing may reject (an unhandled rejection kills the process).
+   */
   private async dispatchRequeued(submissionId: string): Promise<void> {
     try {
       await this.enqueue(await this.submissions.loadQueued([submissionId]));
@@ -703,7 +807,10 @@ export class DispatcherService {
     );
   }
 
-  /** Reserves a slot, claims in Mongo, then sends. A row no longer QU frees the slot; if the session ended during the claim, the claim is given back. */
+  /**
+   * Reserves the slot before the claim. If the session ends during the claim,
+   * the claim is given back.
+   */
   private async dispatch(
     judge: DispatchTarget,
     submission: QueuedSubmission,
@@ -727,7 +834,10 @@ export class DispatcherService {
     this.armDeadline(judge, claimed.request.ref, claimed.request.timeLimit);
   }
 
-  /** The session ended while its claim was in flight: it never saw the run, so the claim goes back without spending the requeue. */
+  /**
+   * The session ended while its claim was in flight: it never saw the run, so
+   * the claim goes back without spending the requeue.
+   */
   private async giveBack(
     judge: DispatchTarget,
     submission: QueuedSubmission,

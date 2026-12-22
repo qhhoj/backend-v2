@@ -55,14 +55,22 @@ export class CurrentContestResponse {
 export class CurrentParticipationResponse {
   contest!: CurrentContestResponse;
   participation!: ParticipationSummaryResponse;
-  /** The viewer's place on the board a non-editor sees (frozen while frozen); null for a spectator, before the start and when the board is hidden from them (a contestant whose board is hidden still gets their own score, with a null rank). */
+  /**
+   * The viewer's place on the board a non-editor sees (frozen while frozen);
+   * null for a spectator, before the start and when the board is hidden from
+   * them (a contestant whose board is hidden still gets their own score, with a
+   * null rank).
+   */
   standing!: OwnStandingResponse | null;
 }
 
 export class BulkDisqualifyResultResponse {
   /** The participation id from the request. */
   id!: string;
-  /** `done` when the flag changed, `unchanged` when it already had that value, `failed` when the participation is not in the contest. */
+  /**
+   * `done` when the flag changed, `unchanged` when it already had that value,
+   * `failed` when the participation is not in the contest.
+   */
   @ApiProperty({
     enum: BULK_OUTCOMES,
     enumName: 'BulkVisibilityOutcome',

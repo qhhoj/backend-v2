@@ -27,7 +27,10 @@ import type {
 const REFUND_CLAIM_SECONDS = 7 * 24 * 60 * 60;
 const refundClaimKey = (claim: string) => `quota:refund:${claim}`;
 
-/** The organization quota primitives the api (`QuotaService`) and the worker share: limits, enforce mode, the ledger's give-back and the storage meter. */
+/**
+ * The organization quota primitives the api (`QuotaService`) and the worker
+ * share: limits, enforce mode, the ledger's give-back and the storage meter.
+ */
 @Injectable()
 export class QuotaLedger {
   private readonly logger = new Logger(QuotaLedger.name);
@@ -119,7 +122,10 @@ export class QuotaLedger {
     return matchedCount === 1;
   }
 
-  /** Gives the credits back after failed work and logs a `refund` row only if the counter really moved; never masks the work's own error. */
+  /**
+   * Gives the credits back after failed work and logs a `refund` row only if
+   * the counter really moved; never masks the work's own error.
+   */
   async refund(key: UsageKey, charge: PricedCharge): Promise<void> {
     try {
       await this.giveBackAndRecord(key, charge);
@@ -130,7 +136,11 @@ export class QuotaLedger {
     }
   }
 
-  /** `refund` at most once per `claim` (a job id), however often the failure is handled; a refund that fails releases the claim so a retry can redo it. False when it was already claimed. */
+  /**
+   * `refund` at most once per `claim` (a job id), however often the failure is
+   * handled; a refund that fails releases the claim so a retry can redo it.
+   * False when it was already claimed.
+   */
   async refundOnce(claim: string, spent: SpentCharge): Promise<boolean> {
     const claimKey = refundClaimKey(claim);
     if (!(await this.takeClaim(claim, '1'))) return false;
@@ -143,7 +153,11 @@ export class QuotaLedger {
     return true;
   }
 
-  /** Closes `claim` without a refund: the work it guarded finished, so a later `refundOnce` with it gives nothing back. False when it was already refunded. */
+  /**
+   * Closes `claim` without a refund: the work it guarded finished, so a later
+   * `refundOnce` with it gives nothing back. False when it was already
+   * refunded.
+   */
   settle(claim: string): Promise<boolean> {
     return this.takeClaim(claim, 'settled');
   }
@@ -159,7 +173,10 @@ export class QuotaLedger {
     return taken === 'OK';
   }
 
-  /** The one reader of stored bytes: what the organization's private problems hold (see `sumStoredBytesByOrganization`). */
+  /**
+   * The one reader of stored bytes: what the organization's private problems
+   * hold (see `sumStoredBytesByOrganization`).
+   */
   async usedStorageBytes(organizationId: string): Promise<number> {
     const sums = await this.usedStorageBytesOf([organizationId]);
     return sums.get(organizationId) ?? 0;
@@ -181,7 +198,10 @@ export class QuotaLedger {
     return sum?.ms ?? 0;
   }
 
-  /** The `limit` problems that used the most judging time of the organization in `month`, heaviest first; a problem that no longer exists, or that `visible` (a `ProblemAccess.visibleFilter`) does not match, is left out before the limit, so it takes no row. */
+  /**
+   * Heaviest first. Missing or invisible problems are dropped before the limit,
+   * so they take no place.
+   */
   topProblems(
     organizationId: string,
     month: string,
@@ -219,7 +239,10 @@ export class QuotaLedger {
     ]);
   }
 
-  /** The storage meter: reads what the organization holds and checks that `addedBytes` (what this write adds; negative or zero always fits) stays within its limit. Enforce refuses with 403 `quota_exceeded`; warn logs. */
+  /**
+   * A write that adds nothing always fits. In enforce mode an overrun is a 403
+   * `quota_exceeded`, and in warn mode it is only logged.
+   */
   async assertStorage(
     organizationId: string,
     addedBytes: number,
@@ -251,7 +274,10 @@ export class QuotaLedger {
   }
 }
 
-/** 403 with an `issues[]` entry on the exhausted meter (`credits` or `storage`), so clients read it like a field error; `details` carries the numbers. */
+/**
+ * 403 with an `issues[]` entry on the exhausted meter (`credits` or `storage`),
+ * so clients read it like a field error; `details` carries the numbers.
+ */
 export const quotaExceeded = (details: QuotaRefusal): AppError => {
   const message = `The organization has no ${details.meter} left`;
   return new AppError('quota_exceeded', 403, message, undefined, undefined, {

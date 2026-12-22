@@ -1,7 +1,10 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { baseSchemaOptions, ciIndex, IdProp } from '../schema';
 
-/** A file-only upload is stored and served under this extension, so it may not carry a path or an unexpected media type. */
+/**
+ * A file-only upload is stored and served under this extension, so it may not
+ * carry a path or an unexpected media type.
+ */
 export const LANGUAGE_EXTENSION_PATTERN = /^[a-z0-9]{1,10}$/;
 
 @Schema({ ...baseSchemaOptions, collection: 'languages' })

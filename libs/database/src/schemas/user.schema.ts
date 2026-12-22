@@ -29,11 +29,17 @@ export class User {
   @Prop({ required: true }) username!: string;
   /** Names the account had before a staff rename; old profile links still find it while no account holds the name. */
   @Prop({ type: [String], default: [] }) previousUsernames!: string[];
-  /** When staff last renamed the account: of several accounts that once had a name, the most recently renamed answers to it. */
+  /**
+   * When staff last renamed the account: of several accounts that once had a
+   * name, the most recently renamed answers to it.
+   */
   @Prop({ type: Date, default: null }) renamedAt!: Date | null;
   @Prop({ default: '' }) email!: string;
   @Prop({ required: true }) password!: string;
-  /** True when the password was chosen before anyone proved the mailbox (signup, staff creation); only a reset confirm or a staff password set clears it. Activating the account makes such a password unusable. Missing reads as false (rows from before the field were backfilled by a migration, `PasswordVerificationBackfillMigration`). */
+  /**
+   * True while the password was chosen before anyone proved the mailbox, and
+   * activation then makes it unusable. Missing reads as false.
+   */
   @Prop({ type: Boolean }) passwordSetBeforeVerification?: boolean;
   @Prop({ default: '' }) firstName!: string;
   @Prop({ default: '' }) lastName!: string;
@@ -57,7 +63,10 @@ export class User {
   @Prop({ default: 0 }) problemCount!: number;
   @Prop({ default: 'auto' }) aceTheme!: string;
   @Prop({ default: 'auto' }) siteTheme!: string;
-  /** The user's own look (accent, optional contrast and page background; the mode is `siteTheme`); null = the site's look. Validated by `AppearanceDto`; looks stored before 2026-11-15 may hold a retired accent and the Glass levels `glass` and `glow`, read through `currentAppearance`. */
+  /**
+   * The user's own look, or null for the site's look. The mode is `siteTheme`.
+   * Older rows may hold retired values, so read it through `currentAppearance`.
+   */
   @Prop({ type: Object, default: null })
   appearance!: {
     accent: string;
@@ -76,12 +85,18 @@ export class User {
   @Prop({ default: false }) mute!: boolean;
   @Prop({ default: false }) isUnlisted!: boolean;
   @Prop({ type: String, default: null }) banReason!: string | null;
-  /** `isActive` when a moderator banned the account, so unbanning restores it; null outside a ban or for bans older than the field (unbanning activates those, as legacy did). */
+  /**
+   * `isActive` at the time of the ban, so that unbanning restores it. Null
+   * outside a ban and on older bans, where unbanning activates the account.
+   */
   @Prop({ type: Boolean, default: null }) isActiveBeforeBan!: boolean | null;
   @Prop({ default: true }) allowTagging!: boolean;
   @Prop({ type: Number, default: null }) rating!: number | null;
   @Prop({ default: '' }) userScript!: string;
-  /** The participation the user is in (legacy `current_contest`); cleared lazily once it ended or its contest became invisible. */
+  /**
+   * The participation the user is in. It is cleared lazily once it ended or its
+   * contest became invisible.
+   */
   @Prop({ type: UUID, default: null }) currentParticipation!: string | null;
   @Prop({ default: 'auto' }) mathEngine!: string;
   @Prop({ default: false }) isTotpEnabled!: boolean;
@@ -101,7 +116,11 @@ export class User {
   @Prop({ type: [SchemaFactory.createForClass(SocialAuth)], default: [] })
   socialAuth!: SocialAuth[];
   @Prop({ type: String, default: null }) apiTokenHash!: string | null;
-  /** Raised in the same write as every credential revocation; sessions and reset links issued at a lower value are refused. Rows from before the field read 0. */
+  /**
+   * Raised in the same write as every credential revocation; sessions and reset
+   * links issued at a lower value are refused. Rows from before the field read
+   * 0.
+   */
   @Prop({ default: 0 }) credentialEpoch!: number;
 }
 
@@ -130,7 +149,8 @@ UserSchema.index(
   { isUnlisted: 1 },
   { partialFilterExpression: { isUnlisted: true } },
 );
-// Leaderboards and ranks: listed, active users by one field, ties by id (legacy `order_by(order, 'id')`).
+// Leaderboards and ranks: listed, active users sorted by one of these fields,
+// with ties broken by id.
 export const LEADERBOARD_FIELDS = [
   'performancePoints',
   'points',

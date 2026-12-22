@@ -2,11 +2,9 @@ import { crc32 } from 'node:zlib';
 import type { Entry } from 'yauzl';
 
 /**
- * judge-v2 reads archives with the Rust `zip` crate (2.4), which parses some extra fields itself: one that does not
- * parse fails the whole archive (the crate then tries an older end record, so it may read an archive stored inside
- * an entry), a Unicode Path field renames the entry, a zip64 field replaces its sizes and offset. yauzl skips or
- * reads them by other rules, so an entry is refused unless both readers take the same name, sizes and offset from it.
- * The rules mirror the crate's `parse_single_extra_field`; the contract fixtures (judge-contract/) check them.
+ * The judge's `zip` crate parses some extra fields itself, and they can fail
+ * the archive or change an entry's name or offset. Refuse an entry unless yauzl
+ * reads it the same way.
  */
 type ExtraField = Entry['extraFields'][number];
 
@@ -39,7 +37,10 @@ const ntfsIsValid = ({ data }: ExtraField) =>
   data.readUInt16LE(4) === NTFS_TIMES_TAG &&
   data.readUInt16LE(6) === NTFS_TIMES_SIZE;
 
-/** A full (24-byte) zip64 field is read whole by the crate, only for the 0xFFFFFFFF values by yauzl: they must agree. */
+/**
+ * A full (24-byte) zip64 field is read whole by the crate, only for the
+ * 0xFFFFFFFF values by yauzl: they must agree.
+ */
 const zip64Agrees = (entry: Entry, { data }: ExtraField) =>
   data.length < ZIP64_FULL_LENGTH ||
   [
@@ -51,7 +52,10 @@ const zip64Agrees = (entry: Entry, { data }: ExtraField) =>
 const isUtf8 = (bytes: Buffer) =>
   Buffer.from(bytes.toString('utf8'), 'utf8').equals(bytes);
 
-/** yauzl takes the first version-1 field whose checksum matches, the crate the last field of any version (and fails the archive on a bad checksum or invalid UTF-8): only one valid field names an entry the same on both. */
+/**
+ * yauzl takes the first valid version-1 field, but the crate takes the last
+ * field of any version. Only one valid field names an entry the same on both.
+ */
 const unicodePathIsValid = (entry: Entry, { data }: ExtraField) =>
   data.length > UNICODE_PATH_HEADER &&
   data[0] === UNICODE_PATH_VERSION &&
@@ -74,7 +78,10 @@ function fieldProblem(entry: Entry, field: ExtraField): string | undefined {
   return undefined;
 }
 
-/** Why the judge would refuse or misread this entry's extra fields, as a phrase after the entry's name; else undefined. */
+/**
+ * Why the judge would refuse or misread this entry's extra fields, as a phrase
+ * after the entry's name; else undefined.
+ */
 export function extraFieldProblem(entry: Entry): string | undefined {
   const fields = entry.extraFields;
   if (count(fields, UNICODE_PATH) > 1 || count(fields, ZIP64) > 1)

@@ -23,8 +23,8 @@ const startOwnReplSet = () =>
   });
 
 /**
- * Databases of their own on the run's shared replica set (one mongod per jest run instead of one per file); `stop()` drops them.
- * Without the global setup (a config that skips it) it starts a replica set of its own, as before.
+ * Gives the caller its own databases on the shared replica set, so one `mongod`
+ * serves a whole jest run. Without the global setup it starts its own.
  */
 export async function startMongo(): Promise<TestMongo> {
   const template = process.env[SHARED_MONGO_URI];
@@ -62,9 +62,9 @@ export interface ProfiledOperation {
 }
 
 /**
- * Runs `work` with the database profiler on and returns every operation the server saw: index assertions observe what Mongo did, not the query text.
- * One allowance: a querier's snapshot load (`loadAll`, tagged `SNAPSHOT_LOAD_COMMENT`) is dropped. It scans a tiny registry on purpose and its
- * resync cron (settings every minute) can fire inside any window, so keeping it would fail index tests by wall-clock chance.
+ * Returns what the server ran, so index tests see what Mongo did. Snapshot
+ * loads are dropped, because a resync cron can fire at any moment and fail a
+ * test.
  */
 export async function profileQueries(
   db: Db,
@@ -104,8 +104,8 @@ export async function profileQueries(
 }
 
 /**
- * The name every spec setup gives each model: the collection's, or the shorter name specs already use. A model
- * `SCHEMAS` registers and this table leaves out fails every setup (`modelsOf`).
+ * The test name of each model. Every test setup fails when a model in `SCHEMAS`
+ * is missing here.
  */
 const MODEL_ACCESSORS = {
   activationKeys: schemas.ActivationKey,

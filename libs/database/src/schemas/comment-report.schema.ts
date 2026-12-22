@@ -22,7 +22,10 @@ export const COMMENT_REPORT_STATUSES = [
 ] as const;
 export type CommentReportStatus = (typeof COMMENT_REPORT_STATUSES)[number];
 
-/** One user's report of one comment (new; legacy had none). `page` is copied so a page's removal drops its reports. */
+/**
+ * One user's report of one comment. `page` is copied, so that removing a page
+ * drops its reports.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'commentReports' })
 export class CommentReport {
   @IdProp() _id!: string;

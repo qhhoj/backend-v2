@@ -14,7 +14,10 @@ type FileLanguage = Pick<
   'key' | 'extension' | 'fileOnly' | 'fileSizeLimit'
 >;
 
-/** Legacy `ProblemSubmitForm.check_submission`: the language's stored extension must match `LANGUAGE_EXTENSION_PATTERN` (rows written around the schema), the file's extension (any case) must be it, the file at most `fileSizeLimit` MB (0 = uploads off; clamped to the upload cap); a Scratch `.sb3` is reduced to its `project.json`. Returns the bytes to store. */
+/**
+ * Returns the bytes to store, and reduces a Scratch `.sb3` to its
+ * `project.json`. A `fileSizeLimit` of 0 turns uploads off.
+ */
 export async function submittedFile(
   language: FileLanguage,
   { filename, content }: UploadedFile,
@@ -47,7 +50,10 @@ export async function submittedFile(
     : content;
 }
 
-/** The `project.json` of an `.sb3` zip, read under `ZIP_LIMITS` (no traversal, symlinks or lying sizes) and the language cap. */
+/**
+ * The `project.json` of an `.sb3` zip, read under `ZIP_LIMITS` (no traversal,
+ * symlinks or lying sizes) and the language cap.
+ */
 async function scratchProject(
   content: Buffer,
   maxBytes: number,

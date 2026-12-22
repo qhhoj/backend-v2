@@ -37,7 +37,8 @@ export class JudgesRepository {
     return this.judges
       .find(
         name === undefined ? {} : { name },
-        // `problems` is no longer written, but a stored judge may still hold up to 100000 codes.
+        // `problems` is never written, but a stored judge can still hold up to
+        // 100000 codes.
         { authKeyHash: 0, problems: 0 },
       )
       .sort({ name: 1 })

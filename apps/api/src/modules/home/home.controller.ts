@@ -15,7 +15,11 @@ export class HomeController {
    * Get the home page widgets
    *
    * @remarks
-   * Public. Returns the side widgets of the home page: the newest comments the viewer may read, the 7 newest problems, the top 5 users by performance points and by contribution points, and site-wide counts. The anonymous comment slice is cached for 60 seconds. Running and upcoming contests come from the contests list.
+   * Public. Returns the side widgets of the home page: the newest comments the
+   * viewer may read, the 7 newest problems, the top 5 users by performance
+   * points and by contribution points, and site-wide counts. The anonymous
+   * comment slice is cached for 60 seconds. Running and upcoming contests come
+   * from the contests list.
    */
   @Get()
   get(@CurrentAuth() auth: AuthContext | undefined): Promise<HomeResponse> {

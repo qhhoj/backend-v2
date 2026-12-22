@@ -1,6 +1,6 @@
 import { IsBoolean, IsOptional } from 'class-validator';
 
-/** No initializer, so the plugin infers the optional booleans (R2 needs no annotation here). */
+/** What to publish with the problems of a contest. */
 export class PublishProblemsDto {
   /** Also release the editorials; default false. */
   @IsOptional() @IsBoolean() editorials?: boolean;

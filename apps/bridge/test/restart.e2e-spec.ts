@@ -26,7 +26,10 @@ import { closeAfterFailedInit, setupBridgeTest } from './setup';
 import type { BridgeTest } from './setup';
 
 const KEY = 'restart key';
-/** Ticks every 300 ms; a judge here always accepts, so a loaded machine must not turn a slow Accepted into an accept timeout. */
+/**
+ * Ticks every 300 ms; a judge here always accepts, so a loaded machine must not
+ * turn a slow Accepted into an accept timeout.
+ */
 const TIMINGS = { resyncMs: 300, resumeGraceMs: 30_000, acceptMs: 10_000 };
 
 describe('Bridge restart', () => {
@@ -612,7 +615,8 @@ describe('Bridge restart', () => {
       const accessOf = repository.accessOf.bind(repository);
       const stale = await connect('restart-26');
       let read = false;
-      // the tick snapshots the old session; the key is rotated before the read, and the judge reconnects with the new key before the reconcile
+      // the tick snapshots the old session; the key is rotated before the read,
+      // and the judge reconnects with the new key before the reconcile
       const slowRead = jest
         .spyOn(repository, 'accessOf')
         .mockImplementationOnce(async (names) => {
@@ -652,7 +656,8 @@ describe('Bridge restart', () => {
   });
 
   it('marks its judges offline when it stops, while a run they hold stays P/G', async () => {
-    // one bridge per Mongo, as in production: the suite's bridge must not tick, or it requeues the run the second one holds
+    // one bridge per Mongo, as in production: the suite's bridge must not tick,
+    // or it requeues the run the second one holds
     await bridge.restart({ ...TIMINGS, resyncMs: 3_600_000 });
     try {
       await seedJudge(bridge, 'restart-15', KEY);

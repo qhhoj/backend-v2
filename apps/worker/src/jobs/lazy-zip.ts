@@ -19,7 +19,10 @@ export interface ZipLimits {
   sourceChunk: number;
 }
 
-/** yazl asks for each entry's content only when it reaches it, so memory stays at what `contentAt` holds; past `maxBytes` of content the output is destroyed with `tooLarge()` and the partial file is the caller's to remove. */
+/**
+ * Reads one entry's content at a time to save memory. Past `maxBytes` the
+ * output is destroyed, and the caller must remove the partial file.
+ */
 export async function writeLazyZip(
   names: readonly string[],
   contentAt: (index: number) => Promise<string>,
@@ -55,7 +58,11 @@ export const writeZipInPlace = (
     writeLazyZip(names, contentAt, { ...target, path: temporaryPath }),
   );
 
-/** Content by position for a sequence of ids, fetched `chunkSize` at a time and only the current chunk kept; a missing id reads as empty. Positions are read in increasing order. */
+/**
+ * Content by position for a sequence of ids, fetched `chunkSize` at a time and
+ * only the current chunk kept; a missing id reads as empty. Positions are read
+ * in increasing order.
+ */
 export function chunkedSources(
   ids: readonly string[],
   chunkSize: number,

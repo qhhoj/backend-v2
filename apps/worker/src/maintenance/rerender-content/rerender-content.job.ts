@@ -19,7 +19,11 @@ interface SourceRow {
   [column: string]: unknown;
 }
 
-/** Re-renders the stored HTML of every live comment (`user` style) and blog post (`blog` style) from its Markdown with the current renderer; a row whose HTML already equals the render is not a change. */
+/**
+ * Re-renders the stored HTML of every live comment (`user` style) and blog post
+ * (`blog` style) from its Markdown with the current renderer; a row whose HTML
+ * already equals the render is not a change.
+ */
 @Injectable()
 export class RerenderContentJob implements ContentJob {
   readonly name = 'rerender-content';
@@ -98,7 +102,10 @@ export class RerenderContentJob implements ContentJob {
   }
 }
 
-/** Empty or absent when nothing differs. A row that passes the render limits keeps its old HTML (counted, not fatal). */
+/**
+ * Empty or absent when nothing differs. A row that passes the render limits
+ * keeps its old HTML (counted, not fatal).
+ */
 function changeOf(
   row: SourceRow,
   {

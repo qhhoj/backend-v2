@@ -32,7 +32,10 @@ const foldToBase = (text: string): string =>
     .replace(/Đ/g, 'D')
     .toLowerCase();
 
-/** Pattern matching `word` as a literal, ignoring case and Vietnamese diacritics (`xep` matches `Xếp`, `d` matches `đ`). */
+/**
+ * Pattern matching `word` as a literal, ignoring case and Vietnamese diacritics
+ * (`xep` matches `Xếp`, `d` matches `đ`).
+ */
 export function diacriticInsensitivePattern(word: string): string {
   return [...foldToBase(word)]
     .map((char) => (CLASSES.get(char) ?? escapeRegExp(char)) + COMBINING_MARKS)

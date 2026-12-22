@@ -18,15 +18,12 @@ export class ContestRankingController {
    * Get the ranking of a contest
    *
    * @remarks
-   * Returns the standings: each row's rank, score and per-problem cells
-   * (`formatData`), with ties sharing a rank. Set `virtual` to include virtual
-   * participations. Depending on the contest's scoreboard visibility the
-   * viewer sees the full board, only their own row, or nothing (403
-   * `forbidden`); non-editors see frozen standings during a freeze. A contest
-   * ranking access code sent as `code` shows the full board whatever those
-   * rules say, and wrong codes (403) are rate limited per IP. Before the
-   * start, `problems` is empty and rows carry no cells except for editors and
-   * testers. Boards of non-editors are cached.
+   * Public for visible contests. Returns rank, score and per-problem cells, and
+   * ties share a rank. The scoreboard setting gives you the full board, your
+   * own row, or 403 `forbidden`. Non-editors see frozen standings during a
+   * freeze. A ranking access code sent as `code` shows the full board; wrong
+   * codes are 403 and rate limited per IP. Before the start, only editors and
+   * testers see problems.
    */
   @Public()
   @Get(':key/ranking')

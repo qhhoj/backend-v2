@@ -54,7 +54,11 @@ export class FeedKeysService {
     };
   }
 
-  /** The key is returned here and nowhere else; only its sha256 is stored. Earlier keys of the contest stop working. The key carries the credential epoch the minter's session was checked at, so any later revocation by the minter ends it. */
+  /**
+   * The key is returned only here, and only its sha256 is stored. Earlier keys
+   * stop working. It carries the minter's credential epoch, so a later
+   * revocation by the minter ends it.
+   */
   async mint(
     { principal, session }: AuthContext,
     key: string,
@@ -111,7 +115,10 @@ export class FeedKeysService {
     });
   }
 
-  /** "Release to resolver": the feed stops being cut at the freeze in progress. 409 when there is no usable key, and 409 `not_frozen` when no freeze is on: a release applies to the current freeze only (the feed gate checks `releasedAt >= frozenTime`), never to a later one. */
+  /**
+   * Stops cutting the feed at the current freeze, for the resolver. A release
+   * never applies to a later freeze.
+   */
   async release(
     principal: Principal,
     key: string,

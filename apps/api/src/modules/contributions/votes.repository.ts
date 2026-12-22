@@ -57,7 +57,10 @@ export class VotesRepository {
         };
   }
 
-  /** Sets (or with 0 deletes) the voter's row and moves the target's score by the difference in one transaction (retried on write conflicts), so parallel votes never lose or double a point. Returns the new score. */
+  /**
+   * Writes the vote and moves the target's score in one transaction, so
+   * parallel votes never lose or double a point. A score of 0 removes the vote.
+   */
   async cast(
     target: VoteTarget,
     targetId: string,

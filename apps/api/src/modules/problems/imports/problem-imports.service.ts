@@ -60,7 +60,10 @@ export class ProblemImportsService {
     private readonly autoSyncs: JobProducer<PolygonImportJob>,
   ) {}
 
-  /** Authorises and resolves everything the worker needs, streams the package to the data volume, checks it is a zip with problem.xml, then enqueues. The worker removes the package when the job ends; here any failure before that does. */
+  /**
+   * The worker removes the package when the job ends. A failure before the job
+   * is queued removes it here.
+   */
   async start(
     auth: AuthContext,
     query: PolygonImportQueryDto,
@@ -82,7 +85,10 @@ export class ProblemImportsService {
     return { jobId };
   }
 
-  /** The checks every import shares (creation rights or a writable problem, free code, references) and the job they resolve; also used by the Polygon import. The caller reserves the rate limit once its own checks passed. */
+  /**
+   * The checks that every import shares. The caller reserves the rate limit
+   * after its own checks pass.
+   */
   async prepare(
     auth: AuthContext,
     query: PolygonImportQueryDto,
@@ -92,7 +98,10 @@ export class ProblemImportsService {
     return job;
   }
 
-  /** Who may check Polygon links: anyone who may create a problem somewhere, on the site (`judge.add_problem`) or for an organization (the session's `problemCreation`), or link and sync existing ones (`judge.sync_polygon_problem`). */
+  /**
+   * Allows anyone who may create a problem, on the site or for an organization,
+   * or who may sync Polygon links.
+   */
   async assertMayUsePolygon(
     principal: AuthContext['principal'],
   ): Promise<void> {
@@ -114,7 +123,11 @@ export class ProblemImportsService {
     );
   }
 
-  /** A create for an organization spends the problem's credits here: refunded here when queueing fails, by the worker (`charge` in the job) when the import fails before it committed. A finished job kept under the same id (a sync of the same package) is replaced. */
+  /**
+   * The credits of an organization create are refunded here if queueing fails,
+   * and by the worker if the import fails. A finished job with the same id is
+   * replaced.
+   */
   async enqueue(
     auth: AuthContext,
     jobId: string,
@@ -129,7 +142,11 @@ export class ProblemImportsService {
     );
   }
 
-  /** The queued or running sync a manual sync of the same package joins; a delayed automatic one is removed instead, so the manual one never waits for a contest. */
+  /**
+   * The queued or running sync a manual sync of the same package joins; a
+   * delayed automatic one is removed instead, so the manual one never waits for
+   * a contest.
+   */
   async joinableSync(jobId: string): Promise<ImportJob | null> {
     const job = await unfinishedJob(this.queue, jobId);
     return job && !(await this.autoSyncs.preempt(job)) ? job : null;
@@ -169,7 +186,10 @@ export class ProblemImportsService {
     );
   }
 
-  /** The requester or a superuser; an update (a sync too) also anyone who may import into its problem (found by id, so a code reused after a rename never matches), so the problem's page can follow a sync someone else started. */
+  /**
+   * The requester, a superuser and, for an update, anyone who may import into
+   * the problem. It is found by id, so a reused code never matches.
+   */
   private async mayRead(
     principal: AuthContext['principal'],
     job: ImportJob,
@@ -186,7 +206,10 @@ export class ProblemImportsService {
     );
   }
 
-  /** Only the options the user gave are forwarded; the worker applies the defaults of a create and keeps the current value of an update. */
+  /**
+   * Only the options the user gave are forwarded; the worker applies the
+   * defaults of a create and keeps the current value of an update.
+   */
   private async resolveJob(
     auth: AuthContext,
     query: PolygonImportQueryDto,
@@ -223,7 +246,10 @@ export class ProblemImportsService {
     };
   }
 
-  /** Authors and curators are staff fields (`judge.edit_all_problem`), as in the editor: without it a request may only repeat their `current` value (the stored problem, or a new problem's requester-only curators), or, creating for an `organization`, name its administrators (`organizationPeopleWaiver`). */
+  /**
+   * Without `judge.edit_all_problem`, a request may only repeat the current
+   * authors and curators, or name the organization's admins on create.
+   */
   private assertPeopleGates(
     principal: AuthContext['principal'],
     query: PolygonImportQueryDto,
@@ -243,7 +269,11 @@ export class ProblemImportsService {
     });
   }
 
-  /** Who may create, as `POST /problems` or `POST /organizations/{slug}/problems`: the organization (its rights and code prefix checked), or null for a site problem (`judge.add_problem`). */
+  /**
+   * Who may create, as `POST /problems` or
+   * `POST /organizations/{slug}/problems`: the organization (its rights and
+   * code prefix checked), or null for a site problem (`judge.add_problem`).
+   */
   private async creationTarget(
     principal: AuthContext['principal'],
     query: PolygonImportQueryDto,
@@ -265,7 +295,10 @@ export class ProblemImportsService {
     return null;
   }
 
-  /** An existing problem an import may overwrite: writable test data, and statement text on a full-markup problem needs `judge.problem_full_markup`. */
+  /**
+   * An existing problem an import may overwrite: writable test data, and
+   * statement text on a full-markup problem needs `judge.problem_full_markup`.
+   */
   async importableProblem(
     principal: AuthContext['principal'],
     code: string,
@@ -283,7 +316,10 @@ export class ProblemImportsService {
     return problem;
   }
 
-  /** Live, deleted (restorable) and purged codes are all taken; a purge removes the data directory, so the tombstone row is what blocks the code. */
+  /**
+   * Live, deleted (restorable) and purged codes are all taken; a purge removes
+   * the data directory, so the tombstone row is what blocks the code.
+   */
   private async isCodeTaken(code: string): Promise<boolean> {
     return Boolean(
       (await this.repository.findByCode(code)) ||
@@ -292,7 +328,11 @@ export class ProblemImportsService {
     );
   }
 
-  /** An import into an organization problem must fit its organization's storage: the package size against what the problem holds now (nothing for a create). The zip is compressed, so its size is a lower bound of the extracted data and the check can under-count. Data costs no credits here (a create pays the problem price in `enqueue`) because the job's outcome is unknown. No storage warning follows an import either: the worker has no quota service, and the next API upload warns. */
+  /**
+   * The zip is compressed, so this check can under-count the organization's
+   * storage. Data costs no credits here, and only the next API upload warns
+   * about storage.
+   */
   private async assertStorage(
     auth: AuthContext,
     job: PolygonImportJob,
@@ -327,7 +367,10 @@ export class ProblemImportsService {
   }
 }
 
-/** An empty list means "not given" (the link import sends `[]` for untouched pickers), so an update keeps the current value. */
+/**
+ * An empty list means "not given" (the link import sends `[]` for untouched
+ * pickers), so an update keeps the current value.
+ */
 const uniqueIfAny = (ids?: string[]) => (ids?.length ? unique(ids) : undefined);
 
 /** The options every import job carries, as the user gave them. */

@@ -14,7 +14,10 @@ const penaltyOf = (format: FormatSetting): number =>
   (parseFormatConfig(format.name, format.config) as { penalty: number })
     .penalty;
 
-/** Null: the ghost can be ranked. IOI-style formats rank by points and penalty formats by tries; inventing either would mis-rank people. */
+/**
+ * Null: the ghost can be ranked. IOI-style formats rank by points and penalty
+ * formats by tries; inventing either would mis-rank people.
+ */
 export function ghostGap(
   format: FormatSetting,
   cells: readonly GhostCell[],
@@ -31,7 +34,11 @@ export function ghostGap(
   return null;
 }
 
-/** The gap over the cells of the contest's current problems only: a cell of a removed problem neither ranks nor unranks a ghost. The ghost list and the replay both use this, so they agree. */
+/**
+ * The gap over the cells of the contest's current problems only: a cell of a
+ * removed problem neither ranks nor unranks a ghost. The ghost list and the
+ * replay both use this, so they agree.
+ */
 export const currentGhostGap = (
   format: FormatSetting,
   cells: readonly GhostCell[],

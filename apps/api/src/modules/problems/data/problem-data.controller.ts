@@ -108,13 +108,12 @@ export class ProblemDataController {
    * Upload the test data archive of a problem
    *
    * @remarks
-   * Needs edit rights; mirror problems are refused. Send one multipart `file`, a
-   * .zip of up to 512 MiB (400 `zip_required` or a zip error code otherwise);
-   * behind Cloudflare one request carries at most 100 MB, so a larger archive
-   * goes through the chunked upload (`/data/uploads`). It
-   * replaces the previous archive, regenerates `init.yml` and is counted against
-   * the organization's storage and credits (403 `quota_exceeded`). Limited to 30
-   * uploads per hour per user. Returns the new data configuration.
+   * Needs edit rights; mirror problems are refused. Send one multipart `file`,
+   * a .zip of up to 512 MiB (400 `zip_required` or a zip error code).
+   * Cloudflare allows 100 MB per request, so use `/data/uploads` for more.
+   * Replaces the archive and returns the new configuration. Over the
+   * organization's quota is 403 `quota_exceeded`. Limited to 30 uploads per
+   * hour.
    */
   @ApiFileUpload()
   @Post(':code/data/archive')
@@ -130,13 +129,11 @@ export class ProblemDataController {
    * Upload a checker, grader or header file
    *
    * @remarks
-   * Needs edit rights; mirror problems are refused. `kind` is
-   * `customChecker`, `customGrader` or `customHeader`; send one multipart `file`
-   * of up to 1 MiB whose extension fits the kind (400 `extension_not_allowed`).
-   * It replaces the previous file of that kind and returns the new data
-   * configuration. Shares the upload budget of 30 per hour per user. A
-   * `customHeader` is also compiled beside the custom checker, so a checker
-   * that includes it works whatever the grader.
+   * Needs edit rights; mirror problems are refused. `kind` is `customChecker`,
+   * `customGrader` or `customHeader`. Send one multipart `file` of up to 1 MiB
+   * with a matching extension (400 `extension_not_allowed`). Replaces the file
+   * and returns the new configuration. Shares the limit of 30 uploads per hour.
+   * A `customHeader` is also compiled with the custom checker.
    */
   @ApiFileUpload()
   @Post(':code/data/files/:kind')

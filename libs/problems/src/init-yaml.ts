@@ -70,7 +70,10 @@ function integerOrNull(value: number | null, label: string): number | null {
 const filesOf = (source: string, headers: string[]): string | string[] =>
   headers.length ? [source, ...headers] : source;
 
-/** Legacy `make_checker` for the problem-wide checker; the custom checker always carries `files` (its uploaded source, then any Polygon headers and the uploaded header) with a `type` the editor may choose (default testlib); `files` and `lang` always come from the uploaded source. */
+/**
+ * A custom checker always gets `files` and `lang` from the uploaded source. The
+ * editor may choose only its `type`, which defaults to testlib.
+ */
 function problemChecker(
   data: ProblemData,
 ): string | { name: string; args: JsonObject } {
@@ -96,7 +99,9 @@ function problemChecker(
   });
 }
 
-/** A case may override the checker, but a custom checker is problem-wide only (legacy read a field that does not exist and crashed). */
+/**
+ * A case may override the checker, but a custom checker is problem-wide only.
+ */
 function caseChecker(testCase: ProblemTestCase, index: number) {
   const checker: string = testCase.checker;
   if (checker === 'bridged')
@@ -124,7 +129,10 @@ const RESERVED_BOX_NAMES: ReadonlySet<string> = new Set([
   '.stderr',
 ]);
 
-/** A file io name is joined to the box directory by the judge: only a plain name that cannot leave it or shadow the judge's own files is allowed. */
+/**
+ * A file io name is joined to the box directory by the judge: only a plain name
+ * that cannot leave it or shadow the judge's own files is allowed.
+ */
 function plainBoxFileName(name: string): string {
   if (
     name === '' ||
@@ -136,7 +144,11 @@ function plainBoxFileName(name: string): string {
   return name;
 }
 
-/** The judge compiles the listed headers beside the interactor, so its `#include "testlib.h"` finds the package's own copy first. A Polygon interactive problem also names the problem checker, which reads what the interactor wrote once it accepts, and may read the interactor's points as a percentage. */
+/**
+ * The judge puts the listed headers beside the interactor, so
+ * `#include "testlib.h"` finds the package's copy first. A problem checker
+ * reads the interactor's output after it accepts.
+ */
 function interactiveSpec(data: ProblemData): InitCase {
   const interactor = requireSource(
     data.customGrader,
@@ -154,7 +166,6 @@ function interactiveSpec(data: ProblemData): InitCase {
   };
 }
 
-/** Legacy `make_grader`. */
 function applyGrader(init: InitCase, data: ProblemData): void {
   assertBoundedArgs(data.graderArgs);
   const args = data.graderArgs ?? {};
@@ -185,7 +196,7 @@ function applyGrader(init: InitCase, data: ProblemData): void {
   init.signature_grader = {
     entry: requireSource(data.customGrader, 'cpp', 'Only accept `.cpp` entry'),
     header: requireSource(data.customHeader, 'h', 'Only accept `.h` header'),
-    // Some problems want contestants to write main themselves (judge-server#730).
+    // Some problems want contestants to write `main` themselves.
     ...(args.allow_main ? { allow_main: true } : {}),
   };
 }
@@ -265,7 +276,10 @@ function assertCaseFiles(
   assertCaseFile('Output', testCase.output, { index, archiveEntries });
 }
 
-/** A `C` row: inside a batch it loses its points and takes the batch's pretest flag; outside one it must carry points. */
+/**
+ * A `C` row: inside a batch it loses its points and takes the batch's pretest
+ * flag; outside one it must carry points.
+ */
 function addPlainCase(
   grouping: Grouping,
   testCase: ProblemTestCase,
@@ -338,7 +352,7 @@ function endBatch(
   closeBatch(grouping, batch);
 }
 
-/** Legacy row walk: C, S and E rows become top-level cases and batches; the total is checked before a trailing batch is closed. */
+/** The total points are checked before a trailing batch is closed. */
 function groupCases(cases: ProblemTestCase[], files: CaseFiles): InitCase[] {
   const grouping: Grouping = { topLevel: [], openBatch: null, totalPoints: 0 };
   cases.forEach((testCase, position) => {
@@ -392,7 +406,10 @@ function buildInit(
   return init;
 }
 
-/** Port of legacy `ProblemDataCompiler.make_init`: null yaml when there is nothing to write; `cases` are the normalised rows to store back. */
+/**
+ * Returns a null yaml when there are no cases. The returned `cases` are the
+ * normalised rows to store.
+ */
 export function compileInitYaml(
   data: ProblemData,
   archiveEntries: ReadonlySet<string>,

@@ -43,7 +43,7 @@ export class CommentsService {
     private readonly users: UsersRepository,
   ) {}
 
-  /** Legacy `CommentedDetailView.get_context_data`, one page of threads at a time. Moderators also get the hidden comments, flagged. */
+  /** Moderators also get the hidden comments, marked as hidden. */
   async page(
     principal: Principal | null,
     type: CommentPageType,
@@ -93,7 +93,6 @@ export class CommentsService {
     };
   }
 
-  /** Legacy `CommentContent`: one comment with its page link. */
   async detail(
     principal: Principal | null,
     id: string,
@@ -106,7 +105,10 @@ export class CommentsService {
     return { ...response, page: CommentPageLinkResponse.from(pageInfo) };
   }
 
-  /** The listing page holding the comment's thread for this viewer (moderators count hidden threads too), for `#comment-<id>` links. */
+  /**
+   * The listing page holding the comment's thread for this viewer (moderators
+   * count hidden threads too), for `#comment-<id>` links.
+   */
   async locate(
     principal: Principal | null,
     id: string,
@@ -126,7 +128,11 @@ export class CommentsService {
     };
   }
 
-  /** 404 for malformed, unknown and unreadable comments; hidden ones only for `change_comment` when `allowHidden`; deleted ones unless `allowDeleted` (reads show the placeholder, writes refuse it). */
+  /**
+   * 404 for malformed, unknown and unreadable comments; hidden ones only for
+   * `change_comment` when `allowHidden`; deleted ones unless `allowDeleted`
+   * (reads show the placeholder, writes refuse it).
+   */
   async visibleComment(
     principal: Principal | null,
     id: string,
@@ -192,7 +198,11 @@ export class CommentsService {
     );
   }
 
-  /** The comments whose page the viewer may read (and whose contest thread is not hidden from them), keyed by comment id, with that page; one read per page type. */
+  /**
+   * The comments whose page the viewer may read (and whose contest thread is
+   * not hidden from them), keyed by comment id, with that page; one read per
+   * page type.
+   */
   async readablePagesOf(
     principal: Principal,
     comments: readonly Comment[],
@@ -211,7 +221,7 @@ export class CommentsService {
     );
   }
 
-  /** Legacy hid the comment area in official contest mode; superusers keep it. */
+  /** Comments are closed in official contest mode, except to superusers. */
   assertOpen(principal: Principal | null): void {
     if (officialModeLocks(this.settings, principal))
       throw new AppError(
@@ -221,7 +231,10 @@ export class CommentsService {
       );
   }
 
-  /** A contest problem's thread is hidden from its contestants (legacy showed the clarifications area instead), unless they hold `override_comment_lock`. A plain lock keeps the thread readable. */
+  /**
+   * Contestants cannot read the thread of a contest problem, unless they hold
+   * `override_comment_lock`. A plain lock keeps the thread readable.
+   */
   hidesThread(principal: Principal | null, pageInfo: PageInfo): boolean {
     return pageInfo.contestLocked && !this.overridesLock(principal);
   }
@@ -233,7 +246,10 @@ export class CommentsService {
     );
   }
 
-  /** Legacy `is_comment_locked` plus the contest lock, as it applies to the viewer; `override_comment_lock` passes both. */
+  /**
+   * The page lock or the contest lock that applies to the viewer.
+   * `override_comment_lock` passes both.
+   */
   lockOf(
     principal: Principal | null,
     pageInfo: PageInfo,

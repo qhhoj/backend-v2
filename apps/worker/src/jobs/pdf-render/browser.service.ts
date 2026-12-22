@@ -22,7 +22,11 @@ const withTimeout = <Value>(
     work.then(resolve, reject).finally(() => clearTimeout(timer));
   });
 
-/** One lazily launched Chromium per worker process; each render is a fresh JavaScript-less context that may only load the page, KaTeX and the statement image folders of `MEDIA_ROOT`. */
+/**
+ * One lazily launched Chromium per worker process; each render is a fresh
+ * JavaScript-less context that may only load the page, KaTeX and the statement
+ * image folders of `MEDIA_ROOT`.
+ */
 @Injectable()
 export class BrowserService implements OnApplicationShutdown {
   private readonly logger = new Logger(BrowserService.name);
@@ -47,9 +51,9 @@ export class BrowserService implements OnApplicationShutdown {
       acceptDownloads: false,
     });
     try {
-      // Statement content (images, iframes, stylesheets, redirects) may only load KaTeX and the statement image folders of MEDIA_ROOT: no SSRF, no other local file.
-      // The page file itself is allowed only as the top-level navigation, so an `<iframe src="?x">` cannot embed it again.
-      // `data:` and `srcdoc` documents are not routed by Playwright; they are inert (no JavaScript, and their requests go through this route).
+      // Statements may load only KaTeX and their image folders, to stop SSRF
+      // and local file reads. The page itself loads only as the top-level
+      // navigation, not in an iframe.
       await context.route('**/*', async (route) => {
         const request = route.request();
         const isPage =
@@ -92,7 +96,8 @@ export class BrowserService implements OnApplicationShutdown {
   }
 
   private launch(): Promise<Browser> {
-    // file:// documents are opaque origins: without this flag Chromium blocks KaTeX's @font-face loads and falls back to system fonts.
+    // file:// documents are opaque origins: without this flag Chromium blocks
+    // KaTeX's @font-face loads and falls back to system fonts.
     this.browser ??= chromium
       .launch({
         args: [

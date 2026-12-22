@@ -2,7 +2,10 @@ import { isUuid, jsonObjectOf, SUBMISSION_STATUSES } from '@libs/database';
 import type { SubmissionStatus } from '@libs/database';
 import type { SubmissionGradedJob } from './jobs';
 
-/** Redis pub/sub, best effort and unordered across processes (a page treats the stored state as truth on reconnect): every writer of a submission status publishes here (the bridge for judge packets and requeues, the api for submit/rejudge/abort/reject); the api fans it out over SSE. */
+/**
+ * Best effort and unordered across processes, so a page reads the stored state
+ * on reconnect. Every writer of a submission status publishes here.
+ */
 export const SUBMISSION_EVENTS_CHANNEL = 'submission-events';
 export const SUBMISSION_EVENT_TYPES = [
   'queued',
@@ -41,7 +44,10 @@ export const submissionEvent = (
 const isId = (value: unknown): value is string =>
   typeof value === 'string' && isUuid(value);
 
-/** Checked before ids reach a query and rebuilt field by field, so nothing beyond the contract is ever forwarded; null = ignore. */
+/**
+ * Checked before ids reach a query and rebuilt field by field, so nothing
+ * beyond the contract is ever forwarded; null = ignore.
+ */
 export function parseSubmissionEvent(raw: string): SubmissionEvent | null {
   const value = jsonObjectOf(raw);
   if (!value) return null;

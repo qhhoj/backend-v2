@@ -26,7 +26,10 @@ import {
 
 /** The viewer's own result on one problem. */
 export class ContestProblemViewerResultResponse {
-  /** The format's cell (as in `RankingRowResponse.cells`); frozen for non-editors during a freeze; null before a scored submission. */
+  /**
+   * The format's cell (as in `RankingRowResponse.cells`); frozen for
+   * non-editors during a freeze; null before a scored submission.
+   */
   @ApiProblemCell()
   cell!: ProblemCell | null;
   /** The cell is worth the problem's full points (the ranking's `acceptedCount` rule). */
@@ -61,9 +64,16 @@ export class ContestProblemResponse {
   timeLimit!: number | null;
   /** KiB; null when the viewer cannot see the problem. */
   memoryLimit!: number | null;
-  /** Live participants whose cell is worth the problem's full points (the ranking's `acceptedCount`), frozen for non-editors during a freeze; null unless the viewer may see the full ranking. Up to 30 s old. */
+  /**
+   * Live participants whose cell is worth the problem's full points (the
+   * ranking's `acceptedCount`), frozen for non-editors during a freeze; null
+   * unless the viewer may see the full ranking. Up to 30 s old.
+   */
   solverCount!: number | null;
-  /** Null when signed out, without a scoring participation (live or virtual) in the contest, or when the board is hidden from the viewer. */
+  /**
+   * Null when signed out, without a scoring participation (live or virtual) in
+   * the contest, or when the board is hidden from the viewer.
+   */
   viewerResult!: ContestProblemViewerResultResponse | null;
 }
 
@@ -83,7 +93,10 @@ export class ParticipationSummaryResponse {
    * if earlier.
    */
   endTime!: Date;
-  /** When this participation accepted the contest rules; null when the contest had no rules then (or the row predates rules). */
+  /**
+   * When this participation accepted the contest rules; null when the contest
+   * had no rules then (or the row predates rules).
+   */
   @ApiProperty({ type: Date, nullable: true }) rulesAcceptedAt!: Date | null;
   /** The rules revision accepted: it may be older than the contest's current `rulesRevision`. */
   @ApiProperty({ type: Number, nullable: true })
@@ -122,11 +135,21 @@ export class ContestViewerResponse extends ContestListViewerResponse {
   liveParticipation!: ParticipationSummaryResponse | null;
   /** The balloon screen is on for this contest and the viewer may use it (editors, listed volunteers). */
   canViewBalloons!: boolean;
-  /** The viewer may see the full ranking (legacy `can_see_full_scoreboard`); false while it is hidden from them. */
+  /**
+   * True when the viewer may see the full ranking; false while it is hidden
+   * from them.
+   */
   canSeeFullScoreboard!: boolean;
-  /** When the ranking froze for this viewer; null when it has not, never does, or the viewer edits the contest (editors see it live). */
+  /**
+   * When the ranking froze for this viewer; null when it has not, never does,
+   * or the viewer edits the contest (editors see it live).
+   */
   boardFrozenAt!: Date | null;
-  /** What this contest did to the viewer's rating (live participation); null until ratings are applied, while the board is frozen for the viewer, or when unrated. */
+  /**
+   * What this contest did to the viewer's rating (live participation); null
+   * until ratings are applied, while the board is frozen for the viewer, or
+   * when unrated.
+   */
   ratingChange!: RatingChangeResponse | null;
 }
 
@@ -262,7 +285,10 @@ export interface ContestProblemFacts {
   solverCounts: Map<string, number> | null;
 }
 
-/** The contest's problems in order, labelled; an entry whose problem is gone (deleted or not found) is skipped, not an error. */
+/**
+ * The contest's problems in order, labelled; an entry whose problem is gone
+ * (deleted or not found) is skipped, not an error.
+ */
 function labelledProblems(
   contest: Contest,
   facts: ContestProblemFacts,

@@ -18,7 +18,10 @@ import { ProblemsRepository } from '../core/problems.repository';
 import { ProblemsService } from '../core/problems.service';
 import { RevisionsRepository } from '../../shared/revisions.repository';
 
-/** Never carried over by a clone: identity, timestamps, people, statement translations, editorial, mirror, Polygon and external judge links, test data, and the setup flags (recomputed when the clone is saved). */
+/**
+ * A clone never copies identity, people, translations, editorial, links or test
+ * data.
+ */
 export const CLONE_RESET_FIELDS = [
   'id',
   'createdAt',
@@ -50,7 +53,10 @@ export const CLONE_RESET_FIELDS = [
   'setup',
   'isSetupUnfinished',
 ];
-/** Copied by value (the material is then pointed at the clone's own file copy); together with CLONE_RESET_FIELDS this must cover every schema path. */
+/**
+ * Copied by value (the material is then pointed at the clone's own file copy);
+ * together with CLONE_RESET_FIELDS this must cover every schema path.
+ */
 export const CLONE_COPIED_FIELDS = [
   'name',
   'source',
@@ -151,7 +157,11 @@ export class ProblemCloneService {
     );
   }
 
-  /** Gives the clone its own copy of the material, so a later upload to the source never changes it. A material that is not a stored file of ours (or is gone) is left out. */
+  /**
+   * Gives the clone its own copy of the material, so a later upload to the
+   * source never changes it. A material that is not a stored file of ours (or
+   * is gone) is left out.
+   */
   private async copyMaterial(
     url: string | null,
   ): Promise<{ url: string; path: string } | null> {

@@ -17,7 +17,10 @@ interface InVisibleContest {
   contest: Contest;
 }
 
-/** The contest block of submissions, loaded for a whole page at once: three `_id` lookups (contests, contest rows, runs) however many rows there are. */
+/**
+ * The contest block of submissions, loaded for a whole page at once: three
+ * `_id` lookups (contests, contest rows, runs) however many rows there are.
+ */
 @Injectable()
 export class SubmissionContestsService {
   constructor(
@@ -40,7 +43,10 @@ export class SubmissionContestsService {
     return blocks.get(uuidStr(submission._id)) ?? null;
   }
 
-  /** The block of each submission that is in a contest the viewer may see (`ContestAccess.canSee`, whatever the submission list or page already decided about the row), keyed by submission id; the others have no entry. A deleted problem keeps its contest. The run minute is the submitter's own only. */
+  /**
+   * Only contests the viewer can see get a block, whatever the list decided
+   * about the row. Only the submitter gets the run minute.
+   */
   async blocksOf(
     principal: Principal | null,
     submissions: readonly Submission[],

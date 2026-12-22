@@ -53,7 +53,10 @@ const PROCESSES: Process[] = [
   ['bridge', BridgeModule, bridgeConfig, STREAM_TUNING],
 ];
 
-/** The fields each class that injects `token` reads (`<name>.<field>`, its own source and its base classes'), by class name. */
+/**
+ * The fields each class that injects `token` reads (`<name>.<field>`, its own
+ * source and its base classes'), by class name.
+ */
 async function readers(
   root: Type<unknown>,
   token: symbol,
@@ -116,8 +119,8 @@ const unprovided = (readers: Map<string, string[]>, provided: object) =>
     .filter(({ fields }) => fields.length > 0);
 
 /**
- * Lib consumers type `ENV` and `TUNING` as the part they read, so tsc cannot see which process wires them. A consumer
- * wired into a process that lacks that part gets `undefined`, and fails at first use, not at boot.
+ * tsc cannot see which process wires a lib consumer of `ENV` or `TUNING`. A
+ * process that lacks the part fails at first use, not at boot.
  */
 describe.each(PROCESSES)('the %s process', (_name, root, config, tuning) => {
   it('provides every config field its ENV consumers read', async () => {

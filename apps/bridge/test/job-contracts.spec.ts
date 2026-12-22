@@ -1,7 +1,8 @@
 import { MODULE_METADATA } from '@nestjs/common/constants';
 import { ContractProcessor, DECLARED_JOBS, PRODUCED_JOBS } from '@libs/common';
 import type { ContractProcessorClass, JobContract } from '@libs/common';
-// Loading the three apps' modules declares every contract and producer injection (in the bridge's tests, which already load the api and the worker).
+// Loading the three apps' modules declares every contract and producer
+// injection (in the bridge's tests, which already load the api and the worker).
 import '../../api/src/app.module';
 import '../src/bridge.module';
 import { WorkerModule } from '../../worker/src/worker.module';
@@ -12,7 +13,10 @@ const label = (contract: JobContract<never>) =>
 type Provider = { useClass?: unknown } | (abstract new () => unknown);
 type Imported = { module?: unknown; forwardRef?: () => unknown } | object;
 
-/** Every provider class registered in a module graph: imported classes, dynamic modules and forward references, statically from their metadata. */
+/**
+ * Every provider class registered in a module graph: imported classes, dynamic
+ * modules and forward references, statically from their metadata.
+ */
 function providerClasses(root: unknown): Set<unknown> {
   const seen = new Set<unknown>();
   const classes = new Set<unknown>();

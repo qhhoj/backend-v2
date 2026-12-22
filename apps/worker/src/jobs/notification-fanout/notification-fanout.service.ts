@@ -13,7 +13,10 @@ import type { AnnouncedContest } from './notification-fanout.repository';
 export class NotificationFanoutService {
   constructor(private readonly fanout: NotificationFanoutRepository) {}
 
-  /** Idempotent: a retry, or a read between two runs, merges nothing twice (`refs`). A resend reuses the announcement id, so it notifies only users the first run did not reach. An announcement or contest deleted since is skipped. Returns the number of recipients. */
+  /**
+   * Safe to retry. A resend notifies only users the first run missed. Returns
+   * the number of recipients.
+   */
   async announce(announcementId: string, now = new Date()): Promise<number> {
     const announcement = await this.fanout.announcement(announcementId);
     const contest =

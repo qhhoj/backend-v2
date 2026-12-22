@@ -27,10 +27,8 @@ export async function createTestApp(
   return app;
 }
 /**
- * `baseUrl` with its db index moved up by `workerId - 1`, so concurrent jest
- * workers each `flushdb` their own db. Under `--runInBand` the worker id is 1
- * and the db stays the base. Redis rejects an index past its `databases` count,
- * so a base db plus `--maxWorkers` must fit the server (16 by default).
+ * Gives each jest worker its own db, because each one runs `flushdb`. The base
+ * db plus `--maxWorkers` must fit Redis's `databases` count, 16 by default.
  */
 export function redisUrlForWorker(baseUrl: string, workerId: string): string {
   const url = new URL(baseUrl);
@@ -56,7 +54,7 @@ export const TEST_ENV = {
   LOG_LEVEL: 'silent',
 };
 
-/** What every app spec replaces in its process's tuning (`TUNING`). */
+/** The tuning values that every app test replaces. */
 export const TEST_TUNING = {
   /** The in-memory replica set run follows no change streams; specs resync the queriers they wrote under. */
   mongoStreams: false,

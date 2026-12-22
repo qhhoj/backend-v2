@@ -90,7 +90,10 @@ export class ContestRatingRepository {
     return row ? ratable(row) : null;
   }
 
-  /** The earliest `contestEndTime` stored for the contest (its end before an edit), null without ratings. Through the `{contest, user}` index. */
+  /**
+   * The earliest `contestEndTime` stored for the contest (its end before an
+   * edit), null without ratings. Through the `{contest, user}` index.
+   */
   async earliestRatingEnd(
     contestId: string,
     session: ClientSession,
@@ -104,7 +107,10 @@ export class ContestRatingRepository {
     return row?.contestEndTime ?? null;
   }
 
-  /** The earliest current end below `start` of a contest that still has a rating stored at or after `start` (an edit moved it earlier, its job has not run), null without one. Through the `contestEndTime` index. */
+  /**
+   * The earliest end below `start` of a contest that was moved earlier but
+   * still has a rating stored at or after `start`. Null if there is none.
+   */
   async earliestMovedEarlierEnd(
     start: Date,
     session: ClientSession,
@@ -125,7 +131,10 @@ export class ContestRatingRepository {
     return row?.endTime ?? null;
   }
 
-  /** Rated contests ending in `[endTime, now]`, in end order (`endTime` index), without those still frozen: every contest here has ended, so a freezing format with `frozenLastMinutes > 0` is frozen (`isFrozen`). */
+  /**
+   * Frozen contests are left out. All of these have ended, so a freeze format
+   * with `frozenLastMinutes > 0` counts as frozen.
+   */
   async ratedContestsFrom(
     endTime: Date,
     now: Date,
@@ -153,9 +162,9 @@ export class ContestRatingRepository {
   }
 
   /**
-   * Deletes every rating of a contest ending at or after `endTime`, plus every rating of `contestIds` whatever its stored end (an edited end time must never leave a stale row or collide with the re-insert).
-   * Unbounded by design, like legacy `Contest.rate`: one range delete over the `contestEndTime` index inside the run's transaction.
-   * Returns the users who lost a rating and the contests whose ratings were deleted (their cached boards are stale).
+   * Also deletes all ratings of `contestIds`, so an edited end time leaves no
+   * stale row and no collision on insert. Returns the users and contests
+   * affected.
    */
   async deleteFrom(
     endTime: Date,
@@ -180,7 +189,11 @@ export class ContestRatingRepository {
     return { users: users.map(uuidStr), contests: contests.map(uuidStr) };
   }
 
-  /** Live, joined rows, with their contest-submission counts on the contest's current problems (one grouped read over `{participation, problem}`). Unlisted users who are not banned (staff and test accounts, owner decision Q3) are never rated and rank no one; banned users are unlisted too but stay, so a disqualified cheater keeps the last-place penalty. */
+  /**
+   * Unlisted users who are not banned (staff and test accounts) are never
+   * rated. Banned users stay, so a disqualified cheater keeps the last-place
+   * penalty.
+   */
   async candidates(
     { _id: contestId, problemIds }: RatableContest,
     session: ClientSession,
@@ -228,7 +241,10 @@ export class ContestRatingRepository {
     }));
   }
 
-  /** Unlisted users who are not banned; few, so the `$nin` list stays small (the partial `isUnlisted` index serves it). */
+  /**
+   * Unlisted users who are not banned; few, so the `$nin` list stays small (the
+   * partial `isUnlisted` index serves it).
+   */
   private unratedUsers(session: ClientSession): Promise<unknown[]> {
     return this.users
       .distinct('_id', { isUnlisted: true, banReason: null })
@@ -236,7 +252,10 @@ export class ContestRatingRepository {
       .exec();
   }
 
-  /** Users without a rating are absent. Every remaining rating of these users, newest first, through `{user, contestEndTime}`. */
+  /**
+   * Users without a rating are absent. Every remaining rating of these users,
+   * newest first, through `{user, contestEndTime}`.
+   */
   async histories(
     userIds: string[],
     session: ClientSession,

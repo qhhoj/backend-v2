@@ -152,7 +152,10 @@ interface WrittenImport {
   attention: PolygonImportResult['attention'];
 }
 
-/** How long an automatic sync may wait for running contests (from when it was queued) before it fails with `problem_in_running_contest`. */
+/**
+ * How long an automatic sync may wait for running contests (from when it was
+ * queued) before it fails with `problem_in_running_contest`.
+ */
 export const MAX_SYNC_DEFERRAL_MS = 7 * DAY_MS;
 
 export interface ImportTuning {
@@ -194,7 +197,10 @@ const dataFilesFailed = () =>
 const isStandard = (job: PolygonImportJob): boolean =>
   job.polygon?.packageType === 'standard';
 
-/** Headers go beside the package's checker and interactor, whose init.yml `files` list them (a judge with `interactive.checker` reads a checker's list); a problem with neither, an hcmp one, gets none. A sync never takes a header named like one of the problem's other data files: a kept local checker keeps its bytes. */
+/**
+ * Headers are only for the package's checker and interactor. A sync never takes
+ * a header named like another data file, so a kept local checker stays intact.
+ */
 const helperHeaders = (
   { root, pkg }: { root: XmlElement; pkg: PolygonPackage },
   assets: PolygonAssets,
@@ -263,7 +269,10 @@ const packageSourceHashes = (sources: PackageSources): SourceHashes => ({
   ),
 });
 
-/** The package's settings with a sync's local edits kept (see `mergeLocalEdits`); the link records the package's own. */
+/**
+ * The package's settings with a sync's local edits kept (see
+ * `mergeLocalEdits`); the link records the package's own.
+ */
 function settingsOf(
   job: PolygonImportJob,
   { assets, plan, sources }: Pick<ReadPackage, 'assets' | 'plan' | 'sources'>,
@@ -349,7 +358,10 @@ export class PolygonImportService {
     @Inject(TUNING) private readonly tuning: ImportTuning,
   ) {}
 
-  /** A sync another sync of the same package already applied ends at once; then pre-checks that cost nothing come first; the package (uploaded, or downloaded here from Polygon) is removed however the job ends. */
+  /**
+   * A sync that another one already applied ends at once. The package is
+   * removed however the job ends.
+   */
   async import(
     run: ImportRun,
     job: PolygonImportJob,
@@ -409,7 +421,11 @@ export class PolygonImportService {
     }
   }
 
-  /** An automatic sync never changes a problem under a running contest; checked before the download and again under the data lock, right before the write. It waits for the contest's end, `MAX_SYNC_DEFERRAL_MS` after it was queued at most, then fails. A sync someone started keeps its own rule. */
+  /**
+   * An automatic sync never changes a problem in a running contest. It is
+   * checked before the download and again under the data lock, and waits up to
+   * a week.
+   */
   private async assertNoRunningContest(
     job: PolygonImportJob,
     queuedAt: Date,
@@ -451,8 +467,9 @@ export class PolygonImportService {
   }
 
   /**
-   * Parse, render and compile everything that can fail without touching the database; then stage the data files, and under the data lock run the transaction and only after it committed give the files their final names and write init.yml.
-   * Before the commit a failure removes the images and staged files it saved; after it, Mongo is authoritative and nothing it references is removed.
+   * Does everything that can fail before the database write. Before the commit
+   * a failure removes saved files, but after it Mongo is the truth and they
+   * stay.
    */
   private async importPackage(
     packagePath: string,
@@ -497,7 +514,7 @@ export class PolygonImportService {
     }
   }
 
-  /** Everything that can fail before a file is staged: problem.xml, the test plan, statements (images are saved as found), the settings a sync keeps, and init.yml. */
+  /** Everything that can fail before a file is staged. */
   private async readPackage(
     pkg: PolygonPackage,
     job: PolygonImportJob,
@@ -546,7 +563,10 @@ export class PolygonImportService {
     };
   }
 
-  /** A sync's view of the problem: its settings with the checker, interactor and headers read from disk, and which of them the setter edited since the last import (by the link's record, else by the revisions). Null for other imports. */
+  /**
+   * A sync's view of the current settings and which the setter edited since the
+   * last import. Null for other imports.
+   */
   private async localSettingsOf(
     code: string,
     settings: TargetSettings | null | undefined,
@@ -635,8 +655,8 @@ export class PolygonImportService {
   }
 
   /**
-   * The data lock is taken before the transaction and held until the stamp, so no API data write lands between the commit and the files: one that holds the lock is waited for (`importDataLockSeconds`), and one still holding it fails the import before anything changed.
-   * The data steps run under the judge's writing marker, ending with the stamp; a failure after the commit comes back as `attention`.
+   * The data lock is held from before the transaction until the stamp, so no
+   * api data write lands between the commit and the files.
    */
   private async commitWithData(
     job: PolygonImportJob,
@@ -707,7 +727,11 @@ export class PolygonImportService {
     });
   }
 
-  /** A failure after the commit leaves the problem imported, so it is logged with its cause and comes back as `attention` (the job completes: an import that needs a repair, never "Import failed"). */
+  /**
+   * A failure after the commit leaves the problem imported, so it is logged
+   * with its cause and comes back as `attention` (the job completes: an import
+   * that needs a repair, never "Import failed").
+   */
   private async attentionOnFailure(
     code: string,
     work: () => Promise<void>,
@@ -727,7 +751,11 @@ export class PolygonImportService {
     }
   }
 
-  /** Measured under the data lock, after the files are in place. The import stands when measuring fails: the backfill and the next data write fix the number. */
+  /**
+   * Measured under the data lock, after the files are in place. The import
+   * stands when measuring fails: the backfill and the next data write fix the
+   * number.
+   */
   private async recordDataBytes(
     problemId: string,
     code: string,
@@ -744,7 +772,10 @@ export class PolygonImportService {
     }
   }
 
-  /** Files the written configuration no longer names are removed; a kept local checker or interactor is named, so it stays. */
+  /**
+   * Removes files that the new configuration does not name. A kept local
+   * checker or interactor is named, so it stays.
+   */
   private dataSteps(
     code: string,
     applied: AppliedImport,
@@ -839,7 +870,10 @@ export class PolygonImportService {
     }
   }
 
-  /** `solution` of the imported problem. An update that does not import the tutorial leaves the editorial alone, whatever else is ticked; any other import writes what the statements and the appended solution made (nothing, for a new problem without either). */
+  /**
+   * An update that does not import the tutorial leaves the editorial alone,
+   * whatever else is ticked.
+   */
   private editorialOf(
     tutorial: string,
     keepsCurrent: boolean,
@@ -848,7 +882,11 @@ export class PolygonImportService {
     return { solution: this.renderTutorial(tutorial) };
   }
 
-  /** The appended solution source is text `parseStatements` never saw, so the finished editorial gets the editor's limits and the sanitising `solution` style here. */
+  /**
+   * The appended solution source is text `parseStatements` never saw, so the
+   * finished editorial gets the editor's limits and the sanitising `solution`
+   * style here.
+   */
   private renderTutorial(markdown: string): ImportedProblem['solution'] {
     const content = markdown.trim();
     return content
@@ -859,7 +897,10 @@ export class PolygonImportService {
       : null;
   }
 
-  /** The package's checker and interactor are staged only where the problem takes them: a sync that keeps the local one leaves its file alone, whatever its name. A package header is staged when the stored data names it; the headers only a kept source names stay as they are. */
+  /**
+   * A sync that keeps the local checker or interactor leaves its file alone,
+   * even if the package has one with the same name.
+   */
   private async stageFiles(
     code: string,
     testsArchive: Readable,
@@ -891,7 +932,11 @@ export class PolygonImportService {
     return staged;
   }
 
-  /** The editor drops cached PDFs and queued render jobs (a failed one would keep answering 503) on a statement change; the worker does the same directly. */
+  /**
+   * The editor drops cached PDFs and queued render jobs (a failed one would
+   * keep answering 503) on a statement change; the worker does the same
+   * directly.
+   */
   private async dropPdfs(code: string): Promise<void> {
     await this.pdfCache.delete(code);
     await Promise.all(

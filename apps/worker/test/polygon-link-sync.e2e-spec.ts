@@ -97,7 +97,10 @@ describe('Polygon link, sync and auto-sync', () => {
   let requesterId: string, groupId: string, otherGroupId: string;
   let typeId: string, otherLanguageId: string;
 
-  /** A job as BullMQ hands it to the processor, recording the progress it reports and when it was delayed to; `timestamp` is when it was queued. */
+  /**
+   * A job as BullMQ hands it to the processor, recording the progress it
+   * reports and when it was delayed to; `timestamp` is when it was queued.
+   */
   const runJob = async (
     data: PolygonImportJob,
     attempts = { attemptsMade: 0, opts: { attempts: 1 } },
@@ -638,7 +641,8 @@ describe('Polygon link, sync and auto-sync', () => {
         zip: buildPolygonPackage(interactive),
       });
       expect((await runJob(linkJob('ic_legacy', 10))).error).toBeNull();
-      // What an import before the interactive checker wrote (its checker ignored), and the record a later sync took of it.
+      // What an import before the interactive checker wrote (its checker
+      // ignored), and the record a later sync took of it.
       const linkedNow = await problemOf('ic_legacy');
       const dataFiles = worker.module.get(ProblemDataFilesService);
       const hashOf = async (name: string) =>
@@ -777,7 +781,8 @@ describe('Polygon link, sync and auto-sync', () => {
         'testlib.h',
         'constraints.h',
       ]);
-      // The link recorded the checker with the header set written: it does not read as edited (it would be kept with the grader).
+      // The link recorded the checker with the header set written: it does not
+      // read as edited (it would be kept with the grader).
       const again = await sync(12);
       expect(again.result?.localEdits).toEqual({
         kept: ['grader'],

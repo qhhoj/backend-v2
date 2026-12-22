@@ -47,7 +47,10 @@ interface RequestOptions {
   timeoutMs: number;
 }
 
-/** The PCD VJudge API of the `externalJudge.*` settings (legacy `ExternalJudgeClient`). The token travels only in the Authorization header; redirects are refused, so it never reaches another host. */
+/**
+ * Client of the PCD VJudge API. The token travels only in the Authorization
+ * header, and redirects are refused, so it never reaches another host.
+ */
 @Injectable()
 export class ExternalJudgeClient {
   constructor(
@@ -84,7 +87,9 @@ export class ExternalJudgeClient {
     return remoteProblemPageOf(body, page);
   }
 
-  /** The problem's title and languages; with no languages of its own, its OJ's from `/ojs` (legacy verify). */
+  /**
+   * A problem with no languages of its own gets its OJ's languages from `/ojs`.
+   */
   async problem(oj: string, problemId: string): Promise<RemoteProblem> {
     const problem = remoteProblemOf(
       await this.request(
@@ -185,7 +190,10 @@ export class ExternalJudgeClient {
   }
 }
 
-/** One escaped path segment; `.` and `..` are refused, as `new URL` would resolve them to another API path (no problem or run has such an id). */
+/**
+ * One escaped path segment; `.` and `..` are refused, as `new URL` would
+ * resolve them to another API path (no problem or run has such an id).
+ */
 function segment(value: string): string {
   if (value === '.' || value === '..')
     throw new ExternalJudgeError('external_judge_not_found');

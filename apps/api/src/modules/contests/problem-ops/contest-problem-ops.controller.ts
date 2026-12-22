@@ -19,13 +19,12 @@ export class ContestProblemOpsController {
    * Rejudge a contest problem's submissions
    *
    * @remarks
-   * Contest editors with `judge.rejudge_submission` (403 `forbidden`
-   * otherwise). Rejudges the submissions sent to the problem inside this
-   * contest only; submissions a judge holds and pending final-submission rows
-   * are skipped, and locked ones unless `force` is set. More than 10 matches
-   * also need `judge.rejudge_submission_lot` (403 `forbidden`). With `dryRun`
-   * nothing changes and `count` and `allowed` report what would happen. Fails
-   * with 404 `not_found` when the problem is not in the contest.
+   * Requires `judge.rejudge_submission` and edit rights on the contest (403
+   * `forbidden`). Rejudges the problem's submissions in this contest only. Held
+   * and pending final submissions are skipped, and locked ones unless `force`
+   * is set. More than 10 matches also need `judge.rejudge_submission_lot`.
+   * `dryRun` only reports `count` and `allowed`. 404 `not_found` when the
+   * problem is not in the contest.
    */
   @Post('rejudge')
   @HttpCode(200)

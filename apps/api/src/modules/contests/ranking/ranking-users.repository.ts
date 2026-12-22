@@ -18,8 +18,8 @@ export class RankingUsersRepository {
   ) {}
 
   /**
-   * Username, rating and first organization's short name for boards of thousands of rows (two lean reads).
-   * Boards are cached for every viewer, so a school shows only when the organization is listed (`OrganizationAccess.canList` for anyone).
+   * Boards are cached for every viewer, so a school shows only when anyone may
+   * see that organization listed.
    */
   async rankingUsersOf(userIds: string[]): Promise<Map<string, RankingUser>> {
     const rows = await this.users

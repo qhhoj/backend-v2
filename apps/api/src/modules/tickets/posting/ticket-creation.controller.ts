@@ -21,13 +21,11 @@ export class TicketCreationController {
    * File a ticket about a problem
    *
    * @remarks
-   * Opens a ticket with a title and first message about a problem the caller
-   * can see (404 `not_found` otherwise). The assignees are the problem's
-   * authors, or the contest's authors when the caller is in a contest that
-   * includes the problem. Muted users are refused (403 `forbidden` with issue
-   * code `muted`). Limited to 5 tickets per 10 minutes (429 `rate_limited`).
-   * The new ticket is pushed on the ticket event stream, announced on Discord
-   * and sent to the assignees' inboxes.
+   * Signed-in callers who can see the problem (else 404 `not_found`). The
+   * assignees are the problem's authors, or the contest's authors when you are
+   * in a contest with the problem. Muted users get 403 `forbidden` (issue
+   * `muted`). Limited to 5 tickets per 10 minutes (429 `rate_limited`). The
+   * assignees are notified.
    */
   @Post('problems/:code/tickets')
   forProblem(

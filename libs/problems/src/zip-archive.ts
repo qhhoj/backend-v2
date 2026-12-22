@@ -10,7 +10,11 @@ import type { Entry, ZipFile } from 'yauzl';
 import { hasDotSegment } from './file-names';
 import { extraFieldProblem } from './zip-extra-fields';
 
-/** Largest archive taken in: a data zip or Polygon package uploaded, a package downloaded from Polygon or built for a problem, and the biggest single entry of one. */
+/**
+ * Largest archive taken in: a data zip or Polygon package uploaded, a package
+ * downloaded from Polygon or built for a problem, and the biggest single entry
+ * of one.
+ */
 export const ARCHIVE_MAX_BYTES = 512 * MIB;
 
 export const ZIP_LIMITS = {
@@ -44,7 +48,10 @@ interface ArchiveBounds {
 const MAX_SEGMENT_BYTES = 255;
 const MAX_NAME_BYTES = 1024;
 
-/** A problem in an uploaded archive; the message is shown to the uploader, the snake_case `code` is the stable key (documented in docs/decisions.md). */
+/**
+ * A problem in an uploaded archive. The uploader sees the message, and the
+ * snake_case `code` is the stable key.
+ */
 export class ZipError extends Error {
   constructor(
     message: string,
@@ -121,7 +128,10 @@ function violation(
   return undefined;
 }
 
-/** Files and folders seen so far; the judge cannot extract a file and a folder of the same name, and its Rust `zip` crate keeps one of two records with the same name, so it would count fewer records than the end record names. */
+/**
+ * The judge cannot extract a file and a folder of one name, and its `zip` crate
+ * keeps only one of two records with the same name.
+ */
 class ArchivePaths {
   private readonly files = new Set<string>();
   private readonly folders = new Set<string>();
@@ -194,7 +204,11 @@ async function endRecordsOf(zip: ZipFile, readAt: ReadAt): Promise<EndRecords> {
     : { endRecordStart };
 }
 
-/** yauzl counts the end record's total entries, the judge's Rust `zip` crate those on this disk: they must agree. yauzl reads the zip64 end record whenever its locator is there, the crate only when the end record's count or offset is 0xFFFF(FFFF): an end record that is not must agree with the zip64 one. */
+/**
+ * yauzl counts total entries and the judge's `zip` crate those on this disk,
+ * and they read the zip64 record on different terms. So both end records must
+ * agree.
+ */
 async function endRecordsAgree(
   { endRecordStart, zip64RecordStart }: EndRecords,
   readAt: ReadAt,
@@ -211,7 +225,11 @@ async function endRecordsAgree(
   );
 }
 
-/** The judge's Rust `zip` crate trusts the central directory offset, yauzl the entry count; a count that hides records would skip every check, so the records must end exactly where the end record (zip64 or not) starts, and both end records must say the same. */
+/**
+ * The `zip` crate trusts the directory offset and yauzl the entry count. A
+ * count that hides records would skip every check, so the records must end
+ * where the end record starts.
+ */
 async function assertCentralDirectoryIsConsistent(
   zip: ZipFile,
   readAt: ReadAt,
@@ -236,7 +254,10 @@ interface Collected {
   centralDirectoryStart: number;
 }
 
-/** Walks the central directory once (lazy entries) and applies every bound. Every record counts, directories included. */
+/**
+ * Walks the central directory once (lazy entries) and applies every bound.
+ * Every record counts, directories included.
+ */
 function collectEntries(zip: ZipFile): Promise<Collected> {
   return new Promise((resolve, reject) => {
     const entries = new Map<string, Entry>();
@@ -293,7 +314,10 @@ const LOCAL_HEADER_SIGNATURE = 0x04034b50;
 const LOCAL_NAME_LENGTH_AT = 26;
 const LOCAL_EXTRA_LENGTH_AT = 28;
 
-/** The crate reads every record's local header at open and refuses data that starts after the central directory; yauzl reads a local header only when an entry is read. Each record's local header and data must end before the central directory. */
+/**
+ * The crate reads every local header at open, but yauzl only when it reads an
+ * entry. So each header and its data must end before the central directory.
+ */
 async function assertLocalHeadersFit(
   { spans, centralDirectoryStart }: Collected,
   readAt: ReadAt,
@@ -333,7 +357,11 @@ const openZipFile = (
     ),
   );
 
-/** Counts the bytes that actually come out and aborts past the declared size, verifies the CRC-32, and turns any failure of the source (zlib, yauzl) into a `ZipError`. */
+/**
+ * Counts the bytes that actually come out and aborts past the declared size,
+ * verifies the CRC-32, and turns any failure of the source (zlib, yauzl) into a
+ * `ZipError`.
+ */
 function exactly(entry: Entry): Transform {
   const name = shown(entry.fileName);
   let seen = 0;
@@ -373,7 +401,10 @@ function exactly(entry: Entry): Transform {
   });
 }
 
-/** Every byte offset in an archive comes from the (untrusted) archive, so a single reader validates them all: yauzl's own fd reader throws a RangeError from inside a callback for offsets past 2^53, which leaves the open hanging and the descriptor leaked. */
+/**
+ * Offsets come from the untrusted archive. yauzl's own reader throws inside a
+ * callback past 2^53, which hangs the open and leaks the descriptor.
+ */
 class FileHandleReader extends yauzl.RandomAccessReader {
   private closing?: Promise<void>;
   private markClosed!: () => void;
@@ -446,7 +477,10 @@ class FileHandleReader extends yauzl.RandomAccessReader {
 
 /** Read-only view of a zip with every bound of `ZIP_LIMITS` enforced; file entries only. */
 export class ZipArchive {
-  /** `closed` settles once the file under `zip` is closed; yauzl closes it when the archive and every stream from it have let go. */
+  /**
+   * `closed` settles once the file under `zip` is closed; yauzl closes it when
+   * the archive and every stream from it have let go.
+   */
   private constructor(
     private readonly zip: ZipFile,
     private readonly entries: Map<string, Entry>,
@@ -514,7 +548,11 @@ export class ZipArchive {
     return this.entry(name).uncompressedSize;
   }
 
-  /** The stream errors with a `ZipError` as soon as more bytes than declared are inflated, or when fewer arrive or the data is corrupt. The caller must consume or destroy it: an abandoned stream keeps the file open. */
+  /**
+   * Errors with `ZipError` if the bytes differ from the declared size or are
+   * corrupt. The caller must consume or destroy the stream, or the file stays
+   * open.
+   */
   async stream(name: string): Promise<Readable> {
     const entry = this.entry(name);
     if (entry.uncompressedSize > ZIP_LIMITS.maxEntryBytes)
@@ -550,7 +588,11 @@ export class ZipArchive {
     return Buffer.concat(chunks);
   }
 
-  /** Reads every file entry through to its end, so a size or CRC-32 that does not match fails here (with the stream's `ZipError`), as it would when the judge extracts the archive. */
+  /**
+   * Reads every file entry through to its end, so a size or CRC-32 that does
+   * not match fails here (with the stream's `ZipError`), as it would when the
+   * judge extracts the archive.
+   */
   async verifyAll(): Promise<void> {
     for (const entry of this.entries.values()) {
       const stream = await this.checkedStream(entry);
@@ -558,7 +600,11 @@ export class ZipArchive {
     }
   }
 
-  /** Resolves once the file is closed, so a caller that awaits it holds no descriptor afterwards. Open streams keep it open until they end or are destroyed. */
+  /**
+   * Resolves once the file is closed, so a caller that awaits it holds no
+   * descriptor afterwards. Open streams keep it open until they end or are
+   * destroyed.
+   */
   close(): Promise<void> {
     this.zip.close();
     return this.closed;
@@ -575,7 +621,10 @@ export class ZipArchive {
   }
 }
 
-/** The files a case may name: an entry with a dot-leading part is accepted in the archive but left out, since the judge cannot open it. */
+/**
+ * The files a case may name: an entry with a dot-leading part is accepted in
+ * the archive but left out, since the judge cannot open it.
+ */
 export async function listZipEntries(path: string): Promise<string[]> {
   const zip = await ZipArchive.open(path);
   try {
@@ -585,7 +634,10 @@ export async function listZipEntries(path: string): Promise<string[]> {
   }
 }
 
-/** What an upload accepts: every entry listed and read (sizes and CRC-32 checked, as the judge's extraction does), and the files a case may name. */
+/**
+ * What an upload accepts: every entry listed and read (sizes and CRC-32
+ * checked, as the judge's extraction does), and the files a case may name.
+ */
 export async function checkUploadedZip(path: string): Promise<string[]> {
   const zip = await ZipArchive.open(path);
   try {

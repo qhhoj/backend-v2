@@ -9,7 +9,10 @@ export function refusal(
   return issueError(code, status, { field: 'problem', code, message });
 }
 
-/** Runs `action`; an `AppError` raised without issues (policy 403/404, rate limit 429) leaves with one, keeping status and headers. */
+/**
+ * Runs `action`; an `AppError` raised without issues (policy 403/404, rate
+ * limit 429) leaves with one, keeping status and headers.
+ */
 export async function withIssues<T>(action: () => Promise<T>): Promise<T> {
   try {
     return await action();

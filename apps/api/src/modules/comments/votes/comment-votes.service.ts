@@ -6,7 +6,10 @@ import type { VoteResponse } from '../../contributions/dto/vote.response';
 import { VotesService } from '../../contributions/votes.service';
 import { CommentsService } from '../core/comments.service';
 
-/** Legacy `vote_comment`, changeable and withdrawable; never hidden or deleted comments or unreadable pages (legacy checked neither page). */
+/**
+ * A vote is allowed only on a comment the voter can see that is not hidden or
+ * deleted.
+ */
 @Injectable()
 export class CommentVotesService {
   constructor(

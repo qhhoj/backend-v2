@@ -9,7 +9,7 @@ export type OrganizationRequestState =
   (typeof ORGANIZATION_REQUEST_STATES)[number];
 export const REQUEST_REASON_MAX_LENGTH = 4096;
 
-/** Legacy `OrganizationRequest` plus who decided it and when. */
+/** A request to join an organization, with who decided it and when. */
 @Schema({ ...baseSchemaOptions, collection: 'organizationRequests' })
 export class OrganizationRequest {
   @IdProp() _id!: string;
@@ -17,7 +17,7 @@ export class OrganizationRequest {
   @Prop({ type: UUID, required: true }) user!: string;
   @Prop({ type: String, enum: ORGANIZATION_REQUEST_STATES, default: 'P' })
   state!: OrganizationRequestState;
-  /** Optional since 2026-10-18: empty when the requester gave none. */
+  /** Empty when the requester gave no reason. */
   @Prop({ type: String, default: '', maxlength: REQUEST_REASON_MAX_LENGTH })
   reason!: string;
   @Prop({ type: UUID, default: null }) decidedBy!: string | null;

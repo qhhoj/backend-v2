@@ -1,6 +1,5 @@
-/** Legacy `VNOJ_BLOG_MIN_PROBLEM_COUNT`. */
+/** Solved problems a user needs before writing a personal post. */
 export const BLOG_MIN_PROBLEM_COUNT = 10;
-/** Legacy `PostListBase.paginate_by`. */
 export const BLOG_PAGE_SIZE = 10;
 export const BLOG_TITLE_MAX_LENGTH = 100;
 
@@ -10,12 +9,15 @@ export interface PostWriter {
   mute: boolean;
 }
 
-/** Legacy `BlogPostCreate.dispatch` (superusers bypass the count, staff do not); muted writers are refused (new: muting silences public text). Organization posts use the admin rule instead. */
+/**
+ * A muted user cannot write, because muting silences public text. Superusers
+ * skip the solve count, staff do not. Organization posts follow the admin rule
+ * instead.
+ */
 export const canWritePersonalPost = (writer: PostWriter): boolean =>
   !writer.mute &&
   (writer.isSuperuser || writer.problemCount >= BLOG_MIN_PROBLEM_COUNT);
 
-/** Legacy `remove_accents(username.lower())`, made URL-safe. */
 export const postSlug = (source: string): string =>
   source
     .normalize('NFKD')

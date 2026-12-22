@@ -17,7 +17,10 @@ interface Tracked {
   timedOut: boolean;
 }
 
-/** A socket that closed without any session authenticating on it: a TLS or HTTP/2 handshake that failed or never finished, a refused key, or a probe. */
+/**
+ * A socket that closed without any session authenticating on it: a TLS or
+ * HTTP/2 handshake that failed or never finished, a refused key, or a probe.
+ */
 export interface UnauthenticatedClose {
   address: string;
   aliveMs: number;
@@ -27,7 +30,10 @@ export interface UnauthenticatedClose {
 
 export interface GuardLimits {
   maxUnauthenticatedPerAddress: number;
-  /** A socket with no open authenticated session is destroyed after this (at accept, and again when its last session ends). */
+  /**
+   * A socket with no open authenticated session is destroyed after this (at
+   * accept, and again when its last session ends).
+   */
   deadlineMs: number;
   /** A retired socket is destroyed after this, so the statuses of its ended sessions reach the judge first. */
   flushMs: number;
@@ -42,7 +48,9 @@ export const peerOfCall = (peer: string): string =>
   peer.replace(/^\[(.*)\]:(\d+)$/, '$1:$2');
 
 /**
- * The connection caps of decision 87 for sockets handed to grpc-js. A socket with no open authenticated session counts as unauthenticated (at most `maxUnauthenticatedPerAddress` per address) and is destroyed `deadlineMs` after it got there: at accept (a TLS or HTTP/2 handshake that never finishes included) and when its last session ends. A judge keeps one socket: the others are retired when it authenticates elsewhere, and all of them when it is revoked.
+ * Limits unauthenticated sockets per address and destroys them after
+ * `deadlineMs`, so a stalled handshake cannot hold one. A judge keeps one
+ * socket.
  */
 export class ConnectionGuard {
   private readonly sockets = new Map<string, Tracked>();
@@ -82,7 +90,11 @@ export class ConnectionGuard {
     return true;
   }
 
-  /** A session of `judge` passed the key check on this socket: the deadline is off, a retired socket is kept (the new key is valid), and the judge's other sockets without a session are retired. */
+  /**
+   * A session of `judge` passed the key check on this socket: the deadline is
+   * off, a retired socket is kept (the new key is valid), and the judge's other
+   * sockets without a session are retired.
+   */
   sessionOpened(peer: string, judge: string): void {
     const tracked = this.sockets.get(peer);
     if (!tracked) return;
@@ -95,7 +107,11 @@ export class ConnectionGuard {
       if (other !== tracked && other.open.size === 0) this.retire(other);
   }
 
-  /** A session on this socket ended: with none left, the socket is retired when a newer socket serves its judge, else it gets `deadlineMs` to open another one. */
+  /**
+   * A session on this socket ended: with none left, the socket is retired when
+   * a newer socket serves its judge, else it gets `deadlineMs` to open another
+   * one.
+   */
   sessionClosed(peer: string, judge: string): void {
     const tracked = this.sockets.get(peer);
     const count = tracked?.open.get(judge);
@@ -108,7 +124,10 @@ export class ConnectionGuard {
     else this.armDeadline(tracked);
   }
 
-  /** Blocked, key rotated or force-disconnected: every socket of the judge is retired, unless another judge has a session open on it. */
+  /**
+   * Blocked, key rotated or force-disconnected: every socket of the judge is
+   * retired, unless another judge has a session open on it.
+   */
   closeJudge(judge: string): void {
     for (const tracked of this.socketsOf(judge))
       if ([...tracked.open.keys()].every((name) => name === judge))

@@ -5,7 +5,7 @@ import type { VoteResponse } from '../../contributions/dto/vote.response';
 import { VotesService } from '../../contributions/votes.service';
 import { BlogVisibilityService } from '../core/blog-visibility.service';
 
-/** Legacy `vote_blog`, only on posts the voter can see (legacy checked nothing). */
+/** Votes count only on posts that the voter can see. */
 @Injectable()
 export class BlogVotesService {
   constructor(

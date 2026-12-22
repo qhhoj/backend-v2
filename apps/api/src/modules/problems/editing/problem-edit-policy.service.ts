@@ -30,11 +30,14 @@ const GATED_FIELDS: ReadonlyArray<[keyof CreateProblemDto, Permission]> = [
   ['isManuallyManaged', 'judge.change_manually_managed'],
   ['isFullMarkup', 'judge.problem_full_markup'],
 ];
-/** On an organization-private problem `isPublic` only reaches the organization's members: its organization problem creators may set it (legacy organization form). */
+/**
+ * On an organization-private problem, `isPublic` reaches only members, so the
+ * organization's problem creators may set it.
+ */
 export const MEMBERS_ONLY_VISIBILITY: ReadonlyArray<keyof CreateProblemDto> = [
   'isPublic',
 ];
-/** Django-admin-only in legacy. */
+/** Changing these needs `judge.edit_all_problem`, unless the gate is waived. */
 const STAFF_FIELDS: ReadonlyArray<keyof CreateProblemDto> = [
   'authors',
   'curators',
@@ -66,7 +69,11 @@ const CREATE_BASELINE: Partial<Record<keyof CreateProblemDto, unknown>> = {
   allowViewFeedback: false,
 };
 
-/** Issue code of a 403 on `isOrganizationPrivate`: the edit makes a public problem visible to everyone (it leaves organization privacy), which needs `judge.change_public_visibility`. */
+/**
+ * Issue code of a 403 on `isOrganizationPrivate`: the edit makes a public
+ * problem visible to everyone (it leaves organization privacy), which needs
+ * `judge.change_public_visibility`.
+ */
 export const SITE_PUBLISH_RIGHTS_ISSUE = 'site_publish_rights';
 
 /** The flags `ProblemAccess.isSitePublic` reads, from a stored or default problem. */
@@ -75,7 +82,10 @@ const visibilityOf = (problem: Record<string, unknown>) => ({
   isOrganizationPrivate: problem.isOrganizationPrivate === true,
 });
 
-/** Whatever field flips it (a members-only publish, then leaving organization privacy), a problem turning visible to everyone needs `judge.change_public_visibility`, as a site create does; `judge.edit_all_problem` holders included. */
+/**
+ * Making a problem visible to everyone needs `judge.change_public_visibility`,
+ * whatever field does it, even for `judge.edit_all_problem` holders.
+ */
 function assertSitePublishGate(
   principal: Principal,
   baseline: Record<string, unknown>,
@@ -132,7 +142,10 @@ export class ProblemEditPolicyService {
     return problem;
   }
 
-  /** On an organization create the server sets the organization fields, so they are part of the baseline and open no gate; its administrators may be named as authors and curators (`organizationPeopleWaiver`). */
+  /**
+   * On an organization create the server sets the organization fields, so they
+   * open no gate.
+   */
   assertCreateGates(
     principal: Principal,
     dto: CreateProblemDto,
@@ -155,7 +168,11 @@ export class ProblemEditPolicyService {
     this.assertFieldGates(principal, dto, fields, { baseline, waived });
   }
 
-  /** A gate fires only when the request changes the value (compared with the stored document, or the defaults on create); `waived` gates (permission or staff) are skipped. */
+  /**
+   * A gate fires only when the request changes the value (compared with the
+   * stored document, or the defaults on create); `waived` gates (permission or
+   * staff) are skipped.
+   */
   assertFieldGates(
     principal: Principal,
     dto: UpdateProblemDto,

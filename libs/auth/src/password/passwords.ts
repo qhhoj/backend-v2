@@ -8,7 +8,10 @@ import {
 } from './password-hasher';
 
 export interface PasswordTuning {
-  /** The cost of a new hash and the floor below which a login rehashes; specs lower it so logins skip the 870k rounds. */
+  /**
+   * The cost of a new hash and the floor below which a login rehashes; specs
+   * lower it so logins skip the 870k rounds.
+   */
   passwordIterations: number;
 }
 export const PASSWORD_TUNING: PasswordTuning = {

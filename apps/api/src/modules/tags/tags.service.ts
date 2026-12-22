@@ -28,7 +28,7 @@ import { TagProblemsRepository } from './tag-problems.repository';
 import type { TagProblemDocument } from './tag-problems.repository';
 import { TagsQuerier } from './tags.querier';
 
-/** Legacy VNOJ_TAG_PROBLEM_MIN_RATING. */
+/** A user with at least this rating may tag problems. */
 export const TAG_MIN_RATING = 1900;
 const byCode = (left: { code: string }, right: { code: string }) =>
   left.code.localeCompare(right.code);
@@ -87,7 +87,9 @@ export class TagsService {
     return this.response(await this.existing(code));
   }
 
-  /** Legacy `TagProblemCreate` without the judge API call: code and judge come from the url presets, the name from the client. */
+  /**
+   * The code and judge come from the URL presets, and the name from the client.
+   */
   async create(
     auth: AuthContext,
     dto: CreateTagProblemDto,
@@ -132,7 +134,10 @@ export class TagsService {
     return new AppError('conflict', 409, `Tag problem ${code} already exists`);
   }
 
-  /** Adds the tags that are not on the problem yet (legacy ignores duplicates) and records who added what. */
+  /**
+   * Adds only the tags that the problem does not have yet and records who added
+   * them.
+   */
   async assign(
     auth: AuthContext,
     code: string,
@@ -180,7 +185,6 @@ export class TagsService {
     return this.detail(problem.code);
   }
 
-  /** Legacy `Profile.can_tag_problems`: opted in, and either the permission or a rating of at least 1900. */
   assertCanTag(auth: AuthContext): void {
     const allowed =
       auth.user.allowTagging &&

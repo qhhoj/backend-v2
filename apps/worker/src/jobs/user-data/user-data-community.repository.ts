@@ -44,7 +44,10 @@ export class UserDataCommunityRepository {
     private readonly tagProblems: Model<TagProblem>,
   ) {}
 
-  /** Every own comment, hidden ones too (legacy), oldest first; page ids become the keys the site routes by. `hidden: {$in}` lets `{author, hidden, _id}` serve the `_id` sort. */
+  /**
+   * Includes hidden comments. `hidden: {$in}` lets the `{author, hidden, _id}`
+   * index serve the sort.
+   */
   async commentsOf(userId: string, limit: number): Promise<UserDataComment[]> {
     const rows = await this.comments
       .find(
@@ -101,7 +104,11 @@ export class UserDataCommunityRepository {
     });
   }
 
-  /** Every post the user authored or co-authored, oldest first (sorted here: the `authors` index cannot serve an `_id` sort, so the read stays bounded by the user's posts). */
+  /**
+   * Every post the user authored or co-authored, oldest first (sorted here: the
+   * `authors` index cannot serve an `_id` sort, so the read stays bounded by
+   * the user's posts).
+   */
   async postsOf(userId: string, limit: number): Promise<UserDataPost[]> {
     const rows = await this.posts
       .find(

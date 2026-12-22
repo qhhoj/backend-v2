@@ -19,7 +19,10 @@ import {
 import { OFFICIAL_RANKING_LIMITS } from '@libs/contests';
 import { OfficialRankingService } from './official-ranking.service';
 
-/** JSON escaping can inflate a 1 MiB CSV; the DTO still refuses a longer `csv`, with a 400 rather than Fastify's 413. */
+/**
+ * JSON escaping can inflate a 1 MiB CSV; the DTO still refuses a longer `csv`,
+ * with a 400 rather than Fastify's 413.
+ */
 const BODY_LIMIT_BYTES = 4 * OFFICIAL_RANKING_LIMITS.bytes;
 
 @ApiTags('Contest editing')

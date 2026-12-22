@@ -7,7 +7,11 @@ const models = MongooseModule.forFeature(SCHEMAS);
 
 @Module({})
 export class DatabaseModule {
-  /** The connection and every model, for the whole process. `config` is the token of the process config (`ENV` of `@libs/common`, which imports this lib), whose `mongoUrl` the connection opens. */
+  /**
+   * The connection and every model, for the whole process. `config` is the
+   * token of the process config (`ENV` of `@libs/common`, which imports this
+   * lib), whose `mongoUrl` the connection opens.
+   */
   static forRoot(config: symbol): DynamicModule {
     return {
       module: DatabaseModule,

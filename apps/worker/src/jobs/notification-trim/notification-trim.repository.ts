@@ -3,7 +3,10 @@ import { InjectModel } from '@nestjs/mongoose';
 import { Notification, uuidStr } from '@libs/database';
 import type { Model, PipelineStage } from 'mongoose';
 
-/** The index the over-cap scan reads whole: `{user, lastActivityAt, _id}` covers the group, so no document is fetched. */
+/**
+ * The index the over-cap scan reads whole: `{user, lastActivityAt, _id}` covers
+ * the group, so no document is fetched.
+ */
 export const OVER_CAP_SCAN_INDEX = { user: 1, lastActivityAt: -1, _id: -1 };
 
 /** Users holding more than `cap` rows. */

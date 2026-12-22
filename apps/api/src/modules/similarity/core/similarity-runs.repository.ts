@@ -26,7 +26,11 @@ export interface NewSimilarityRun {
 }
 
 const ABANDONED: SimilarityError = 'abandoned';
-/** A run still queued this long is abandoned: its job was most likely lost. A run merely waiting behind a very long backlog is released too (accepted: rare under the start limit). */
+/**
+ * A run still queued this long is abandoned: its job was most likely lost. A
+ * run merely waiting behind a very long backlog is released too (accepted: rare
+ * under the start limit).
+ */
 const QUEUED_STALE_AFTER_MS = 3 * HOUR_MS;
 /** A running run past the worker's deadline plus this margin is abandoned: the worker would have failed it by now. */
 const RUNNING_STALE_MARGIN_MS = 10 * MINUTE_MS;
@@ -79,7 +83,10 @@ export class SimilarityRunsRepository {
     }
   }
 
-  /** Frees the scope of an active run whose job is gone (lost job, crash): queued past `QUEUED_STALE_AFTER_MS`, or running past `RUNNING_STALE_AFTER_MS`. A released run's job then finds nothing to claim or finish. */
+  /**
+   * Fails a queued or running run that is past its stale age, which frees the
+   * scope after a lost job or a crash.
+   */
   async releaseStale(scopeKey: string, now = new Date()): Promise<void> {
     const before = (ageMs: number) => new Date(now.getTime() - ageMs);
     await this.runs
@@ -141,7 +148,11 @@ export class SimilarityRunsRepository {
     return isUuid(id) ? this.runs.findById(id).exec() : Promise.resolve(null);
   }
 
-  /** Problem id to code, for the given ids that still exist. Deliberately S: runs and pairs of a deleted problem are kept, and their rows keep naming it. */
+  /**
+   * Problem id to code, for the given ids that still exist. Deliberately S:
+   * runs and pairs of a deleted problem are kept, and their rows keep naming
+   * it.
+   */
   async problemCodes(ids: string[]): Promise<Map<string, string>> {
     if (!ids.length) return new Map();
     const rows = await this.problems

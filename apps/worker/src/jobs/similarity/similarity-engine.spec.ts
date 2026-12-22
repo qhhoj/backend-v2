@@ -254,7 +254,8 @@ describe('SimilarityEngine', () => {
       let stderr = '';
       child.stderr?.on('data', (chunk) => (stderr += String(chunk)));
       const exited = once(child, 'exit');
-      // Stdin left open and no config sent: the child can only learn of the worker's death from the closed channel, however late it starts.
+      // Stdin left open and no config sent: the child can only learn of the
+      // worker's death from the closed channel, however late it starts.
       child.disconnect();
       const exitCode = (await exited)[0] as number | null;
       expect(exitCode).toBe(1);

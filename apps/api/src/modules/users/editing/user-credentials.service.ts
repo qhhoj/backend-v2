@@ -31,7 +31,7 @@ interface AuditEntry {
   changes?: Changes;
 }
 
-/** Staff credential actions on another user (legacy Django `auth.User` admin). Audit rows never hold a password or a hash. */
+/** Audit rows never hold a password or a hash. */
 @Injectable()
 export class UserCredentialsService {
   constructor(
@@ -86,7 +86,10 @@ export class UserCredentialsService {
     await this.sessions.destroyAllForUser(user._id);
   }
 
-  /** Mails the user a reset link (the public reset flow's per-e-mail budget applies); the account must be active and have an address. */
+  /**
+   * Mails the user a reset link (the public reset flow's per-e-mail budget
+   * applies); the account must be active and have an address.
+   */
   async sendResetLink(auth: AuthContext, username: string): Promise<void> {
     const user = await changeableTarget(
       this.users,
@@ -113,7 +116,10 @@ export class UserCredentialsService {
     });
   }
 
-  /** Recovery when a provider identity no longer belongs to the user: no provider signs in to the account any more. Open sessions end. */
+  /**
+   * For a provider account that no longer belongs to the user. Removes all
+   * social links and ends open sessions.
+   */
   async removeSocialLinks(auth: AuthContext, username: string): Promise<void> {
     const user = await changeableTarget(
       this.users,
@@ -147,7 +153,10 @@ export class UserCredentialsService {
       throw new ValidationFailedError('Password rejected', issues);
   }
 
-  /** A credential change spends the admin's hourly budget (never given back), then needs their own password (shared `password-confirm` failure budget). */
+  /**
+   * A credential change spends the admin's hourly budget (never given back),
+   * then needs their own password (shared `password-confirm` failure budget).
+   */
   async confirmAdmin(
     auth: AuthContext,
     currentPassword: string,

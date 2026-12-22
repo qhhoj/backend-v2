@@ -13,7 +13,10 @@ import type { Model } from 'mongoose';
 import { MigrationsModule } from '../src/migrations/migrations.module';
 import { workerTuning } from '../src/worker-tuning';
 
-/** The module `worker migrate` boots, on a database, a Redis db and data roots of its own; `override` replaces a provider. */
+/**
+ * The module `worker migrate` boots, on a database, a Redis db and data roots
+ * of its own; `override` replaces a provider.
+ */
 export async function setupMigrationsTest(override?: {
   provide: unknown;
   useValue: unknown;

@@ -32,7 +32,10 @@ export interface ProblemProperties {
 }
 export type TexToMarkdown = (tex: string) => Promise<string>;
 export type ImageSaver = (bytes: Buffer, name: string) => Promise<string>;
-/** Re-hosted image bytes per import, all statements and the tutorial together: each image is capped, but a compressed package can hold thousands of them, and they are saved outside the problem's storage meter. */
+/**
+ * Cap on image bytes per import. A compressed package can hold thousands of
+ * images, and they are saved outside the storage meter.
+ */
 const IMPORT_IMAGES_MAX_BYTES = 64 * 1024 * 1024;
 
 /** `saveImage` that fails the import once the bytes it saved would pass `maxBytes`. */
@@ -74,7 +77,7 @@ const MAX_NAME_LENGTH = 100;
 const fence = (text: string, language = '') =>
   `\`\`\`${language}\n${text}\n\`\`\`\n`;
 
-/** Legacy `parse_problem_properties`: English headings whatever the statement language. */
+/** Headings are in English whatever the statement language. */
 export async function buildDescription(
   properties: ProblemProperties,
   texToMarkdown: TexToMarkdown,
@@ -106,7 +109,10 @@ export async function buildDescription(
   return parts.join('');
 }
 
-/** Every pattern is bounded: an unterminated `![image](` or `<img` rescans at most 500 or 1000 characters from each start. */
+/**
+ * Every pattern is bounded: an unterminated `![image](` or `<img` rescans at
+ * most 500 or 1000 characters from each start.
+ */
 const MARKDOWN_IMAGE = /!\[image\]\(([^)\n]{1,500})\)/g;
 const IMG_TAG = /<\s*img[^>]{0,1000}>/gi;
 const IMG_SRC = /(\ssrc\s*=\s*)(["'])([^"'\n]*)\2/i;
@@ -115,11 +121,17 @@ const IMG_TAG_START = /<\s*img\b/gi;
 const SRC_ATTRIBUTE = /\ssrc\s*=/gi;
 const countOf = (pattern: RegExp, text: string) =>
   [...text.matchAll(pattern)].length;
-/** The one `src` of an `<img>` tag, or null when the tag has none, several, or one this parser does not understand (unquoted, mixed quotes). */
+/**
+ * The one `src` of an `<img>` tag, or null when the tag has none, several, or
+ * one this parser does not understand (unquoted, mixed quotes).
+ */
 const srcMatch = (tag: string) =>
   countOf(SRC_ATTRIBUTE, tag) === 1 ? IMG_SRC.exec(tag) : null;
 
-/** Image bytes a visitor's browser will get: type from the bytes, SVG sanitized. The extension of `name` follows the sniffed type. */
+/**
+ * Image bytes a visitor's browser will get: type from the bytes, SVG sanitized.
+ * The extension of `name` follows the sniffed type.
+ */
 function prepareImage(
   bytes: Buffer,
   name: string,
@@ -142,7 +154,10 @@ function prepareImage(
   };
 }
 
-/** Legacy `process_images`: each referenced image must exist in the package inside the statement's own folder; it is sniffed, sanitized and re-hosted, and identical bytes share one url. `folder` must be an already resolved package path. */
+/**
+ * Each image must be inside the statement's folder. It is sniffed, sanitized
+ * and re-hosted. `folder` must already be a resolved package path.
+ */
 export async function rehostImages(
   text: string,
   folder: string,
@@ -200,7 +215,11 @@ export async function rehostImages(
     );
 }
 
-/** The editor's statement path: length, disallowed characters and the render budgets (`RenderLimitError`), each failure an import error naming `label`; returns the HTML the editor would store. */
+/**
+ * The editor's statement path: length, disallowed characters and the render
+ * budgets (`RenderLimitError`), each failure an import error naming `label`;
+ * returns the HTML the editor would store.
+ */
 export function renderStatement(
   text: string,
   style: RenderStyle,
@@ -270,7 +289,10 @@ function parseProperties(json: string, path: string): ProblemProperties {
   return value as unknown as ProblemProperties;
 }
 
-/** What `parseStatements` needs besides problem.xml: the package, the job's choices, and the two side-effecting converters. */
+/**
+ * What `parseStatements` needs besides problem.xml: the package, the job's
+ * choices, and the two side-effecting converters.
+ */
 export interface StatementContext {
   pkg: PolygonPackage;
   job: PolygonImportJob;
@@ -313,7 +335,10 @@ async function readStatementSource(
   };
 }
 
-/** Every TeX statement of problem.xml with its properties, one per language. Each statement is fully checked before the next is read. */
+/**
+ * Every TeX statement of problem.xml with its properties, one per language.
+ * Each statement is fully checked before the next is read.
+ */
 async function readStatementSources(
   root: XmlElement,
   pkg: PolygonPackage,
@@ -336,7 +361,10 @@ async function readStatementSources(
   return sources;
 }
 
-/** A single statement is the main one; with several, the job names it. Checked before anything is rendered, so a bad choice saves no image. */
+/**
+ * A single statement is the main one; with several, the job names it. Checked
+ * before anything is rendered, so a bad choice saves no image.
+ */
 function pickMainLanguage(
   sources: StatementSource[],
   options: ImportOptions,
@@ -412,7 +440,10 @@ function toTranslation(
   return { language: siteLanguage, name: source.name, ...rendered };
 }
 
-/** The one tutorial, or the job's choice among several, as markdown with its images saved; '' when no statement has one. */
+/**
+ * The one tutorial, or the job's choice among several, as markdown with its
+ * images saved; '' when no statement has one.
+ */
 async function pickAndSaveTutorial(
   sources: StatementSource[],
   options: ImportOptions,
@@ -442,7 +473,10 @@ async function pickAndSaveTutorial(
   );
 }
 
-/** Legacy `parse_statements` in its non-interactive form: every choice comes from the job. The result passes the editor's statement limits. */
+/**
+ * Every choice comes from the job. The result respects the editor's statement
+ * limits.
+ */
 export async function parseStatements(
   root: XmlElement,
   context: StatementContext,
@@ -450,7 +484,8 @@ export async function parseStatements(
   const options = importOptionsOf(context.job);
   const sources = await readStatementSources(root, context.pkg);
   const mainLanguage = pickMainLanguage(sources, options);
-  // Imported text is never trusted HTML, full-markup problem or not: TeX math holding `$` splits a formula and leaves raw HTML outside it.
+  // Imported text is never trusted HTML, full-markup problem or not: TeX math
+  // holding `$` splits a formula and leaves raw HTML outside it.
   const style: RenderStyle = 'problem';
   context = {
     ...context,
@@ -481,7 +516,9 @@ export async function parseStatements(
   return imported;
 }
 
-/** Legacy `parse_solutions`: the main solution's source, with the Polygon source type for the fence. */
+/**
+ * The main solution's source and its Polygon source type, for the code fence.
+ */
 export async function mainSolution(
   root: XmlElement,
   pkg: PolygonPackage,

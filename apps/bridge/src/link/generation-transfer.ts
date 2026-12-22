@@ -50,7 +50,10 @@ const NOT_HELD = () =>
     'not a generation of this session',
   );
 
-/** The result file being written to GridFS: counts bytes against the plan's cap and never holds more than one chunk in memory. */
+/**
+ * Counts bytes against the plan's cap and never holds more than one chunk in
+ * memory.
+ */
 class ResultUpload {
   bytes = 0;
   private failure: Error | null = null;
@@ -97,7 +100,11 @@ class ResultUpload {
   }
 }
 
-/** FetchGenerationBundle and UploadGeneratedTests: files move between GridFS and the judge only for a generation the calling judge's live session holds, and never through memory beyond one chunk. */
+/**
+ * FetchGenerationBundle and UploadGeneratedTests: files move between GridFS and
+ * the judge only for a generation the calling judge's live session holds, and
+ * never through memory beyond one chunk.
+ */
 @Injectable()
 export class GenerationTransfer {
   private readonly logger = new Logger(GenerationTransfer.name);
@@ -147,7 +154,10 @@ export class GenerationTransfer {
     }
   }
 
-  /** The first message names the generation and session: authorises, takes the one-upload lock and opens the GridFS file. */
+  /**
+   * The first message names the generation and session: authorises, takes the
+   * one-upload lock and opens the GridFS file.
+   */
   private async begin(
     first: UploadChunk,
     holder: GenerationHolder | undefined,

@@ -46,7 +46,10 @@ export class SettingsAdminService {
     return this.view(known, (await this.settings.rows()).get(known));
   }
 
-  /** Writes the revision's `before` back through `update`, so the restore is a new revision; sealed parts are never restored. */
+  /**
+   * Writes the revision's `before` back through `update`, so the restore is a
+   * new revision; sealed parts are never restored.
+   */
   async restore(
     key: string,
     revisionId: string,

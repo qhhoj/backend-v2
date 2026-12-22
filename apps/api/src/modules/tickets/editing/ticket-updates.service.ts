@@ -30,10 +30,8 @@ interface UpdateAftermath {
 }
 
 /**
- * Legacy `TicketStatusChangeView` and `TicketNotesEditView` as one PATCH.
- * Every permission and every username is checked before the single `updateOne`, so a refused request writes nothing.
- * The state change and its timeline entries go out in that one write.
- * No mute check: muting blocks filing and writing messages (`TicketGateService`), not closing or editing notes.
+ * All permissions and usernames are checked before the one write, so a refused
+ * request writes nothing. Muted users may still close tickets and edit notes.
  */
 @Injectable()
 export class TicketUpdatesService {
@@ -137,7 +135,10 @@ export class TicketUpdatesService {
     return changes;
   }
 
-  /** A ticket moved to a problem outside the contest it was filed from leaves that contest (its editors stop reading it). */
+  /**
+   * A ticket moved to a problem outside the contest it was filed from leaves
+   * that contest (its editors stop reading it).
+   */
   private async staysInContest(
     ticket: TicketDocument,
     problemId: string,
@@ -160,7 +161,10 @@ export class TicketUpdatesService {
     return { type: 'problem', id: uuidStr(problem._id) };
   }
 
-  /** A retitle or relink has no timeline entry: a `ticket` revision keeps who did it and the old title or link (a general ticket's issue row stays, so its url is not lost). */
+  /**
+   * A retitle or relink has no timeline entry, so a revision keeps who did it
+   * and the old value.
+   */
   private async recordMove(
     principal: Principal,
     ticket: TicketDocument,
@@ -188,7 +192,10 @@ export class TicketUpdatesService {
       });
   }
 
-  /** Everything told about the change once it is stored: the SSE feed, the creator's contribution points and the inboxes. */
+  /**
+   * Everything told about the change once it is stored: the SSE feed, the
+   * creator's contribution points and the inboxes.
+   */
   private async afterUpdate({
     principal,
     ticket,

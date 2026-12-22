@@ -1,4 +1,8 @@
-/** Partial matching of an observed proto3-JSON message against a scenario expectation. Mirrors judge-v2 `crates/conformance/src/matcher.rs`; `proto/conformance/matcher-cases.json` pins both. */
+/**
+ * Partial matching of an observed proto3-JSON message against a scenario
+ * expectation. Mirrors judge-v2 `crates/conformance/src/matcher.rs`;
+ * `proto/conformance/matcher-cases.json` pins both.
+ */
 export type Json =
   null | boolean | number | string | Json[] | { [key: string]: Json };
 
@@ -26,7 +30,10 @@ const asBigInt = (text: string): bigint | null => {
   }
 };
 
-/** 64-bit integers print as strings in proto3 JSON and as numbers here, so `"7"` equals `7`; integers compare exactly, others as floats. */
+/**
+ * 64-bit integers print as strings in proto3 JSON and as numbers here, so `"7"`
+ * equals `7`; integers compare exactly, others as floats.
+ */
 function scalarsEqual(expected: Json, actual: unknown): boolean {
   if (expected === actual) return true;
   const left = numberText(expected);
@@ -99,7 +106,10 @@ function mismatchAt(
   return `${path}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual ?? null)}`;
 }
 
-/** Null when every field `expected` names matches `actual` (a missing field holds its proto3 default, `{}` needs the field present, `"*"` matches any present value, and every top-level key must be present); otherwise what differs, with its path. */
+/**
+ * Null on a match. A missing field holds its proto3 default, `{}` needs the
+ * field present and `"*"` matches any present value.
+ */
 export function mismatch(expected: Json, actual: unknown): string | null {
   return missingMember(expected, actual) ?? mismatchAt('$', expected, actual);
 }

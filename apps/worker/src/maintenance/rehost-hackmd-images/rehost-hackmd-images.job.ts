@@ -57,7 +57,10 @@ function statementsOf(row: ProblemRow): Statement[] {
   return [own, ...translated];
 }
 
-/** Takes every hackmd image of a problem statement (and, with `includeImgur`, imgur ones) to our media storage, and rewrites each downloaded URL, as a literal string, in both the Markdown and the stored HTML. The statement is never re-rendered, so raw HTML of a full-markup statement stays byte for byte. An image that cannot be fetched keeps its URL; the statement's other images are still re-hosted. */
+/**
+ * Rewrites each URL as a literal string in Markdown and HTML, without
+ * re-rendering, so raw HTML is unchanged. A failed image keeps its URL.
+ */
 @Injectable()
 export class RehostHackmdImagesJob implements ContentJob {
   readonly name = 'rehost-hackmd-images';

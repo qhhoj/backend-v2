@@ -16,7 +16,10 @@ export class ContestRatingService {
     private readonly ratings: JobProducer<ContestRatingJob>,
   ) {}
 
-  /** Legacy admin `rate_view`: any ended contest; one that is no longer rated loses its ratings, and the later contests are re-rated. */
+  /**
+   * Works on any ended contest. A contest that is no longer rated loses its
+   * ratings, and later contests are re-rated.
+   */
   async rate(
     principal: Principal,
     key: string,

@@ -9,7 +9,8 @@ export interface OfficialModeSettings {
 }
 
 /**
- * Official contest mode is on while the flag is set and its end time, if any, has not come. This file is the only reader of the two settings (a structural spec enforces it): a site that forgot to switch the mode off unlocks itself at the end time, and no call site can forget to ask.
+ * Official mode ends by itself at its end time, in case staff forget to switch
+ * it off. Only this file reads the two settings, and a test enforces that.
  */
 export function isOfficialModeActive(
   settings: OfficialModeSettings,
@@ -20,7 +21,10 @@ export function isOfficialModeActive(
   return endsAt === '' || now.getTime() < new Date(endsAt).getTime();
 }
 
-/** The instant the shell counts down to: the stored end time while the mode is active and one is set, else `null`. It reads through `isOfficialModeActive`, so a past end time is `null`, never a stale instant. */
+/**
+ * The end time that the client counts down to. It is null when the mode is off
+ * or has no end time.
+ */
 export function officialModeEndsAt(
   settings: OfficialModeSettings,
   now: Date = new Date(),
@@ -29,7 +33,11 @@ export function officialModeEndsAt(
   return settings.get('contest.officialModeEndsAt') || null;
 }
 
-/** Public text (about, blog, comments), identity (name, badge, organization order) and organization membership are locked for everyone but superusers while the mode is active. Tickets stay open. */
+/**
+ * Public text (about, blog, comments), identity (name, badge, organization
+ * order) and organization membership are locked for everyone but superusers
+ * while the mode is active. Tickets stay open.
+ */
 export function officialModeLocks(
   settings: OfficialModeSettings,
   viewer: { isSuperuser: boolean } | null,

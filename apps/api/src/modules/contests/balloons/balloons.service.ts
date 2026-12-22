@@ -61,7 +61,6 @@ export class BalloonsService {
     private readonly rateLimit: RateLimitService,
   ) {}
 
-  /** Derived on every read from the live cells; a delivery whose cell is no longer solved is not listed. Nothing is written to the database. */
   async list(
     principal: Principal,
     key: string,
@@ -133,7 +132,11 @@ export class BalloonsService {
       );
   }
 
-  /** Visible first (404, `canSee`), then balloons on (404), then the right (403): a volunteer listed on a contest they cannot see learns nothing. A volunteer who is also a contestant is refused: live solves of every team, also during a freeze, would let them approximate the standings. Editors are never refused. */
+  /**
+   * The order 404 (cannot see), 404 (balloons off), 403 hides the screen from
+   * outsiders. Contestants are refused, because live solves would reveal frozen
+   * standings. Editors are never refused.
+   */
   private async balloonContest(
     principal: Principal,
     key: string,
@@ -167,7 +170,11 @@ export class BalloonsService {
     return contest;
   }
 
-  /** True when the reader may not see solve times or totals: the contest is frozen and the reader cannot edit it (the queue order stays, the numbers that rebuild the standings do not). Every read during a freeze is audited, once per user and minute. */
+  /**
+   * True during a freeze for non-editors, because solve times and totals would
+   * rebuild the standings. Every read during a freeze is logged, once per user
+   * and minute.
+   */
   private async hidesProgress(
     principal: Principal,
     contest: ContestDocument,

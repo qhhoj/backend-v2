@@ -11,7 +11,10 @@ export const LEDGER_RETENTION_SECONDS = 396 * 86_400;
 export const JUDGING_CHARGE_STATUSES = ['D', 'CE', 'IE', 'AB'] as const;
 export type JudgingChargeStatus = (typeof JUDGING_CHARGE_STATUSES)[number];
 
-/** Append-only: the judging time one grading attempt (submission, judge generation) used, charged to the organization that owned the problem. An organization's monthly meter is the sum of its rows, so there is no counter to drift. */
+/**
+ * Append-only judging time of one grading attempt, charged to the owner
+ * organization. The monthly meter sums the rows, so no counter can drift.
+ */
 @Schema({
   ...baseSchemaOptions,
   timestamps: { createdAt: true, updatedAt: false },

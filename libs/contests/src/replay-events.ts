@@ -4,11 +4,18 @@ import { scoreParticipation } from './formats/registry';
 import type { FormatSetting } from './formats/registry';
 import { byDateThenId, secondsSince } from './formats/shared';
 
-/** Bump when the tuple shape or its meaning changes: a head of another version is rebuilt, never served. 2: same-second events ordered by participant, then submission. */
+/**
+ * Bump when the tuple shape or its meaning changes: a head of another version
+ * is rebuilt, never served. 2: same-second events ordered by participant, then
+ * submission.
+ */
 export const REPLAY_FORMAT_VERSION = 2;
 /** Events per stored chunk document: well under the 16 MB document limit, and no cap on the total. */
 export const REPLAY_CHUNK_EVENTS = 5000;
-/** Safety valve, not a product cap: a build of more events fails and the previous head stays. Rescoring is O(rows^2) per participation. */
+/**
+ * Safety valve, not a product cap: a build of more events fails and the
+ * previous head stays. Rescoring is O(rows^2) per participation.
+ */
 export const REPLAY_MAX_EVENTS = 2_000_000;
 
 /** The participant's totals after the submission is scored; times are seconds from that participation's own start. */
@@ -57,7 +64,11 @@ function eventAfter(
   ];
 }
 
-/** The real pure `scoreParticipation` on each growing prefix of the participation's submissions, oldest first, so the replay is the format's own arithmetic. Rows of problems outside `target` are ignored. */
+/**
+ * The real pure `scoreParticipation` on each growing prefix of the
+ * participation's submissions, oldest first, so the replay is the format's own
+ * arithmetic. Rows of problems outside `target` are ignored.
+ */
 export function replayEvents(
   rows: readonly ScoringRow[],
   format: FormatSetting,
@@ -74,7 +85,10 @@ export function replayEvents(
   );
 }
 
-/** One time-ordered stream from the per-participant streams. Ties break by participant only: the sort is stable, so one participant's same-second events keep their submission order (never reordered by problem). */
+/**
+ * Ties break by participant only. The sort is stable, so one participant's
+ * same-second events keep their submission order.
+ */
 export const mergeEvents = (streams: readonly ReplayEvent[][]): ReplayEvent[] =>
   streams
     .flat()

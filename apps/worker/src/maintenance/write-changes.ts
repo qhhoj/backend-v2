@@ -1,7 +1,11 @@
 import type { Model } from 'mongoose';
 import type { RowChange } from './content-job';
 
-/** Compare-and-set of every change: the row is written only while each `before` column is still what the scan read, so a user's edit during the run wins. `updatedAt` stays: a re-render is not an edit. */
+/**
+ * Compare-and-set of every change: the row is written only while each `before`
+ * column is still what the scan read, so a user's edit during the run wins.
+ * `updatedAt` stays: a re-render is not an edit.
+ */
 export async function writeChanges<T>(
   model: Model<T>,
   changes: readonly RowChange[],

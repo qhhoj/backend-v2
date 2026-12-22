@@ -1,6 +1,9 @@
 import type { PolygonPackageType } from '@libs/database';
 
-/** A problem as `problems.list` returns it. `latestPackage` is the newest revision that has a package, absent when none. */
+/**
+ * A problem as `problems.list` returns it. `latestPackage` is the newest
+ * revision that has a package, absent when none.
+ */
 export interface PolygonProblem {
   id: number;
   owner: string;
@@ -60,7 +63,11 @@ const NO_PACKAGE: LatestPackage = {
   createdAt: null,
 };
 
-/** The Polygon variant that holds every test with its answer; only a full package has it, and Polygon answers HTTP 500 when asked for it on a standard one. */
+/**
+ * The Polygon variant that holds every test with its answer; only a full
+ * package has it, and Polygon answers HTTP 500 when asked for it on a standard
+ * one.
+ */
 export const IMPORT_PACKAGE_TYPE = 'linux';
 /** The variant every package has: manual tests, sources and `doall.sh`, without the generated tests. */
 export const STANDARD_PACKAGE_VARIANT = 'standard';
@@ -98,9 +105,9 @@ const readyFullOfRevision = (
     .sort(newestFirst)[0];
 
 /**
- * The newest package (highest revision, then highest id); a newer build still running or failed is never skipped for
- * an older one, so an import takes the result only when it is READY. Within a READY revision a full package is
- * preferred to a standard one, but an older revision's full package never beats a newer standard one (stale content).
+ * A newer build that is not READY is never skipped for an older one. A full
+ * package beats a standard one only within a revision, because an older one is
+ * stale.
  */
 export function latestPackageOf(packages: PolygonPackageInfo[]): LatestPackage {
   const newest = [...packages].sort(newestFirst)[0];
@@ -131,7 +138,11 @@ export function newestReadyPackageId(
 /** Longest Polygon build comment passed on; a FAILED build's comment names the failing solution or test. */
 const MAX_PACKAGE_COMMENT = 500;
 
-/** Polygon's newest package as a setter sees it on Polygon: its state (PENDING reads as RUNNING) and Polygon's comment (why a build FAILED); null without a package. */
+/**
+ * Polygon's newest package as a setter sees it on Polygon: its state (PENDING
+ * reads as RUNNING) and Polygon's comment (why a build FAILED); null without a
+ * package.
+ */
 export interface NewestPackage {
   id: number;
   revision: number;
@@ -159,7 +170,11 @@ export function packageNotReadyReason(packages: PolygonPackageInfo[]): string {
   return `its newest package ${newest.id} (revision ${newest.revision}) is ${newest.state}`;
 }
 
-/** The statement languages of a problem as `problem.statements` lists them, with their title and whether a tutorial (the editorial) comes with them; sorted by language name. */
+/**
+ * The statement languages of a problem as `problem.statements` lists them, with
+ * their title and whether a tutorial (the editorial) comes with them; sorted by
+ * language name.
+ */
 export function statementLanguagesOf(
   statements: Record<string, PolygonStatement>,
 ): Array<{ language: string; title: string | null; hasTutorial: boolean }> {

@@ -42,7 +42,6 @@ export class OfficialRankingService {
     await this.rankings.remove(contest._id);
   }
 
-  /** Legacy `check_can_see_own_scoreboard`. */
   async show(
     principal: Principal | null,
     key: string,

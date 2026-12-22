@@ -12,7 +12,11 @@ import { SimilarityLaunchService } from './similarity-launch.service';
 
 const startRateKey = (userId: string) => `similarity-start:${userId}`;
 
-/** The first step of a start: the caller edits the scope and is within the per-user start limit. `SimilarityLaunchService` creates and queues the run, and a start that queues nothing is given back. */
+/**
+ * The first step of a start: the caller edits the scope and is within the
+ * per-user start limit. `SimilarityLaunchService` creates and queues the run,
+ * and a start that queues nothing is given back.
+ */
 @Injectable()
 export class SimilarityStartService {
   constructor(

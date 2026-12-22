@@ -20,7 +20,10 @@ import type { CommentVoteEntryResponse } from './dto/comment-vote-entry.response
 
 export const LOCKS_PAGE_SIZE = 50;
 
-/** `judge.change_comment` tools; every route still needs page access (404 otherwise) and is closed in official contest mode. */
+/**
+ * `judge.change_comment` tools; every route still needs page access (404
+ * otherwise) and is closed in official contest mode.
+ */
 @Injectable()
 export class CommentModerationService {
   constructor(
@@ -34,7 +37,10 @@ export class CommentModerationService {
     private readonly revisions: RevisionsRepository,
   ) {}
 
-  /** Legacy `comment_hide` (and the admin `unhide_comment`), on the subtree (unhide restores only what that comment hid); the authors' points are recomputed and a `hide`/`unhide` revision records the moderator. A comment under a hidden parent cannot be unhidden alone. */
+  /**
+   * Hides or unhides a subtree and recomputes the authors' points. Unhiding
+   * restores only what that comment hid, and fails under a hidden parent.
+   */
   async setHidden(
     principal: Principal,
     id: string,
@@ -47,7 +53,11 @@ export class CommentModerationService {
     return this.comments.detail(principal, id);
   }
 
-  /** `setHidden` on many comments: each id gets its own outcome (a refused one does not stop the rest), a comment already in that state is left alone, and one refused because its parent was still hidden is tried again after the others. The points are recomputed once, also when a write fails midway. */
+  /**
+   * Each id gets its own outcome. A comment refused because its parent is
+   * hidden is tried again after the others, so the order of the ids does not
+   * matter.
+   */
   async setHiddenMany(
     principal: Principal,
     ids: string[],
@@ -77,7 +87,11 @@ export class CommentModerationService {
     return [...codes].map(([id, code]) => ({ id, code }));
   }
 
-  /** Hides or unhides one subtree and records the revision; returns the authors whose points changed. `skipUnchanged`: a comment already in that state is a no-op (no revision). */
+  /**
+   * Hides or unhides one subtree and records the revision; returns the authors
+   * whose points changed. `skipUnchanged`: a comment already in that state is a
+   * no-op (no revision).
+   */
   private async applyHidden(
     principal: Principal,
     id: string,
@@ -112,7 +126,6 @@ export class CommentModerationService {
     return authors;
   }
 
-  /** Legacy `CommentVotesAjax`. */
   async votesOf(
     principal: Principal,
     id: string,
@@ -145,7 +158,10 @@ export class CommentModerationService {
     await (isLocked ? this.locks.lock(page) : this.locks.unlock(page));
   }
 
-  /** Legacy `CommentLockAdmin` list: the locked pages, newest lock first; pages the moderator cannot read are left out (still counted in `total`). */
+  /**
+   * Newest lock first. Pages that the moderator cannot read are left out but
+   * still counted in `total`.
+   */
   async lockedPages(
     principal: Principal,
     page: number,

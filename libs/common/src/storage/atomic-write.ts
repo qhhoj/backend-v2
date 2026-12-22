@@ -12,7 +12,11 @@ const resolveExisting = (path: string) =>
     throw error;
   });
 
-/** Refuses a path whose directory, or itself when present, resolves through a symlink to outside the root; nothing existing means nothing to escape through. */
+/**
+ * Refuses a path whose directory, or itself when present, resolves through a
+ * symlink to outside the root; nothing existing means nothing to escape
+ * through.
+ */
 export async function assertRealPathInside(
   root: string,
   target: string,
@@ -29,7 +33,10 @@ export async function assertRealPathInside(
 const TEMP_NAME =
   /^\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.tmp$/;
 
-/** Whether `name` is a file `atomicWrite` leaves behind only when the process died mid-write; sweepers remove these and no other `.tmp` file. */
+/**
+ * Whether `name` is a file `atomicWrite` leaves behind only when the process
+ * died mid-write; sweepers remove these and no other `.tmp` file.
+ */
 export const isTempName = (name: string): boolean => TEMP_NAME.test(name);
 
 /** A short name beside the target, so a target whose name is near the filesystem limit still gets a temp file. */
@@ -37,9 +44,8 @@ const tempPathBeside = (target: string): string =>
   join(dirname(target), `.${randomUUID()}.tmp`);
 
 /**
- * Written to a temp file in the target's directory then renamed, so readers never see a partial file and the rename stays atomic;
- * the temp file is removed on failure. `data` is bytes, a stream, or a function that writes the file at the path it is given.
- * With `containedIn`, the directory must not resolve outside that root through a symlink.
+ * Writes a temp file and renames it, so readers never see a partial file. With
+ * `containedIn`, a symlink must not lead the directory outside that root.
  */
 export async function atomicWrite(
   target: string,

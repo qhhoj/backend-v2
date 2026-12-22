@@ -27,7 +27,10 @@ export class NotificationListQueryDto {
   @IsIn(NOTIFICATION_PRIORITIES)
   priority?: NotificationPriority;
 
-  /** Repeat the parameter (`kind=ticket-new&kind=ticket-message`); the inbox "Loại" chips send the kinds of their group. */
+  /**
+   * Repeat the parameter (`kind=ticket-new&kind=ticket-message`); the inbox
+   * "Loại" chips send the kinds of their group.
+   */
   @ApiPropertyOptional({
     enum: NOTIFICATION_KINDS,
     enumName: 'NotificationKind',

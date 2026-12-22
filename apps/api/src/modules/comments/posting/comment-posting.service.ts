@@ -69,7 +69,6 @@ export class CommentPostingService {
     private readonly contributions: ContributionPointsService,
   ) {}
 
-  /** Legacy `CommentedDetailView.post` and `CommentForm.clean`. */
   async create(
     principal: Principal,
     { type, key }: { type: CommentPageType; key: string },
@@ -126,7 +125,10 @@ export class CommentPostingService {
     return response;
   }
 
-  /** The HTML a body would get when posted (same renderer, same length rule); for anyone who may interact. 30 a minute per user. */
+  /**
+   * The HTML a body would get when posted (same renderer, same length rule);
+   * for anyone who may interact. 30 a minute per user.
+   */
   async preview(principal: Principal, body: string): Promise<string> {
     this.reads.assertOpen(principal);
     const block = await this.reads.postBlock(principal, null);
@@ -139,7 +141,10 @@ export class CommentPostingService {
     return renderCommentBody(body);
   }
 
-  /** Legacy `CommentEditAjax`: the author (not muted; hidden comments are 404 to them) or `change_comment`; deleted comments are 404. */
+  /**
+   * Only the author, if not muted, or a moderator may edit. Hidden comments are
+   * 404 to the author, and deleted ones are 404.
+   */
   async edit(
     principal: Principal,
     id: string,
@@ -174,7 +179,10 @@ export class CommentPostingService {
     return response;
   }
 
-  /** The body and its `edit` revision row in one transaction, against the revision count read (409 when an edit landed meanwhile). */
+  /**
+   * The body and its `edit` revision row in one transaction, against the
+   * revision count read (409 when an edit landed meanwhile).
+   */
   private async saveEdit(
     principal: Principal,
     {
@@ -262,7 +270,10 @@ export class CommentPostingService {
     return response;
   }
 
-  /** Legacy `CommentRevisionAjax`: page access, hidden comments for `change_comment` only, and deleted ones too (their history holds the deleted text). `edit` rows plus the `delete` row (shown as an edit to empty text, so a deleted comment's last text stays readable to moderators); hides are audit, not history. Newest first, `HISTORY_PAGE_SIZE` a page. */
+  /**
+   * Returns the `edit` and `delete` revisions, so moderators can still read the
+   * last text of a deleted comment. Hides are not part of the history.
+   */
   async revisionsOf(
     principal: Principal | null,
     id: string,
@@ -322,7 +333,6 @@ export class CommentPostingService {
     return parent;
   }
 
-  /** Legacy `on_new_comment`, only for pages everyone can read (legacy sent every page). */
   private announce(
     principal: Principal,
     pageInfo: PageInfo,

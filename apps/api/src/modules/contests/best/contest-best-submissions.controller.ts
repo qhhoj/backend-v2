@@ -18,15 +18,12 @@ export class ContestBestSubmissionsController {
    * List the best submission of each user on a contest problem
    *
    * @remarks
-   * Public for visible contests. Same rows and order as the problem's best
-   * submissions (most points, then less time, less memory, the earlier
-   * submission; `page` from 1, `pageSize` 1-100, default 50), but only
-   * submissions made in the contest. Everyone's rows go to editors and to
-   * viewers the contest submission list is open to; other viewers get only
-   * their own. While the ranking is frozen for the viewer, submissions made at
-   * or after the freeze are left out. 403
-   * `forbidden` unless the viewer may see the full ranking and the problem
-   * list; 404 `not_found` for a problem the contest does not have.
+   * Public for visible contests. Ordered by most points, then less time, less
+   * memory and the earlier submission (`pageSize` 1-100, default 50). Editors
+   * and viewers of the contest submission list get everyone's rows; others get
+   * only their own. Submissions from the freeze on are hidden while the ranking
+   * is frozen. 403 `forbidden` without the full ranking and problem list, and
+   * 404 `not_found` for an unknown problem.
    */
   @Public()
   @ApiPaginatedResponse(SubmissionListItemResponse)

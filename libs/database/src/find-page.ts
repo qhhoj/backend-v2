@@ -1,4 +1,7 @@
-/** One 1-based page of `rows` and the row count, read together. Takes the queries unrun, so each caller keeps its own projection, sort and lean. */
+/**
+ * One 1-based page of `rows` and the row count, read together. Takes the
+ * queries unrun, so each caller keeps its own projection, sort and lean.
+ */
 export async function findPage<Rows>(
   rows: { skip(n: number): { limit(n: number): { exec(): Promise<Rows> } } },
   count: { exec(): Promise<number> },

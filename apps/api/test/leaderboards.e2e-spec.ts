@@ -50,7 +50,8 @@ describe('leaderboards', () => {
         problemCount: Math.round(performancePoints / 10),
         organizations: username === 'bao' ? [unlisted._id, listed._id] : [],
       });
-    // Legacy documents may lack the field: missing and null must tie.
+    // Rows imported from the old site may lack the field, so a missing value
+    // and `null` must tie.
     await api.users.collection.updateOne(
       { username: 'gia' },
       { $unset: { rating: '' } },

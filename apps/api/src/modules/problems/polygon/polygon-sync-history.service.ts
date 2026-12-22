@@ -20,7 +20,11 @@ export class PolygonSyncHistoryService {
     private readonly users: UsersRepository,
   ) {}
 
-  /** Every problem's runs name problems the caller may not edit, so the whole history needs `judge.edit_all_problem` on top of `judge.edit_own_problem`, as editing every problem does. */
+  /**
+   * Every problem's runs name problems the caller may not edit, so the whole
+   * history needs `judge.edit_all_problem` on top of `judge.edit_own_problem`,
+   * as editing every problem does.
+   */
   async all(
     auth: AuthContext,
     query: PolygonSyncRunsQueryDto,

@@ -10,7 +10,11 @@ import { SimilarityRunsRepository } from '../core/similarity-runs.repository';
 
 const NEVER_QUEUED: SimilarityError = 'internal_error';
 
-/** The second step of a start, after access and the rate limit (`SimilarityStartService`): frees a stale run, creates the scope's one active run with the limits in force now, and queues its job. */
+/**
+ * The second step of a start, after access and the rate limit
+ * (`SimilarityStartService`): frees a stale run, creates the scope's one active
+ * run with the limits in force now, and queues its job.
+ */
 @Injectable()
 export class SimilarityLaunchService {
   private readonly logger = new Logger(SimilarityLaunchService.name);
@@ -58,7 +62,10 @@ export class SimilarityLaunchService {
     };
   }
 
-  /** No job will ever finish this run: remove it, or at least free its scope. Never throws, so the caller still sees the enqueue error. */
+  /**
+   * No job will ever finish this run: remove it, or at least free its scope.
+   * Never throws, so the caller still sees the enqueue error.
+   */
   private async discardUnqueued(runId: string): Promise<void> {
     try {
       await this.runs.deleteRun(runId);

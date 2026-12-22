@@ -39,7 +39,11 @@ export class BatchScopeService {
     private readonly users: UsersRepository,
   ) {}
 
-  /** 404 for an unknown contest, user or problem (outside a contest: an invisible one too); 403 `forbidden` without the rights `mayRunBatch` asks for, checked on a contest before its problem is looked up. */
+  /**
+   * 404 for an unknown contest, user or problem (outside a contest: an
+   * invisible one too); 403 `forbidden` without the rights `mayRunBatch` asks
+   * for, checked on a contest before its problem is looked up.
+   */
   async authorize(
     principal: Principal,
     dto: SubmissionBatchFilterDto,
@@ -51,7 +55,7 @@ export class BatchScopeService {
     return { ...refs, ...(await this.userRef(dto.user)) };
   }
 
-  /** Legacy `ContestAdmin.rejudge_view`: the contest's editors, over its submissions only. */
+  /** The contest's editors, over its submissions only. */
   private async contestScope(
     principal: Principal,
     key: string,

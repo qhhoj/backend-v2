@@ -12,7 +12,10 @@ export interface FinalSubmissionConfig {
   autoJudge: boolean;
 }
 
-/** Legacy `FinalSubmissionContestFormat`: each problem's last judged (non-`PD`) submission counts; no times, no tiebreak. The score is rounded like every format (legacy summed raw floats). */
+/**
+ * Each problem's last judged submission counts, so a `PD` one does not replace
+ * it. There are no times and no tiebreak.
+ */
 export const finalSubmissionFormat: ContestFormat<FinalSubmissionConfig> = {
   parseConfig: (raw) =>
     parseKnownConfig<FinalSubmissionConfig>(raw, { autoJudge: true }),

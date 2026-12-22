@@ -42,7 +42,10 @@ export class IntegrationClientsController {
    * List integration clients
    *
    * @remarks
-   * Requires `judge.manage_integration`; browser session only and not while impersonating. Returns a page of integration clients, newest first, with key prefix, scopes, allowed networks, acting user, last use, revocation and expiry. Keys are never returned.
+   * Requires `judge.manage_integration`; browser session only and not while
+   * impersonating. Returns a page of integration clients, newest first, with
+   * key prefix, scopes, allowed networks, acting user, last use, revocation and
+   * expiry. Keys are never returned.
    */
   @ApiPaginatedResponse(IntegrationClientResponse)
   @Get()
@@ -56,8 +59,13 @@ export class IntegrationClientsController {
    * Create an integration client
    *
    * @remarks
-   * Requires `judge.manage_integration`; browser session only and not while impersonating. Creates a client and returns its key once, in `key`; only a hash is stored. The acting user must be an active non-superuser holding `judge.add_contest` and `judge.create_private_contest`. Limited to 10 clients per administrator per day.
-   * Errors: 400 `validation_failed` (unknown or unfit `actsAs`, malformed CIDR, expiry in the past), 429 `rate_limited`.
+   * Requires `judge.manage_integration`; browser session only and not while
+   * impersonating. Creates a client and returns its key once, in `key`; only a
+   * hash is stored. The acting user must be an active non-superuser holding
+   * `judge.add_contest` and `judge.create_private_contest`. Limited to 10
+   * clients per administrator per day.
+   * Errors: 400 `validation_failed` (unknown or unfit `actsAs`, malformed CIDR,
+   * expiry in the past), 429 `rate_limited`.
    */
   @Post()
   create(
@@ -71,7 +79,9 @@ export class IntegrationClientsController {
    * Revoke an integration client
    *
    * @remarks
-   * Requires `judge.manage_integration`; browser session only and not while impersonating. The key stops working on its next request. Idempotent: revoking a revoked client does nothing. 404 `not_found`. Returns 204.
+   * Requires `judge.manage_integration`; browser session only and not while
+   * impersonating. The key stops working on its next request. Idempotent:
+   * revoking a revoked client does nothing. 404 `not_found`. Returns 204.
    */
   @Delete(':id')
   @HttpCode(204)

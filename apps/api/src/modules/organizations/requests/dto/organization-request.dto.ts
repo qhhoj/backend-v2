@@ -34,7 +34,10 @@ export class OrganizationRequestListQueryDto {
 }
 
 export class OrganizationRequestQueueQueryDto extends OrganizationRequestListQueryDto {
-  /** Keeps requests whose requester username, or whose organization name, short name or slug, contains this text (any case). */
+  /**
+   * Keeps requests whose requester username, or whose organization name, short
+   * name or slug, contains this text (any case).
+   */
   @IsOptional()
   @Transform(trim)
   @IsString()

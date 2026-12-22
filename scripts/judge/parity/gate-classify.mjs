@@ -1,6 +1,5 @@
-// Pure row classification for the migration gate (no I/O). A row is one submission of a snapshot
-// (see gate-snapshot.mjs). `classify(control, candidate)` sorts every submission into
-// unchanged / improved / worsened / other, so only worsened rows stop a flip.
+// Sorts snapshot submissions into unchanged, improved, worsened or other. Only
+// worsened rows stop a flip. No I/O.
 
 /** Tolerance for float comparisons (points, seconds). */
 const POINT_EPSILON = 1e-9;
@@ -31,16 +30,21 @@ const verdictOrder = (before, after) =>
   (before === 'AC' ? 1 : 0) - (after === 'AC' ? 1 : 0);
 
 /**
- * Direction of one (verdict, points) pair. Points decide first (more is better); a verdict change with equal
- * points is ordered AC over the rest; a conflict (points up, AC lost) and unordered changes are `other`.
+ * More points is better, and at equal points AC beats other verdicts. Points up
+ * with AC lost, or an unordered change, is `other`.
  */
 export function compareOutcome(before, after) {
   const sameVerdict = before.result === after.result;
-  if (!sameVerdict && (UNGRADED.has(before.result) || UNGRADED.has(after.result))) {
+  if (
+    !sameVerdict &&
+    (UNGRADED.has(before.result) || UNGRADED.has(after.result))
+  ) {
     return 'other';
   }
   const byPoints = sign((after.points ?? 0) - (before.points ?? 0));
-  const byVerdict = sameVerdict ? 0 : -verdictOrder(before.result, after.result);
+  const byVerdict = sameVerdict
+    ? 0
+    : -verdictOrder(before.result, after.result);
   if (byPoints * byVerdict < 0) return 'other';
   if (byPoints !== 0) return asDirection(byPoints);
   if (byVerdict !== 0) return asDirection(byVerdict);
@@ -104,7 +108,10 @@ function slowdownCases(before, after, limits) {
     if (!other || other.status !== testCase.status) return false;
     const was = testCase.time ?? 0;
     const now = other.time ?? 0;
-    return now >= was * limits.slowdownFactor - POINT_EPSILON && now - was >= limits.slowdownSeconds - POINT_EPSILON;
+    return (
+      now >= was * limits.slowdownFactor - POINT_EPSILON &&
+      now - was >= limits.slowdownSeconds - POINT_EPSILON
+    );
   });
 }
 
@@ -118,7 +125,7 @@ const flipsTle = (before, after) =>
       isTle(after.cases.find((c) => c.position === testCase.position)?.status),
   );
 
-/** Exploit-grep tokens and `catch` of a source (SPEC-private 5.4 (a)). */
+/** Finds exploit-like tokens and `catch` in a source. */
 export function sourceHints(source) {
   const text = source ?? '';
   return {
@@ -141,7 +148,11 @@ function compareTotals(before, after) {
   const outcome = compareOutcome(before, after);
   if (outcome !== 'unchanged') {
     directions.push(outcome);
-    note('result/points', `${before.result}/${before.points}`, `${after.result}/${after.points}`);
+    note(
+      'result/points',
+      `${before.result}/${before.points}`,
+      `${after.result}/${after.points}`,
+    );
   }
   const casePoints = compareOutcome(
     { result: 'AC', points: before.casePoints },
@@ -177,7 +188,11 @@ export function classifyRow(before, after, options = {}) {
     class: direction,
     fields: [...totals.fields, ...cases.fields],
     timingCases: timing.map((c) => c.position),
-    slowdownCases: slowdownCases(before.cases ?? [], after.cases ?? [], limits).map((c) => c.position),
+    slowdownCases: slowdownCases(
+      before.cases ?? [],
+      after.cases ?? [],
+      limits,
+    ).map((c) => c.position),
     tleFlip,
     hints,
     suggestion: direction === 'unchanged' ? null : suggestion(hints, tleFlip),
@@ -187,18 +202,29 @@ export function classifyRow(before, after, options = {}) {
 const byId = (rows) => new Map(rows.map((row) => [row.id, row]));
 
 /**
- * Compares two snapshots' rows (`control` is the reference). Returns:
- * improved/worsened/other (row reports), unchanged (count), timingOnly (rows unchanged but for case times),
- * slowdowns (rows with a case at least slowdownFactor times and slowdownSeconds slower, also listed in their class),
- * tleFlips (rows where a TLE appeared or vanished, also listed in their class), missing (a row on one side only).
+ * Compares two snapshots' rows against `control`. Slowdowns and TLE flips are
+ * listed again apart from their class.
  */
 export function classify(control, candidate, options = {}) {
   const candidateById = byId(candidate);
-  const report = { improved: [], worsened: [], other: [], unchanged: 0, timingOnly: [], tleFlips: [], slowdowns: [], missing: [] };
+  const report = {
+    improved: [],
+    worsened: [],
+    other: [],
+    unchanged: 0,
+    timingOnly: [],
+    tleFlips: [],
+    slowdowns: [],
+    missing: [],
+  };
   for (const before of control) {
     const after = candidateById.get(before.id);
     if (!after) {
-      report.missing.push({ id: before.id, language: before.language, side: 'candidate' });
+      report.missing.push({
+        id: before.id,
+        language: before.language,
+        side: 'candidate',
+      });
       continue;
     }
     const row = classifyRow(before, after, options);
@@ -211,7 +237,11 @@ export function classify(control, candidate, options = {}) {
   const controlIds = byId(control);
   for (const after of candidate) {
     if (!controlIds.has(after.id)) {
-      report.missing.push({ id: after.id, language: after.language, side: 'control' });
+      report.missing.push({
+        id: after.id,
+        language: after.language,
+        side: 'control',
+      });
     }
   }
   return report;

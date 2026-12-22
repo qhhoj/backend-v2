@@ -3,7 +3,10 @@ import { v7 } from 'uuid';
 
 export const newId = (): string => v7();
 
-/** The smallest UUIDv7 of a millisecond: ids made at or after `date` compare `>=` to it (as strings, and in `_id` order). */
+/**
+ * The smallest UUIDv7 of a millisecond: ids made at or after `date` compare
+ * `>=` to it (as strings, and in `_id` order).
+ */
 export function firstIdAt(date: Date): string {
   const hex = date.getTime().toString(16).padStart(12, '0');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-7000-8000-000000000000`;
@@ -18,7 +21,10 @@ export const uuidStr = (value: unknown): string =>
 
 export const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-/** Mirrors Mongoose's UUID cast format (version nibble 0-9, variant 8-b). Guards casts: a malformed id is "not found", never a Mongoose CastError. */
+/**
+ * Mirrors Mongoose's UUID cast format (version nibble 0-9, variant 8-b). Guards
+ * casts: a malformed id is "not found", never a Mongoose CastError.
+ */
 export const isUuid = (value: string): boolean => UUID_PATTERN.test(value);
 
 export const UUID_V7_PATTERN =

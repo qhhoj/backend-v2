@@ -6,7 +6,11 @@ export const RENDER_STYLES = [
   'user',
 ] as const;
 export type RenderStyle = (typeof RENDER_STYLES)[number];
-/** `blog` is `solution` confined to the post's own box (user-authored, unlike staff editorials). `problem-full` (permission `judge.problem_full_markup`) is the only style whose HTML is not sanitized. */
+/**
+ * `blog` is `solution` confined to the post's own box (user-authored, unlike
+ * staff editorials). `problem-full` (permission `judge.problem_full_markup`) is
+ * the only style whose HTML is not sanitized.
+ */
 export const isSanitizedStyle = (style: RenderStyle): boolean =>
   style !== 'problem-full';
 /** Text written by users (not staff): KaTeX is cut down to what a stranger's formula may cost. */

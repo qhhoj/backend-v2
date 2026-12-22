@@ -7,7 +7,10 @@ export const FLATPAGE_TITLE_MAX_LENGTH = 200;
 /** Not a schema bound; the staff API refuses longer Markdown. */
 export const FLATPAGE_CONTENT_MAX_LENGTH = 100_000;
 
-/** Legacy `django.contrib.flatpages`. `url` is canonical (`/about`, no trailing slash); `contentHtml` is rendered by whoever writes the page. */
+/**
+ * `url` has no trailing slash (`/about`). Whoever writes the page renders
+ * `contentHtml`.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'flatpages' })
 export class Flatpage {
   @IdProp() _id!: string;

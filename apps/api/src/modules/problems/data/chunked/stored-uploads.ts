@@ -15,10 +15,9 @@ export type UploadedFile = Pick<
 >;
 
 /**
- * The durable "already stored": the problem's archive is this upload's file (name, then size, then sha256, so a
- * different archive is rarely read), and the judges' `.data-version` stamp is the loaded version, so the write that
- * put it there finished. A write that died before its stamp is not stored. It cannot tell which write stamped: a crashed
- * complete followed by another data write reads as stored (the archive is in place).
+ * Stored means the archive matches the upload and `.data-version` shows a
+ * finished write. It cannot tell which write stamped, so a crashed complete and
+ * a later data write read as stored.
  */
 @Injectable()
 export class StoredUploads {
@@ -44,7 +43,10 @@ export class StoredUploads {
     return size === upload.size && (await sha256OfFile(path)) === upload.sha256;
   }
 
-  /** For an upload whose session is gone: its problem found by id (a renamed one too); a deleted problem holds nothing. */
+  /**
+   * For an upload whose session is gone: its problem found by id (a renamed one
+   * too); a deleted problem holds nothing.
+   */
   async isStoredById(upload: UploadedFile): Promise<boolean> {
     const problem = await this.problems.findById(upload.problemId);
     if (problem === null) return false;

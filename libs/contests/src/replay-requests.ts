@@ -4,10 +4,17 @@ import type { JobProducer } from '@libs/common';
 import { contestActionState, WAITING_JOB_TYPES } from './jobs';
 import type { ContestReplayJob } from './jobs';
 
-/** The judge keeps working after the end; a replay built earlier would miss submissions. No replay is built or served before the end plus this. */
+/**
+ * The judge keeps working after the end; a replay built earlier would miss
+ * submissions. No replay is built or served before the end plus this.
+ */
 export const REPLAY_SETTLE_MS = 10 * MINUTE_MS;
 export interface ReplayRequestOptions {
-  /** A request while a build runs: 'queue' adds another (the run read older data: rescore, ghost change, editor button); 'skip' adds nothing (a reader's poll must never pile up builds). */
+  /**
+   * A request while a build runs: 'queue' adds another (the run read older
+   * data: rescore, ghost change, editor button); 'skip' adds nothing (a
+   * reader's poll must never pile up builds).
+   */
   ifRunning?: 'queue' | 'skip';
   /** Wait before the build may start; see `replayDelayMs`. */
   delayMs?: number;
@@ -24,10 +31,17 @@ export const replayDelayMs = (endTime: Date, now: Date): number =>
 export const isReplayFinal = (builtAt: Date, endTime: Date): boolean =>
   builtAt.getTime() >= replayReadyAt(endTime).getTime();
 
-/** What a request did: added a build, moved a later delayed build forward (removed and added again), or left a build that has not started yet, which will read current data. */
+/**
+ * What a request did: added a build, moved a later delayed build forward
+ * (removed and added again), or left a build that has not started yet, which
+ * will read current data.
+ */
 export type ReplayRequestOutcome = 'queued' | 'rescheduled' | 'coalesced';
 
-/** When a not-yet-started job may run. Jobs are never `changeDelay`ed (its delay counts from the call, not from `timestamp`), so this is exact. */
+/**
+ * When a not-yet-started job may run. Jobs are never `changeDelay`ed (its delay
+ * counts from the call, not from `timestamp`), so this is exact.
+ */
 const dueAt = (job: Job<ContestReplayJob>): number =>
   job.timestamp + (job.delay ?? 0);
 
@@ -58,7 +72,10 @@ const addBuild = (
   delayMs: number,
 ) => replays.add({ contestId }, { delay: delayMs });
 
-/** Coalesces per contest: a build that has not started yet (waiting or delayed) will read current data, so a second request adds nothing, unless that build is delayed past this request's time (queued during the contest for an end that moved earlier): then it is replaced. A running build adds at most one waiting build, and none when `ifRunning` is 'skip'. */
+/**
+ * A build not yet started reads current data, so a second request adds nothing.
+ * A build delayed past the requested time is replaced.
+ */
 export async function requestReplayBuild(
   replays: JobProducer<ContestReplayJob>,
   contestId: string,

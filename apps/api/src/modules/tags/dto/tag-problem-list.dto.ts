@@ -16,7 +16,7 @@ export class TagProblemListQueryDto {
   /** Items per page, 1 to 100. */
   @IntQuery(1, 100)
   pageSize: number = 50;
-  /** Case-insensitive substring of the code or name (legacy `icontains`). */
+  /** Case-insensitive substring of the code or name. */
   @IsOptional()
   @IsString()
   @MaxLength(100)
@@ -24,7 +24,10 @@ export class TagProblemListQueryDto {
   search?: string;
   /** A tag code. */
   @IsOptional() @IsString() @MaxLength(30) tag?: string;
-  /** Only problems from these judges: `Atcoder`, `Codeforces`, `CodeforcesGym`, `Kattis` or `VNOJ`; repeat the parameter. */
+  /**
+   * Only problems from these judges: `Atcoder`, `Codeforces`, `CodeforcesGym`,
+   * `Kattis` or `VNOJ`; repeat the parameter.
+   */
   @IsOptional()
   @Transform(toArray)
   @IsIn(TAG_JUDGES, { each: true })

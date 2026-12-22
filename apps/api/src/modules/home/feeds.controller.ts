@@ -6,7 +6,7 @@ import { ApiTextResponse, RawResponse } from '@libs/common';
 import { FeedParamsDto } from './dto/feed-params.dto';
 import { FeedsService } from './feeds.service';
 
-/** nginx maps the legacy `/feed/<kind>/<rss|atom>/` URLs here. */
+/** nginx maps the old URLs `/feed/<kind>/<rss|atom>/` here. */
 @Public()
 @ApiTags('Home & site')
 @Controller('api/internal/feeds')
@@ -17,7 +17,10 @@ export class FeedsController {
    * Read an RSS or Atom feed
    *
    * @remarks
-   * Public. Returns the 25 newest items of `kind` (`blog`, `comments` or `problems`) as `rss` (`application/rss+xml`) or `atom` (`application/atom+xml`). Feeds show only what a signed-out visitor may read and are cached for 5 minutes. The legacy `/feed/<kind>/<rss|atom>/` URLs map here.
+   * Public. Returns the 25 newest items of `kind` (`blog`, `comments` or
+   * `problems`) as `rss` (`application/rss+xml`) or `atom`
+   * (`application/atom+xml`). Feeds show only what a signed-out visitor may
+   * read, and they are cached for 5 minutes.
    */
   @RawResponse()
   @ApiTextResponse('application/rss+xml', 'application/atom+xml')

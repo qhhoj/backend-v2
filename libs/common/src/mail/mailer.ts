@@ -26,7 +26,10 @@ export const MAILER = Symbol('MAILER');
 export const MAIL_ADDRESS_PATTERN =
   /^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/;
 
-/** Throws for a message no transport may send: a recipient that is not one bare address, or a subject with a control character (it would inject a header). */
+/**
+ * Throws for a message no transport may send: a recipient that is not one bare
+ * address, or a subject with a control character (it would inject a header).
+ */
 export function assertMailMessage({ to, subject }: MailMessage): void {
   if (!MAIL_ADDRESS_PATTERN.test(to)) throw new Error('Invalid mail recipient');
   if (hasControlCharacter(subject)) throw new Error('Invalid mail subject');

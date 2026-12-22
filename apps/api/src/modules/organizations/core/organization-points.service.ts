@@ -5,7 +5,10 @@ import { InjectJob, REDIS } from '@libs/common';
 import type { JobProducer } from '@libs/common';
 import type Redis from 'ioredis';
 
-/** Queues the worker's recompute of PP and member count after a membership change; never throws (the change is committed). */
+/**
+ * Queues the worker's recompute of PP and member count after a membership
+ * change; never throws (the change is committed).
+ */
 @Injectable()
 export class OrganizationPointsService {
   constructor(

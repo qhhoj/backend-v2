@@ -36,7 +36,11 @@ function heldRef(
   return holder.inFlight.get(ref.submissionId) === ref.generation ? ref : null;
 }
 
-/** Destroys the stream and waits for its `close`: a read still in flight holds the handle, and `FileHandle.close()` then resolves before the descriptor is really closed. */
+/**
+ * Destroys the stream and waits for its `close`: a read still in flight holds
+ * the handle, and `FileHandle.close()` then resolves before the descriptor is
+ * really closed.
+ */
 async function destroyed(file: ReadStream): Promise<void> {
   // a plain listener, not `once()`: that rejects on the abort error a destroyed iterator emits, before `close`
   const closed = file.closed
@@ -46,7 +50,11 @@ async function destroyed(file: ReadStream): Promise<void> {
   await closed;
 }
 
-/** FetchSource: the file of a file-only submission, only for a run the calling judge's live session holds (otherwise any judge key could read any user's upload). Judges need no HTTP access to the site. */
+/**
+ * FetchSource: the file of a file-only submission, only for a run the calling
+ * judge's live session holds (otherwise any judge key could read any user's
+ * upload). Judges need no HTTP access to the site.
+ */
 @Injectable()
 export class SourceFetch {
   private readonly logger = new Logger(SourceFetch.name);
@@ -100,7 +108,11 @@ export class SourceFetch {
     return url ? submissionFilePath(this.env, url) : null;
   }
 
-  /** A regular file whose parent resolves inside `submission_file/`, opened without following a symlink at the last component; the size check and the stream use this one handle (no reopen between check and read). Null otherwise. */
+  /**
+   * Opens only a regular file inside `submission_file/`, without following a
+   * symlink. The size check and the stream share the handle, so the file cannot
+   * be swapped.
+   */
   private async openUpload(
     path: string,
   ): Promise<{ handle: FileHandle; size: number } | null> {

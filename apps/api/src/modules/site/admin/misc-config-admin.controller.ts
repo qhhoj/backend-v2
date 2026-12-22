@@ -22,7 +22,10 @@ import {
 } from './dto/site-admin-params.dto';
 import { MiscConfigAdminService } from './misc-config-admin.service';
 
-/** Config is public (`GET /site` serves every key to everyone): no secrets, and no admin read of values besides the history. */
+/**
+ * Config is public (`GET /site` serves every key to everyone): no secrets, and
+ * no admin read of values besides the history.
+ */
 @RequirePermission('judge.change_miscconfig')
 @ApiTags('Admin: site & settings')
 @Controller('api/internal/admin/site/config')
@@ -33,7 +36,10 @@ export class MiscConfigAdminController {
    * Set a public config value
    *
    * @remarks
-   * Requires `judge.change_miscconfig` and a browser session (API tokens are refused). Creates or replaces a free-form key/value text served to everyone by `GET /site`, so it must never hold a secret. The empty string is a valid value. A changed value records a revision.
+   * Requires `judge.change_miscconfig` and a browser session (API tokens are
+   * refused). Creates or replaces a free-form key/value text served to everyone
+   * by `GET /site`, so it must never hold a secret. The empty string is a valid
+   * value. A changed value records a revision.
    */
   @SessionOnly()
   @Put(':key')
@@ -49,7 +55,10 @@ export class MiscConfigAdminController {
    * Show the history of a config key
    *
    * @remarks
-   * Requires `judge.change_miscconfig`. The key's changes (creation, edits, deletion), newest first, 20 per page, with the editor and the value before and after. Still readable after the key is deleted; an unknown key has an empty history.
+   * Requires `judge.change_miscconfig`. The key's changes (creation, edits,
+   * deletion), newest first, 20 per page, with the editor and the value before
+   * and after. Still readable after the key is deleted; an unknown key has an
+   * empty history.
    */
   @ApiPaginatedResponse(FlatpageRevisionResponse)
   @Get(':key/revisions')
@@ -64,7 +73,8 @@ export class MiscConfigAdminController {
    * Delete a public config value
    *
    * @remarks
-   * Requires `judge.change_miscconfig` and a browser session. Removes the key and records a revision. 404 `not_found` if it does not exist. Returns 204.
+   * Requires `judge.change_miscconfig` and a browser session. Removes the key
+   * and records a revision. 404 `not_found` if it does not exist. Returns 204.
    */
   @SessionOnly()
   @Delete(':key')

@@ -42,7 +42,11 @@ export class ShareReportsService {
     private readonly rateLimits: RateLimitService,
   ) {}
 
-  /** A share the reporter can read and did not make; once per user (409), `REPORT_LIMIT` an hour. The lookup costs a read first, so it cannot probe codes for free. */
+  /**
+   * A share the reporter can read and did not make; once per user (409),
+   * `REPORT_LIMIT` an hour. The lookup costs a read first, so it cannot probe
+   * codes for free.
+   */
   async report(
     principal: Principal,
     { code, ip }: { code: string; ip: string },
@@ -120,7 +124,10 @@ export class ShareReportsService {
     );
   }
 
-  /** Resolves or dismisses every open report of the code, also once its share expired or was deleted; 404 when it has none. */
+  /**
+   * Resolves or dismisses every open report of the code, also once its share
+   * expired or was deleted; 404 when it has none.
+   */
   async settle(
     principal: Principal,
     code: string,

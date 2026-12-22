@@ -27,11 +27,11 @@ export class TicketsController {
    * @remarks
    * Returns tickets the caller may read: their own and those assigned to them,
    * tickets of problems they can edit, tickets filed from contests they can
-   * edit, and every ticket for holders of
-   * `judge.change_ticket`. Filter with `open`, `awaiting` (open tickets whose
-   * newest message is not from staff), `own` (only tickets they filed
-   * or are assigned to), and repeated `user` and `assignee` usernames (at most
-   * 10 each; unknown names match nothing). Paged with `page`.
+   * edit, and every ticket for holders of `judge.change_ticket`. Filter with
+   * `open`, `awaiting` (open tickets whose newest message is not from staff),
+   * `own` (only tickets they filed or are assigned to), and repeated `user` and
+   * `assignee` usernames (at most 10 each; unknown names match nothing). Paged
+   * with `page`.
    */
   @ApiPaginatedResponse(TicketListItemResponse)
   @Get('tickets')
@@ -83,9 +83,11 @@ export class TicketsController {
    * Get a ticket
    *
    * @remarks
-   * Returns the ticket with its messages, assignees and timeline; the internal notes only to staff and assignees.
+   * Returns the ticket with its messages, assignees and timeline; the internal
+   * notes only to staff and assignees.
    * Readable by its creator, its assignees, editors of the linked problem,
-   * editors of the contest it was filed from and staff. Fails with 404 `not_found` for an unknown id and 403 `forbidden`
+   * editors of the contest it was filed from and staff. Fails with 404
+   * `not_found` for an unknown id and 403 `forbidden`
    * for a ticket the caller may not read.
    */
   @Get('tickets/:id')

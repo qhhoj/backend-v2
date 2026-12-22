@@ -3,7 +3,10 @@ import type { FileHandle } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import type { RowChange } from './content-job';
 
-/** Append-only JSON-lines file of the rows a job is about to change: `{collection, id, before, after}` per line (`after` lets a restore check that the row was not edited since: restore only a row that still holds `after`). Never overwrites a file (`wx`), is readable by its owner only (it can hold unpublished statements and private posts), and each chunk is on disk before its rows are written. */
+/**
+ * Holds each row's `before` and `after`. Never overwrites a file, and only its
+ * owner can read it. Each chunk is on disk before its rows are written.
+ */
 export class BackupFile {
   private constructor(private readonly handle: FileHandle) {}
 

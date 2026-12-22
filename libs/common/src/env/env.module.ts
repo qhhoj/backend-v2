@@ -3,7 +3,10 @@ import type { DynamicModule, Provider } from '@nestjs/common';
 import { ENV, TUNING } from './env';
 import type { ProcessConfig } from './env';
 
-/** Provides `ENV` and `TUNING` everywhere: the process's root module declares both here, a spec passes the values it needs. */
+/**
+ * Provides `ENV` and `TUNING` everywhere. The root module of a process declares
+ * both, and a test passes the values it needs.
+ */
 @Module({})
 export class EnvModule {
   static forRoot(config: ProcessConfig<object>, tuning: object): DynamicModule {

@@ -35,7 +35,9 @@ describe('JobProcessor against Redis', () => {
     queue = new Queue(stalledRescore.queue, { connection });
   });
   beforeEach(() => queue.obliterate({ force: true }));
-  /** Workers a spec started, closed after it even when it fails. */
+  /**
+   * Workers that a test started. They are closed after it, even when it fails.
+   */
   const started: Worker[] = [];
   const track = (worker: Worker): Worker => {
     started.push(worker);

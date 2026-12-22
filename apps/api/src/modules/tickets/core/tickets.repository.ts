@@ -152,7 +152,11 @@ export class TicketsRepository {
     return created;
   }
 
-  /** One `updateOne`, a compare-and-set on the changed fields: the changes and their timeline entries commit together, or nothing does. `$slice` keeps the newest `TICKET_TIMELINE_CAP` entries, so a full timeline never refuses the state change. False = the ticket is gone or changed since `read`. */
+  /**
+   * A compare-and-set, so changes and timeline entries commit together.
+   * `$slice` keeps a full timeline from blocking a change. False means it lost
+   * a race.
+   */
   async update(
     ticketId: string,
     changes: TicketChanges,
@@ -174,7 +178,11 @@ export class TicketsRepository {
     return matchedCount === 1;
   }
 
-  /** The cap is part of the filter, so parallel posts can never pass it; false = the ticket is full: at the cap, or a document Mongo refuses to grow past 16 MB (or gone). `byStaff` is stored: staff status changes over time. */
+  /**
+   * The cap is part of the filter, so parallel posts cannot pass it. False
+   * means the ticket is full or gone. `byStaff` is stored, because staff status
+   * changes.
+   */
   async pushMessage(
     ticketId: string,
     message: TicketMessage,

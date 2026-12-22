@@ -22,7 +22,9 @@ export class ImpersonationController {
    * Stop impersonating
    *
    * @remarks
-   * Browser session only. Replaces the impersonation session with a fresh session of the superuser who started it. Errors: 400 `not_impersonating`, 401 `unauthorized` when that user is no longer an active superuser.
+   * Needs a browser session. Replaces the impersonation session with a fresh
+   * session of the superuser who started it. Errors: 400 `not_impersonating`,
+   * and 401 `unauthorized` when that user is not an active superuser now.
    */
   // find-my-way prefers the static 'stop' segment over ':userId'; a test pins this.
   @SessionOnly()
@@ -42,8 +44,12 @@ export class ImpersonationController {
    * Impersonate a user
    *
    * @remarks
-   * Superusers only, browser session only. Replaces the current session with one acting as the target user, whose last-login time is not touched; the response has `impersonatorId` set. Security changes (password, tokens, two-factor) are refused while impersonating.
-   * Errors: 403 `forbidden` when already impersonating, not a superuser, or the target is a superuser; 404 `not_found` for an unknown or inactive user.
+   * Superusers only, browser session only. Replaces the current session with
+   * one acting as the target user, whose last-login time is not touched; the
+   * response has `impersonatorId` set. Security changes (password, tokens,
+   * two-factor) are refused while impersonating.
+   * Errors: 403 `forbidden` when already impersonating, not a superuser, or the
+   * target is a superuser; 404 `not_found` for an unknown or inactive user.
    */
   @ApiParam({ name: 'userId', description: 'Id of the user to act as.' })
   @SessionOnly()

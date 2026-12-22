@@ -71,7 +71,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from contest-actions-status.e2e-spec.ts
 {
   describe('contest action status', () => {
     beforeAll(() => api.reset());
@@ -198,7 +197,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from contest-announcement-fanout.e2e-spec.ts
 {
   describe('contest announcements enqueue the notification fan-out', () => {
     beforeAll(() => api.reset());
@@ -262,7 +260,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from contest-stats.e2e-spec.ts
 {
   describe('contest stats', () => {
     beforeAll(() => api.reset());
@@ -391,7 +388,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from contest-balloons.e2e-spec.ts
 {
   interface BalloonPage {
     data: BalloonResponse[];
@@ -701,7 +697,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from contest-feed-keys.e2e-spec.ts
 {
   const basic = (user: string, password: string) =>
     `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;

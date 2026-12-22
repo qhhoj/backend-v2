@@ -6,7 +6,11 @@ import { HeldCharges } from './held-charges.service';
 import { UploadPartsStore } from './upload-parts.store';
 import { UploadSessionsStore } from './upload-sessions.store';
 
-/** Hourly in every API process: ends what a killed process or a gone upload session left behind. `sweep` (charges and parts) also runs at each create. Every step is idempotent. */
+/**
+ * Hourly in every API process: ends what a killed process or a gone upload
+ * session left behind. `sweep` (charges and parts) also runs at each create.
+ * Every step is idempotent.
+ */
 @Injectable()
 export class UploadPartsSweeper implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(UploadPartsSweeper.name);

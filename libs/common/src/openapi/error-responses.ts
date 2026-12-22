@@ -17,8 +17,8 @@ const ERROR_RESPONSE = {
 } as const;
 
 /**
- * Documents the error envelope on every operation as the `default` response (a route that spells out its own `default` keeps it),
- * and says `ErrorBodyResponse` may carry members beyond the listed ones (`AppError.extra`).
+ * Adds the error envelope as the `default` response unless a route has its own.
+ * `ErrorBodyResponse` allows extra members, which `AppError.extra` can add.
  */
 export function errorResponses(document: OpenAPIObject): OpenAPIObject {
   for (const methods of Object.values(document.paths))

@@ -92,7 +92,10 @@ export class BlogPostsRepository {
     await this.posts.updateOne({ _id: id }, { $set: changes }).exec();
   }
 
-  /** `update`, but only while no moderator has hidden the post; false when one has (so a stale read cannot make a moderator-hidden post public). */
+  /**
+   * `update`, but only while no moderator has hidden the post; false when one
+   * has (so a stale read cannot make a moderator-hidden post public).
+   */
   async updateUnlessModeratorHidden(
     id: string,
     changes: Partial<BlogPost>,
@@ -106,7 +109,10 @@ export class BlogPostsRepository {
     return matchedCount > 0;
   }
 
-  /** The post and its discussion (votes, comments with their votes and reports, the lock, the numbering counter) in one transaction; legacy left the comments orphaned. Returns the comment authors, whose contribution points change. */
+  /**
+   * Deletes the post and its discussion in one transaction, so no comments are
+   * orphaned. Returns the comment authors, whose contribution points change.
+   */
   async deleteWithDiscussion(id: string): Promise<string[]> {
     const page = { 'page.type': 'blog', 'page.id': id };
     let authors: string[] = [];

@@ -16,7 +16,11 @@ export const replayRefusal = (
     message,
   });
 
-/** Gives a refusal that has no `issues` (the viewer's 404 and 403, the rate limit's 429) one coded after its error code; headers such as `Retry-After` survive. */
+/**
+ * Gives a refusal that has no `issues` (the viewer's 404 and 403, the rate
+ * limit's 429) one coded after its error code; headers such as `Retry-After`
+ * survive.
+ */
 const withIssueCode = (error: unknown): unknown => {
   if (!(error instanceof AppError) || error.extra?.issues) return error;
   return new AppError(

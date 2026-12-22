@@ -1,4 +1,8 @@
-/** Runs `attempt` up to `attempts` times while it reports a lost compare-and-set race (false), each time reading afresh; true as soon as one attempt wins. An error from `attempt` is not retried. */
+/**
+ * Runs `attempt` up to `attempts` times while it reports a lost compare-and-set
+ * race (false), each time reading afresh; true as soon as one attempt wins. An
+ * error from `attempt` is not retried.
+ */
 export async function retryOnConflict(
   attempt: () => Promise<boolean>,
   attempts: number,

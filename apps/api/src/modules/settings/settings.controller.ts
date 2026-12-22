@@ -36,7 +36,10 @@ export class SettingsController {
    * List site settings
    *
    * @remarks
-   * Requires `judge.change_settings`. Returns every registered setting with its description, current value, default and whether it differs from the default; the superuser-only keys (see `PATCH`) only to a superuser. Secret parts (keys, passwords) are never returned; they read `{set: boolean}`.
+   * Requires `judge.change_settings`. Returns every registered setting with its
+   * description, current value, default and whether it differs from the
+   * default; the superuser-only keys (see `PATCH`) only to a superuser. Secret
+   * parts (keys, passwords) are never returned; they read `{set: boolean}`.
    */
   @Get()
   list(@CurrentAuth() auth: AuthContext): Promise<SettingResponse[]> {
@@ -47,7 +50,11 @@ export class SettingsController {
    * Change a site setting
    *
    * @remarks
-   * Requires `judge.change_settings` and a browser session (API tokens are refused); `mail.smtpUrl`, `organization.adminRoleId`, every `auth.*` key, `discord.webhooks`, `polygon.apiKey`, `polygon.apiSecret`, `polygon.accountName`, `externalJudge.baseUrl` and `externalJudge.apiToken` also need a superuser, to read as well. Sets the value of one setting and records a revision with the acting user. Object-valued settings are merged into the stored value. `null` is refused. Errors: 400 `validation_failed` on `key` for an unknown key and on `value` when it does not fit the setting, 403 `superuser_only` on `key` for a superuser-only key.
+   * Requires `judge.change_settings` and a browser session. Credentials,
+   * `auth.*` keys, `organization.adminRoleId` and the keys that send data to
+   * other sites also need a superuser, to read as well. Object values are
+   * merged, `null` is refused, and a revision is recorded. Errors: 400
+   * `validation_failed` on `key` or `value`, 403 `superuser_only`.
    */
   @SessionOnly()
   @Patch(':key')
@@ -63,7 +70,11 @@ export class SettingsController {
    * Restore a setting to an earlier revision
    *
    * @remarks
-   * Requires `judge.change_settings` and a browser session; the superuser-only keys of `PATCH` also need a superuser. Writes the value the setting had before the given revision, as a new revision. Secret values are not stored in revisions, so they are never restored. Errors: 400 `validation_failed` on `key` for an unknown key, 403 `superuser_only` on `key` for a superuser-only key, 404 `not_found` for an unknown revision, 409 `secret_unrestorable` when the revision has nothing restorable because the value is secret.
+   * Requires `judge.change_settings` and a browser session; superuser-only keys
+   * also need a superuser. Writes the value from before the given revision as a
+   * new revision. Errors: 400 `validation_failed` for an unknown key, 403
+   * `superuser_only`, 404 `not_found` for an unknown revision, and 409
+   * `secret_unrestorable` because secrets are not stored in revisions.
    */
   @SessionOnly()
   @HttpCode(200)
@@ -79,7 +90,12 @@ export class SettingsController {
    * List the revisions of a setting
    *
    * @remarks
-   * Requires `judge.change_settings`; the superuser-only keys of `PATCH` also need a superuser. Returns the change history of one setting, newest first, with the values before and after, the changed fields and the acting user. Paged, default 20 per page (max 100). Errors: 400 `validation_failed` on `key` for an unknown key, 403 `superuser_only` on `key` for a superuser-only key.
+   * Requires `judge.change_settings`; the superuser-only keys of `PATCH` also
+   * need a superuser. Returns the change history of one setting, newest first,
+   * with the values before and after, the changed fields and the acting user.
+   * Paged, default 20 per page (max 100). Errors: 400 `validation_failed` on
+   * `key` for an unknown key, 403 `superuser_only` on `key` for a
+   * superuser-only key.
    */
   @ApiPaginatedResponse(SettingRevisionResponse)
   @Get(':key/revisions')

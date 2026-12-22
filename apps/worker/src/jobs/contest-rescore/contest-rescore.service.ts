@@ -31,7 +31,10 @@ export class ContestRescoreService {
     private readonly replays: JobProducer<ContestReplayJob>,
   ) {}
 
-  /** Legacy `rescore_contest` plus the per-submission `update_contest` it relied on: every contest submission's points from its case totals and the contest's current problems, then every participation through the coalesced recompute. Rows of problems no longer in the contest keep their points. A contest that has ratings is re-rated afterwards (disqualifications and scoring edits change the standings the ratings came from); an enqueue failure fails the run, and the retry rescores again. Last, the contest's replay is rebuilt: a request that cannot be queued never fails the run. */
+  /**
+   * Rescores every contest row and participation, then queues a re-rate if the
+   * contest has ratings. A failed replay request does not fail the run.
+   */
   async rescore(
     contestId: string,
     scope: ContestRescoreScope = {},
@@ -42,15 +45,19 @@ export class ContestRescoreService {
     const participations = await this.recomputeParticipations(contestId, scope);
     if (await this.contestResults.hasRatings(contestId))
       await this.ratings.add({ contestId });
-    // Waits for the judge to settle after the end: a build that starts earlier is a no-op (no head is written before then).
-    // Derived, repairable data: a lost request is repaired by the next replay read or by the editor's button.
+    // A build that starts before the judge settles after the end does nothing.
+    // A lost request is repaired by the next replay read or the editor's
+    // button.
     await notifyReplayBuild(this.replays, contestId, {
       delayMs: replayDelayMs(contest.endTime, new Date()),
     });
     return { rescored, participations };
   }
 
-  /** Points of every contest submission (in the scope) of the contest's current problems, written only where they changed. */
+  /**
+   * Points of every contest submission (in the scope) of the contest's current
+   * problems, written only where they changed.
+   */
   private async rescoreSubmissions(
     contestId: string,
     contest: ScoringContest,

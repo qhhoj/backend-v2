@@ -48,13 +48,12 @@ export class BalloonsController {
    * List the balloon queue of a contest
    *
    * @remarks
-   * For contests with balloons on, available to editors and the balloon
-   * volunteers they listed; a volunteer who is also a contestant is refused
-   * (403 `contestant_forbidden`, and `balloons_forbidden` for others, 404
-   * `balloons_off` when balloons are off). The queue is derived from the live
-   * solves; filter with `state` (pending by default, delivered or all) and
-   * page with `page` and `pageSize`. While the contest is frozen readers who
-   * cannot edit get no solve times or totals, and each such read is audited.
+   * For editors and the listed balloon volunteers of a contest with balloons
+   * on. A volunteer who also competes gets 403 `contestant_forbidden`, others
+   * get `balloons_forbidden`, and 404 `balloons_off` means balloons are off.
+   * Filter with `state` (pending by default, delivered or all) and page with
+   * `page` and `pageSize`. During a freeze, non-editors get no solve times or
+   * totals, and their reads are audited.
    */
   @Get()
   @ApiBalloonPage()

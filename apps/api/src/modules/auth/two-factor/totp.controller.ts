@@ -26,7 +26,11 @@ export class TotpController {
    * Start authenticator app setup
    *
    * @remarks
-   * Browser session only, not while impersonating. Requires the current password. Generates a TOTP secret, keeps it pending on the session and returns it with an `otpauth://` URL for a QR code; setup finishes with `POST /auth/2fa/totp/confirm`. Errors: 400 `invalid_credentials` (wrong password), 400 `invalid_code` when TOTP is already enabled.
+   * Browser session only, not while impersonating. Requires the current
+   * password. Generates a TOTP secret, keeps it pending on the session and
+   * returns it with an `otpauth://` URL for a QR code; setup finishes with
+   * `POST /auth/2fa/totp/confirm`. Errors: 400 `invalid_credentials` (wrong
+   * password), 400 `invalid_code` when TOTP is already enabled.
    */
   @SessionOnly()
   @NoImpersonation()
@@ -42,7 +46,10 @@ export class TotpController {
    * Finish authenticator app setup
    *
    * @remarks
-   * Browser session only, not while impersonating. Checks a code from the app against the pending secret, enables TOTP and returns the one-time scratch (backup) codes, shown only now. Errors: 400 `invalid_code` for a wrong code or when there is no pending setup.
+   * Browser session only, not while impersonating. Checks a code from the app
+   * against the pending secret, enables TOTP and returns the one-time scratch
+   * (backup) codes, shown only now. Errors: 400 `invalid_code` for a wrong code
+   * or when there is no pending setup.
    */
   @SessionOnly()
   @NoImpersonation()
@@ -58,7 +65,11 @@ export class TotpController {
    * Pass the second factor with a TOTP or scratch code
    *
    * @remarks
-   * Browser session. Accepts a 6-digit app code or an unused scratch code and marks the session as fully signed in. A scratch code works once and a TOTP step cannot be replayed. Does nothing when the session already passed. Attempts share a per-account budget (10 in 15 minutes and 50 a day, 429 `rate_limited`); 400 `invalid_code` for a wrong code. Returns 204.
+   * Browser session. Accepts a 6-digit app code or an unused scratch code and
+   * marks the session as fully signed in. A scratch code works once and a TOTP
+   * step cannot be replayed. Does nothing when the session already passed.
+   * Attempts share a per-account budget (10 in 15 minutes and 50 a day, 429
+   * `rate_limited`); 400 `invalid_code` for a wrong code. Returns 204.
    */
   @SessionOnly()
   @AllowBeforeTwoFactor()
@@ -73,7 +84,9 @@ export class TotpController {
    * Turn off authenticator app sign-in
    *
    * @remarks
-   * Browser session only, not while impersonating. Needs a valid TOTP or scratch code; removes the secret and the scratch codes. Errors: 400 `totp_not_enabled`, 400 `invalid_code`, 429 `rate_limited`. Returns 204.
+   * Browser session only, not while impersonating. Needs a valid TOTP or
+   * scratch code; removes the secret and the scratch codes. Errors: 400
+   * `totp_not_enabled`, 400 `invalid_code`, 429 `rate_limited`. Returns 204.
    */
   @SessionOnly()
   @NoImpersonation()
@@ -87,7 +100,10 @@ export class TotpController {
    * Replace the scratch codes
    *
    * @remarks
-   * Browser session only, not while impersonating. Needs a valid TOTP or scratch code, then replaces all scratch codes with a new set, returned once. Errors: 400 `totp_not_enabled`, 400 `invalid_code`, 429 `rate_limited`.
+   * Browser session only, not while impersonating. Needs a valid TOTP or
+   * scratch code, then replaces all scratch codes with a new set, returned
+   * once. Errors: 400 `totp_not_enabled`, 400 `invalid_code`, 429
+   * `rate_limited`.
    */
   @SessionOnly()
   @NoImpersonation()
@@ -103,7 +119,8 @@ export class TotpController {
    * Count unused scratch codes
    *
    * @remarks
-   * Browser session only, not while impersonating. Returns how many scratch codes are left; 400 `totp_not_enabled` when TOTP is off.
+   * Browser session only, not while impersonating. Returns how many scratch
+   * codes are left; 400 `totp_not_enabled` when TOTP is off.
    */
   @SessionOnly()
   @NoImpersonation()

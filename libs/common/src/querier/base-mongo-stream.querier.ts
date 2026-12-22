@@ -30,7 +30,11 @@ export interface StreamHandlers {
   onDelete?: (id: unknown) => void;
 }
 
-/** In-memory read model for small, simple, frequently read data. Deletes reach `onDelete` only when the subclass passes one; without it a deleted row lingers until the next resync. */
+/**
+ * In-memory read model for small, simple, frequently read data. Deletes reach
+ * `onDelete` only when the subclass passes one; without it a deleted row
+ * lingers until the next resync.
+ */
 export abstract class BaseMongoStreamQuerier {
   private readonly streamLogger = new Logger(BaseMongoStreamQuerier.name);
   /** One list per snapshot load in flight: the stream events handled since that load began. */
@@ -44,16 +48,16 @@ export abstract class BaseMongoStreamQuerier {
   }
 
   /**
-   * Loads the snapshot with `resync` and follows changes from the moment before that load, so no change can fall
-   * into a gap (a change the snapshot already holds is applied again, which is harmless: handlers are upserts).
-   * A closed stream is replaced and resynced the same way.
+   * Watches from the moment before the load, so no change falls into a gap. A
+   * change may apply twice, which is harmless because the handlers are upserts.
    */
   async setupMongoStream(
     model: Model<any>,
     pipeline: Record<string, unknown>[],
     handlers: StreamHandlers,
   ) {
-    // A spec module that declares no tuning (`EnvModule.forValues`) follows the streams, as production does.
+    // A test module with no tuning for this follows the streams, as production
+    // does.
     if (this.tuning.mongoStreams === false) return handlers.resync();
     const syncAndWatch = async () => {
       const stream = this.getModelStream(
@@ -92,7 +96,10 @@ export abstract class BaseMongoStreamQuerier {
     );
   }
 
-  /** The server's current operation time: a stream started at it misses no write acknowledged before this call. */
+  /**
+   * A stream that starts at this time misses no write acknowledged before the
+   * call.
+   */
   private async clusterTime(model: Model<any>) {
     const { operationTime } = await model.db.db!.command({ ping: 1 });
     return operationTime as Timestamp;
@@ -140,8 +147,8 @@ export abstract class BaseMongoStreamQuerier {
   }
 
   /**
-   * Loads a fresh state and installs it, then re-applies the stream events handled during the load: they went to
-   * the state being replaced, and the snapshot may predate them. Every resync swaps its state through here.
+   * Events that arrive during the load went to the state being replaced, so
+   * they are applied again after the swap.
    */
   protected async replaceState<State>(
     load: () => Promise<State>,

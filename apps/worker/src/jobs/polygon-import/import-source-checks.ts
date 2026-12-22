@@ -40,7 +40,11 @@ export function checkedFileOf(
 
 type WrittenSources = Pick<ImportedProblem, 'data' | 'localEdits'>;
 
-/** Each checked kind whose source the import wrote, with the file a judge compiles (null: none). A source a sync kept is not the package's, so it is left out. */
+/**
+ * Each checked kind whose source the import wrote, with the file a judge
+ * compiles (null: none). A source a sync kept is not the package's, so it is
+ * left out.
+ */
 function writtenSources({ data, localEdits }: WrittenSources) {
   const kept = localEdits?.kept ?? [];
   return CHECKED_SOURCE_KINDS.filter(
@@ -48,7 +52,10 @@ function writtenSources({ data, localEdits }: WrittenSources) {
   ).map((kind) => ({ kind, file: checkedFileOf(data, kind) }));
 }
 
-/** The compile check state an import writes in its own transaction, so no result of a replaced file outlives the commit: `pending` for each source it wrote, null where it wrote none; a kept source keeps its check. */
+/**
+ * Written in the import's own transaction, so no check result of a replaced
+ * file survives it. A kept source keeps its check.
+ */
 export function importedSourceChecks(
   imported: WrittenSources,
   dataVersion: number,
@@ -61,7 +68,11 @@ export function importedSourceChecks(
   );
 }
 
-/** After an import put its files in place, the checker and interactor it wrote are compiled on a judge, as an upload in the editor is; the editor shows the result. */
+/**
+ * After an import put its files in place, the checker and interactor it wrote
+ * are compiled on a judge, as an upload in the editor is; the editor shows the
+ * result.
+ */
 @Injectable()
 export class ImportSourceChecks {
   constructor(
@@ -69,7 +80,10 @@ export class ImportSourceChecks {
     private readonly checks: JobProducer<SourceCheckJob>,
   ) {}
 
-  /** The transaction already marked these checks pending (`importedSourceChecks`); a later upload in the editor wins, because the job acts only on the check of its own `dataVersion`. Never throws: the import stands, and the editor shows the check as pending. */
+  /**
+   * A later upload in the editor wins, because the job acts only on its own
+   * `dataVersion`. Never throws, so the import stands.
+   */
   async checkAfterImport(
     { problemId, dataVersion }: AppliedImport,
     imported: WrittenSources,

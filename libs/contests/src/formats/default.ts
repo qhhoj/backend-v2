@@ -7,7 +7,10 @@ import {
   unfrozen,
 } from './shared';
 
-/** Legacy `DefaultContestFormat`: best points per problem; the time is the problem's latest submission (even a worse one); cumtime adds the times of scored problems. */
+/**
+ * A problem's time is that of its latest submission, even a worse one. Cumtime
+ * adds the times of the scored problems.
+ */
 export const defaultFormat: ContestFormat<Record<string, never>> = {
   parseConfig: rejectConfig,
   score(rows, _config, context) {

@@ -19,12 +19,10 @@ export class BestSubmissionsController {
    *
    * @remarks
    * Public. One row per user: their judged submission with the most points,
-   * ties broken by less time, then less memory, then the earlier submission.
-   * Rows are ordered the same way (`page` from 1, `pageSize` 1-100, default
-   * 50); submissions without points, unlisted and banned users are left out.
-   * Visibility follows the submission list: other users' submissions of a
-   * contest whose list is closed to the viewer are left out. Unknown or
-   * invisible problems are 404 `not_found`.
+   * then less time, less memory and earlier time. Rows use the same order
+   * (`pageSize` 1-100, default 50). Submissions without points and unlisted or
+   * banned users are left out, as are those of contests whose submission list
+   * is closed to you. 404 `not_found` for an unknown or invisible problem.
    */
   @Public()
   @ApiPaginatedResponse(SubmissionListItemResponse)

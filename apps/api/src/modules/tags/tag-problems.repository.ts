@@ -53,7 +53,7 @@ export class TagProblemsRepository {
     return this.tagProblems.create(fields);
   }
 
-  /** Atomic "add unless present": false when the tag was already on the problem (legacy `unique_together` + `IntegrityError: pass`). */
+  /** Atomic add: false when the tag is already on the problem. */
   async assign(id: string, assignment: TagAssignment): Promise<boolean> {
     const { matchedCount } = await this.tagProblems
       .updateOne(

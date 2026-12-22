@@ -9,7 +9,10 @@ export const DEFAULT_CONTEST_DATA_LIMITS: ContestDataLimits = {
 export interface ContestDataTuning {
   contestDataLimits: ContestDataLimits;
 }
-/** A failed job is dropped, so the status returns to `none`; the message reaches only the worker log and never holds a source. */
+/**
+ * A failed job is dropped, so the status returns to `none`; the message reaches
+ * only the worker log and never holds a source.
+ */
 export class ContestDataError extends Error {}
 
 export interface DataRow {
@@ -36,7 +39,7 @@ export function safeSegment(name: string): string {
     : cleaned;
 }
 
-/** Legacy layout; rows best first. Problem codes are already `[a-z0-9_]`. */
+/** `rows` come best first. Problem codes are already `[a-z0-9_]`. */
 export function planEntries(rows: readonly DataRow[]): DataEntry[] {
   const folders = new Map<string, string>();
   const taken = new Set<string>();

@@ -34,7 +34,10 @@ const SUBMISSIONS = '/api/internal/submissions';
 const JURY_TEXT =
   "checker failed with exit code 3: FAIL Participant found 12 days, which is strictly better than jury's 8 days";
 
-/** The judge's internal-error message reaches the problem's editors only: never the submitter or another contestant, on any route. */
+/**
+ * The judge's internal-error message reaches the problem's editors only: never
+ * the submitter or another contestant, on any route.
+ */
 describe('internal error messages', () => {
   let api: ApiTest;
   let catalog: Catalog;

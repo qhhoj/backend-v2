@@ -31,14 +31,21 @@ const polygonCheckerOf = (checker: XmlElement | null): string | null =>
   (checker && childOf(checker, 'source')?.attributes.path) ??
   null;
 
-/** testlib's hcmp reads one integer token, which the judge's `standard` compares the same way. Every other `std::*` checker compares token streams across lines (or, lcmp, all-or-nothing per line), which no built-in matches, so it runs from the package's own testlib source like a custom one. */
+/**
+ * Only hcmp matches the judge's `standard`, which reads one integer. Other
+ * `std::*` checkers have no built-in match, so they run from the package's
+ * source.
+ */
 const STANDARD_EQUIVALENT = 'std::hcmp.cpp';
 const STANDARD_CHECKER: CheckerAssets = {
   checker: 'standard',
   checkerArgs: null,
   checkerSource: null,
 };
-/** Polygon's problem-wide "treat points from checker as percent": a testlib `quitp(x)` is x% of the test, for the checker and the interactor alike. */
+/**
+ * Polygon's problem-wide "treat points from checker as percent": a testlib
+ * `quitp(x)` is x% of the test, for the checker and the interactor alike.
+ */
 export const pointsArePercent = (root: XmlElement): boolean =>
   descendant(root, 'judging')?.attributes[
     'treat-points-from-checker-as-percent'
@@ -63,7 +70,10 @@ const sourcePath = (
   return path;
 };
 
-/** hcmp maps to `standard`; any other testlib checker is a problem-wide bridged C++ checker (per-case rows never carry `bridged`). */
+/**
+ * hcmp maps to `standard`; any other testlib checker is a problem-wide bridged
+ * C++ checker (per-case rows never carry `bridged`).
+ */
 function parseChecker(root: XmlElement, checker: XmlElement): CheckerAssets {
   if (checker.attributes.type !== 'testlib')
     throw new PolygonImportError(
@@ -83,7 +93,10 @@ function parseChecker(root: XmlElement, checker: XmlElement): CheckerAssets {
   };
 }
 
-/** Polygon's `<judging run-count>`: how many times the solution runs per test. Absent means one (packages from before the attribute). */
+/**
+ * Polygon's `<judging run-count>`: how many times the solution runs per test.
+ * Absent means one (packages from before the attribute).
+ */
 const SINGLE_RUN = '1';
 
 /** A run-twice package would import as a one-run problem and be misjudged, so any count but one is refused. */
@@ -97,7 +110,10 @@ function assertSingleRun(root: XmlElement): void {
   );
 }
 
-/** Legacy `parse_assets`, with Polygon's model for an interactor: the problem checker still decides each case, reading what the interactor wrote (init.yml `interactive.checker`). An hcmp checker maps to `standard` there too. The returned paths come from problem.xml and are resolved by `PolygonPackage`, never used directly. A package that runs the solution more than once per test is refused first (`assertSingleRun`). */
+/**
+ * With an interactor, the checker still decides each case. The returned paths
+ * come from problem.xml, so only `PolygonPackage` may resolve them.
+ */
 export function parseAssets(root: XmlElement): PolygonAssets {
   assertSingleRun(root);
   const checker = descendant(root, 'checker');

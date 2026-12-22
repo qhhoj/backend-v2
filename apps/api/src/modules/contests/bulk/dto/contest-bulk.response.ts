@@ -6,13 +6,17 @@ export class BulkContestResultResponse {
   /** The contest key from the request. */
   key!: string;
   /** `done` when the contest changed, `unchanged` when it already was so, `failed` when the edit was refused. */
-  // One shared enum component for every bulk route (the OpenAPI quality spec).
+  // One shared enum component for every bulk route, so the OpenAPI schema has
+  // no copies.
   @ApiProperty({
     enum: BULK_OUTCOMES,
     enumName: 'BulkVisibilityOutcome',
   })
   outcome!: BulkOutcome;
-  /** Set when failed: the error code the single-contest PATCH would answer (`not_found`, `forbidden`, `conflict`, ...), or `too_many_tags`. */
+  /**
+   * Set when failed: the error code the single-contest PATCH would answer
+   * (`not_found`, `forbidden`, `conflict`, ...), or `too_many_tags`.
+   */
   reason?: string;
 }
 

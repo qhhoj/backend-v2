@@ -9,7 +9,11 @@ export const MODERATION_STATES = [
 ] as const;
 export type ModerationState = (typeof MODERATION_STATES)[number];
 
-/** The moderation board's lists: `hidden` (drafts), `scheduled` (visible, publishing later), `organization` (every organization post) or `any` (every post). */
+/**
+ * The moderation board's lists: `hidden` (drafts), `scheduled` (visible,
+ * publishing later), `organization` (every organization post) or `any` (every
+ * post).
+ */
 export class PostModerationQueryDto {
   @IsIn(MODERATION_STATES) state!: ModerationState;
 

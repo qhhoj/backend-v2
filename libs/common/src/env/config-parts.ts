@@ -5,7 +5,10 @@ import type { EnvReader } from './env-reader';
 import { parseIpList } from './ip-allowlist';
 import { parseOriginList } from './origin-list';
 
-/** A group of env vars a process may declare: `read` parses them, `check` refuses values that parse but are unusable. */
+/**
+ * A group of env vars a process may declare: `read` parses them, `check`
+ * refuses values that parse but are unusable.
+ */
 export interface ConfigPart<Config> {
   read(reader: EnvReader): Config;
   check?(config: Config): string[];
@@ -58,12 +61,22 @@ export interface WebConfig {
   tokenSecret: string;
   /** Keys and signs the Redis session records. Rotating it ends every session. */
   sessionSecret: string;
-  /** false, or a comma-separated list of proxy addresses (IPs/CIDRs/`loopback`) whose forwarding headers are trusted. */
+  /**
+   * false, or a comma-separated list of proxy addresses (IPs/CIDRs/`loopback`)
+   * whose forwarding headers are trusted.
+   */
   trustProxy: false | string;
-  /** Client IPs/CIDRs (IPv4 or IPv6) that may hold more live event streams than `perIp` (a school lab behind one NAT); empty means none. */
+  /**
+   * Client IPs/CIDRs (IPv4 or IPv6) that may hold more live event streams than
+   * `perIp` (a school lab behind one NAT); empty means none.
+   */
   sseIpAllowlist: string[];
   cookieSecure: boolean;
-  /** Browser origins besides SITE_URL's that may send cookie requests (a staging frontend on the same api); exact match, empty means none. Links in mails, feeds and OAuth stay on SITE_URL. */
+  /**
+   * Browser origins besides SITE_URL's that may send cookie requests (a staging
+   * frontend on the same api); exact match, empty means none. Links in mails,
+   * feeds and OAuth stay on SITE_URL.
+   */
   extraOrigins: string[];
 }
 
@@ -133,7 +146,10 @@ export const listen: ConfigPart<ListenConfig> = {
 };
 
 export interface MediaConfig {
-  /** Directory of uploaded files (images, PDF statements, materials, submission files); nginx serves it at `mediaUrl`. */
+  /**
+   * Directory of uploaded files (images, PDF statements, materials, submission
+   * files); nginx serves it at `mediaUrl`.
+   */
   mediaRoot: string;
   /** Public URL prefix of `mediaRoot`, without a trailing slash. */
   mediaUrl: string;
@@ -145,7 +161,10 @@ export const media: ConfigPart<MediaConfig> = {
   }),
 };
 
-/** The media root and the data roots the api serves and the worker writes; both processes declare this part, so both read the same four variables. */
+/**
+ * The media root and the data roots the api serves and the worker writes; both
+ * processes declare this part, so both read the same four variables.
+ */
 export interface DataRootsConfig extends MediaConfig {
   /** Shared judge volume: `<root>/<code>/` holds init.yml, the archive and checker/grader sources. */
   problemDataRoot: string;
@@ -182,7 +201,10 @@ export interface JudgeLinkConfig {
   judgeBridgePort: number;
   /** Interface the judge port listens on; loopback by default. Any other address needs the TLS pair below. */
   judgeBridgeHost: string;
-  /** PEM certificate chain and private key of the judge port; both or neither. Without them the bridge serves only on loopback. */
+  /**
+   * PEM certificate chain and private key of the judge port; both or neither.
+   * Without them the bridge serves only on loopback.
+   */
   judgeBridgeTlsCert: string | null;
   judgeBridgeTlsKey: string | null;
 }

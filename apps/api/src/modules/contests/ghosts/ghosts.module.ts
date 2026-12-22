@@ -7,7 +7,10 @@ import { GhostsController } from './ghosts.controller';
 import { GhostsRepository } from './ghosts.repository';
 import { GhostsService } from './ghosts.service';
 
-/** Ghost participations of a contest (staff-imported historical standings). A changed set queues a replay build, hence the queue. */
+/**
+ * Ghost participations of a contest (staff-imported historical standings). A
+ * changed set queues a replay build, hence the queue.
+ */
 @Module({
   imports: [
     ContestAccessModule,

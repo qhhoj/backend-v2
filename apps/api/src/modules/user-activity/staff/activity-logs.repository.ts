@@ -5,7 +5,10 @@ import { ACTIVITY_PAGE_SIZE } from '@libs/community';
 import { User, UserActivity, UserSession, uuidStr } from '@libs/database';
 import type { FilterQuery, Model } from 'mongoose';
 
-/** `{ at }` only: the `{at}`, `{userId, at}` and `{ip, at}` indexes serve it as a backward scan with no sort stage. A tie-breaker on `_id` would force a blocking sort of the whole window. Rows of one millisecond may repeat or skip across a page boundary; acceptable for logs. */
+/**
+ * Sorting by `at` alone lets the indexes serve the order. A tie-breaker would
+ * force a blocking sort, so tied rows may repeat or skip between pages.
+ */
 const NEWEST_FIRST = { at: -1 } as const;
 
 export interface ActivityLogRow {
@@ -78,7 +81,10 @@ export class ActivityLogsRepository {
     };
   }
 
-  /** Rows and sessions of one user. The empty id is refused: an undefined `userId` would be dropped from the filter and delete everything. */
+  /**
+   * Rows and sessions of one user. The empty id is refused: an undefined
+   * `userId` would be dropped from the filter and delete everything.
+   */
   async deleteForUser(userId: string): Promise<DeletedCounts> {
     if (!userId) throw new Error('deleteForUser needs a user id');
     return this.deleteWhere({ userId });

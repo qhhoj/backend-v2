@@ -6,9 +6,8 @@ import type { EnvSource } from './env-reader';
 export const ENV = Symbol('ENV');
 
 /**
- * The fixed values of the running process, declared once at its root (`EnvModule.forRoot`'s second argument): limits,
- * costs and outbound clients production never varies and specs replace (`setupApiTest({ tuning })`). Never read from
- * the environment. A consumer types it as the part it reads, as with `ENV`.
+ * Fixed values of the process, such as limits and costs, set in
+ * `EnvModule.forRoot` and never read from the environment. Tests replace them.
  */
 export const TUNING = Symbol('TUNING');
 
@@ -29,8 +28,8 @@ export type ConfigOf<Process> =
   Process extends ProcessConfig<infer Config> ? Config : never;
 
 /**
- * A process's config from its parts. `load` reads only the variables those parts name and ignores every other one,
- * so one env file serves all three processes. It reports every problem at once: read problems, then each part's check.
+ * `load` reads only the variables that the parts name, so all three processes
+ * can share one env file. It reports every problem at once.
  */
 export function processConfig<Parts extends ConfigPart<object>[]>(
   ...parts: Parts

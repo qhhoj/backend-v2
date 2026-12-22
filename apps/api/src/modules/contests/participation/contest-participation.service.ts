@@ -66,7 +66,10 @@ const FROZEN_SCORE_ORDER = {
 
 const forbidden = (message: string) => new AppError('forbidden', 403, message);
 
-/** What a register or join request brings besides the contest: the access code it typed and its address (rate limits). */
+/**
+ * What a register or join request brings besides the contest: the access code
+ * it typed and its address (rate limits).
+ */
 export interface JoinCredentials {
   accessCode: string | undefined;
   /** Whether the request ticked the rules box. */
@@ -83,7 +86,6 @@ interface JoinContext {
   credentials: JoinCredentials;
 }
 
-/** Legacy `ContestRegister`, `ContestJoin`, `ContestLeave` and `ContestParticipationList`. */
 @Injectable()
 export class ContestParticipationService {
   constructor(
@@ -138,7 +140,7 @@ export class ContestParticipationService {
     );
   }
 
-  /** Legacy `ContestRegister` refusals, in legacy order. */
+  /** The order of these checks decides which refusal the user gets. */
   private assertMayRegister(
     principal: Principal,
     contest: ContestDocument,
@@ -153,7 +155,11 @@ export class ContestParticipationService {
     if (contestPhase(contest, now) === 'ended') throw refusal('contest_ended');
   }
 
-  /** Legacy `join_contest`: a virtual run after the end (editors and testers spectate instead, ended or not), else the live participation; it becomes the current one. */
+  /**
+   * After the end this starts a virtual run, else it joins the live one.
+   * Editors and testers always spectate. The joined row becomes the current
+   * one.
+   */
   async join(
     principal: Principal,
     key: string,
@@ -259,7 +265,10 @@ export class ContestParticipationService {
     );
   }
 
-  /** The acceptance to store with a new row: none when the contest has no rules; `rules_not_accepted` when it has and the request did not tick the box; `rules_changed` when the revision the request read is no longer the current one. A request without a revision (a client from an older cached bundle) is refused with `rules_changed`, so it reloads the rules and asks again. */
+  /**
+   * A request without a rules revision comes from an older cached page. It gets
+   * `rules_changed`, so that the page reloads the rules and asks again.
+   */
   private acceptanceFor(
     contest: ContestDocument,
     { acceptRules, acceptRulesRevision }: JoinCredentials,
@@ -274,7 +283,11 @@ export class ContestParticipationService {
     };
   }
 
-  /** The first join after registering starts the clock, and asks for the rules again when they changed since the registration; a participation whose time ran out continues as a spectator. */
+  /**
+   * The first join after registering starts the clock, and asks for the rules
+   * again when they changed since the registration; a participation whose time
+   * ran out continues as a spectator.
+   */
   private async reenter(
     { principal, contest, credentials }: JoinContext,
     existing: ParticipationDocument,
@@ -425,7 +438,10 @@ export class ContestParticipationService {
       throw refusal('banned_from_contest');
   }
 
-  /** Editors skip the code; a missing code costs nothing; each wrong code spends the user's and the IP's budget. A right one, and a refusal, cost nothing. */
+  /**
+   * Editors skip the code; a missing code costs nothing; each wrong code spends
+   * the user's and the IP's budget. A right one, and a refusal, cost nothing.
+   */
   private async assertAccessCode(
     principal: Principal,
     contest: ContestDocument,

@@ -2,7 +2,7 @@ import type { User } from '@libs/database';
 import { LEGACY_APPEARANCE_ACCENTS } from './appearance';
 import type { AppearanceResponse } from './appearance.response';
 
-/** The Clay and Glass theme ids (retired 2026-11-15) and what each became; the SPA maps them the same way. */
+/** Retired theme ids and their replacements. The SPA maps them the same way. */
 const LEGACY_SITE_THEMES: Readonly<Record<string, string>> = {
   'clay-light': 'light',
   'glass-light': 'light',
@@ -20,9 +20,8 @@ export const currentSiteTheme = (siteTheme: string): string =>
     : siteTheme;
 
 /**
- * A look in the current shape: a retired accent becomes its successor, the Glass levels are dropped, and absent keys
- * stay absent. Used on write (what is stored) and on read (looks stored before palette A). Every value was checked by
- * `AppearanceDto` when it was written.
+ * Replaces retired accents and drops unknown keys. It runs on write and on
+ * read, because stored looks can hold the old shape.
  */
 export function currentAppearance(
   look: User['appearance'],

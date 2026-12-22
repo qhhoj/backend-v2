@@ -31,7 +31,10 @@ export class PolygonAutoSyncService {
     private readonly syncs: JobProducer<PolygonImportJob>,
   ) {}
 
-  /** One pass over the auto-sync problems; a problem in a running contest is deferred to a later pass (a queued sync waits again when it runs). */
+  /**
+   * One pass over the auto-sync problems; a problem in a running contest is
+   * deferred to a later pass (a queued sync waits again when it runs).
+   */
   async run(now = new Date()): Promise<AutoSyncSummary> {
     const summary: AutoSyncSummary = { checked: 0, queued: 0, deferred: 0 };
     if (!this.polygon.isConnected()) return summary;

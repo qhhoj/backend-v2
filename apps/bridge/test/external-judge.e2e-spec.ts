@@ -338,7 +338,10 @@ describe('External judge adapter (bridge)', () => {
     });
   });
 
-  /** Past maxWaitMinutes, and in the same write pointed at a remote run that answers `answer` (so no earlier poll sees it). */
+  /**
+   * Past maxWaitMinutes, and in the same write pointed at a remote run that
+   * answers `answer` (so no earlier poll sees it).
+   */
   const timeOutWith = async (id: string, answer: Response) => {
     const remoteId = `late-${id}`;
     pcd.answers.set(remoteId, [answer]);
@@ -383,7 +386,8 @@ describe('External judge adapter (bridge)', () => {
   });
 
   it('requeues once a run the bridge held with no remote id (restart between claim and submit), then submits it', async () => {
-    // seeded as a bridge that died right after its claim leaves it: a queued row would be claimed by the running adapter first
+    // seeded as a bridge that died right after its claim leaves it: a queued
+    // row would be claimed by the running adapter first
     const id = await submitTo(await externalProblem(), {
       status: 'P',
       judgedOn: EXTERNAL_JUDGE_NAME,

@@ -5,7 +5,10 @@ export interface WriteError {
   code?: number;
 }
 
-/** The failed writes of a bulk error (one object or an array in the driver), or none when it is another kind of error. */
+/**
+ * The failed writes of a bulk error (one object or an array in the driver), or
+ * none when it is another kind of error.
+ */
 export function writeErrorsOf(error: unknown): WriteError[] {
   const { writeErrors } = error as { writeErrors?: unknown };
   if (!writeErrors) return [];
@@ -14,7 +17,10 @@ export function writeErrorsOf(error: unknown): WriteError[] {
   ) as WriteError[];
 }
 
-/** Whether `error` is a Mongo unique-index violation, in a single write or among a bulk write's failures; with `field`, only a single-write one on that field. */
+/**
+ * Whether `error` is a Mongo unique-index violation, in a single write or among
+ * a bulk write's failures; with `field`, only a single-write one on that field.
+ */
 export function isDuplicateKey(error: unknown, field?: string): boolean {
   const { code, keyPattern } = error as {
     code?: number;
@@ -34,7 +40,11 @@ export function isDuplicateKey(error: unknown, field?: string): boolean {
   );
 }
 
-/** Runs `write` up to `attempts` times while it loses a race on a unique index (`field` limits that to one index); the last duplicate-key error, or any other error, is thrown. */
+/**
+ * Runs `write` up to `attempts` times while it loses a race on a unique index
+ * (`field` limits that to one index); the last duplicate-key error, or any
+ * other error, is thrown.
+ */
 export async function retryOnDuplicateKey<Result>(
   write: () => Promise<Result>,
   attempts: number,

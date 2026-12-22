@@ -99,17 +99,37 @@ export class TestCaseDto {
   outputLimit: number | null = null;
 }
 
-/** The whole configuration at once (legacy form + formset); file names are set by the upload routes and kept as they are. */
+/**
+ * The whole data configuration. The upload routes set the file names, and this
+ * request keeps them.
+ */
 export class PutProblemDataDto {
-  /** Problem-wide checker: `standard`, `bridged` (the uploaded custom checker, compiled beside the uploaded header if any), `floats`, `floatsabs`, `floatsrel`, `identical`, `linecount`, `rstripped`, `sorted`, `unordered`, `easy` or `linematches`. */
+  /**
+   * Problem-wide checker: `standard`, `bridged` (the uploaded custom checker,
+   * compiled beside the uploaded header if any), `floats`, `floatsabs`,
+   * `floatsrel`, `identical`, `linecount`, `rstripped`, `sorted`, `unordered`,
+   * `easy` or `linematches`.
+   */
   @IsIn(CHECKERS) checker!: Checker;
-  /** Arguments of the checker; null for none. floats*: `precision` (0-20), `error_mode`; identical: `pe_allowed`; rstripped: `filter_new_line`; sorted: `split_on` (`lines`/`whitespace`); linematches: `point_distribution`, `filler_lines_required`; bridged: `type` (`testlib`, `themis`, `default`), `treat_checker_points_as_percentage` (testlib). Others take none; anything else is 400. */
+  /**
+   * Arguments of the checker; null for none. floats*: `precision` (0-20),
+   * `error_mode`; identical: `pe_allowed`; rstripped: `filter_new_line`;
+   * sorted: `split_on` (`lines`/`whitespace`); linematches:
+   * `point_distribution`, `filler_lines_required`; bridged: `type` (`testlib`,
+   * `themis`, `default`), `treat_checker_points_as_percentage` (testlib).
+   * Others take none; anything else is 400.
+   */
   @ApiPropertyOptional()
   @JsonArgs()
   checkerArgs: JsonObject | null = null;
   /** Grader: `standard`, `interactive`, `signature` or `output_only`. */
   @IsIn(GRADERS) grader!: Grader;
-  /** Arguments of the grader; null for none. standard: `io_method` (`standard`/`file`), `io_input_file`, `io_output_file`; interactive: `treat_checker_points_as_percentage` (the interactor's points); signature: `allow_main`. Others take none; anything else is 400. */
+  /**
+   * Arguments of the grader; null for none. standard: `io_method`
+   * (`standard`/`file`), `io_input_file`, `io_output_file`; interactive:
+   * `treat_checker_points_as_percentage` (the interactor's points); signature:
+   * `allow_main`. Others take none; anything else is 400.
+   */
   @ApiPropertyOptional()
   @JsonArgs()
   graderArgs: JsonObject | null = null;
@@ -156,7 +176,10 @@ export class DataFileKindParamDto {
   /** Which data file: `archive`, `generator`, `customChecker`, `customGrader` or `customHeader`. */
   @IsIn(DATA_FILE_KINDS) kind!: DataFileKind;
 }
-/** Unvalidated beyond length (100 = Fastify's maxParamLength, so a longer name is a 414 before this runs): an unsafe name is a 404, never a 400 (see `ProblemDataService.download`). */
+/**
+ * The file name, at most 100 characters; a longer one gets 414, and an unsafe
+ * one 404.
+ */
 export class DataFileNameParamDto {
   /** Problem code. */
   @IsString() code!: string;

@@ -26,14 +26,12 @@ export class BlogEditingController {
    *
    * @remarks
    * Creates a personal post, or an organization post when `organization` (a
-   * slug) is given. A personal post needs enough solved problems and an
-   * unmuted account; an organization post needs an unmuted organization admin
-   * holding `judge.edit_organization_post` (403 `forbidden`). `globalPost`
-   * needs `judge.mark_global_post`, `sticky` needs `judge.pin_post`, and
-   * `summary` and `ogImage` need `judge.edit_all_post`. Creating and editing
-   * share a limit of 10 writes per hour (429 `rate_limited`); posts are locked
-   * during an official contest. A revision is written, and a published
-   * personal post is announced on Discord.
+   * slug) is given. A personal post needs enough solved problems and no mute.
+   * An organization post needs an unmuted administrator with
+   * `judge.edit_organization_post` (403 `forbidden`). `globalPost` needs
+   * `judge.mark_global_post`, `sticky` needs `judge.pin_post`, and `summary`
+   * and `ogImage` need `judge.edit_all_post`. Writes are limited to 10 per hour
+   * (429 `rate_limited`), and posts are locked during an official contest.
    */
   @Post()
   create(
@@ -47,14 +45,13 @@ export class BlogEditingController {
    * Edit a blog post
    *
    * @remarks
-   * Changes the fields sent (null is refused). Allowed for the author,
-   * organization admins and `judge.edit_all_post` holders; muted users cannot
-   * edit. Authors can only be changed with `judge.edit_all_post`, and the flag
-   * and staff fields follow the permissions listed for creating. A revision
-   * records the difference. Hiding or showing a post alone with
-   * `judge.edit_all_post` skips the write limit and the contest lock. A post
-   * that a `judge.edit_all_post` holder other than its authors hid becomes
-   * visible again only through `judge.edit_all_post` (403 otherwise).
+   * Allowed for `judge.edit_all_post` holders and the authors. An author of an
+   * organization post must also administer it and hold
+   * `judge.edit_organization_post`. Send only the fields to change; null is
+   * refused. Muted users cannot edit. Changing authors needs
+   * `judge.edit_all_post`. A post that a moderator hid becomes visible again
+   * only with that permission (403). A moderator who changes only `visible`,
+   * `sticky` or `globalPost` skips the write limit.
    */
   @Patch(':id')
   edit(

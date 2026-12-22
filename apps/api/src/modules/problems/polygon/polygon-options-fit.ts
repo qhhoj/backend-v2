@@ -7,7 +7,10 @@ import {
 } from '@libs/problems';
 import type { StatementOptions } from '@libs/problems';
 
-/** The language options and the test count against what Polygon lists, so a choice the worker would refuse after the download fails now, with the worker's code (400, `params` as the job's `errorParams`). Polygon not answering skips the check: the worker checks the package anyway. */
+/**
+ * Fails a bad choice now, with the worker's code, not after the download. If
+ * Polygon does not answer, the check is skipped and the worker catches it.
+ */
 export async function assertOptionsFit(
   polygon: PolygonClient,
   polygonId: number,

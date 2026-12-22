@@ -23,14 +23,11 @@ export class CspReportController {
    * Report a Content-Security-Policy violation
    *
    * @remarks
-   * Public, for browsers (the policy's `report-uri` and `report-to`). Takes a
-   * legacy `application/csp-report` body or an `application/reports+json`
-   * list, at most 16 KiB (413 `payload_too_large`) and at most 10 reports per
-   * request. Each report is written to the server log as one line (rule,
-   * blocked source, page without query, script file and line); nothing is
-   * stored. Limited to 60 requests per minute per IP (429 `rate_limited`).
-   * Returns 204, also for a body that holds no violation; a body that is not
-   * JSON is 400.
+   * Public, for browsers. Takes an `application/csp-report` body or an
+   * `application/reports+json` list, at most 16 KiB (413 `payload_too_large`)
+   * and 10 reports. Reports are only logged. Limited to 60 requests per minute
+   * per IP (429 `rate_limited`). Returns 204, also with no violation, and 400
+   * for a body that is not JSON.
    */
   @ApiConsumes('application/csp-report', 'application/reports+json')
   @ApiBody({ schema: { type: 'object', additionalProperties: true } })

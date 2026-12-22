@@ -15,8 +15,8 @@ const OWNER = /^[A-Za-z0-9_.-]{1,24}$/;
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 /**
- * The parts of a problem page link, or null for anything else: https only, the exact host, no credentials or port,
- * exactly three path segments (one trailing slash allowed). A query or fragment (Polygon adds `?ccid=…`) is ignored.
+ * Accepts only an https problem page link on the exact host, with no
+ * credentials or port. A query or fragment is ignored.
  */
 export function parsePolygonLink(text: string): PolygonProblemLink | null {
   const trimmed = text.trim();

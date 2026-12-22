@@ -56,9 +56,9 @@ const caseRowOf = (testCase: ExternalCase): SubmissionCase => ({
 });
 
 /**
- * The external judge as a pseudo-judge (`@external`): claims queued submissions of external problems, submits them to the PCD VJudge,
- * polls the remote run and writes the result through the same seq-checked writes a judge's messages cause (seq 1 accepted, 2 grading,
- * 3 the one case, then Final). Mongo is the truth: every tick re-reads the rows it holds, so a restart resumes polling.
+ * A pseudo-judge that runs external problems on the PCD VJudge and uses the
+ * same seq-checked writes as a judge. It re-reads Mongo each tick, so a restart
+ * resumes polling.
  */
 @Injectable()
 export class ExternalRunnerService {
@@ -104,7 +104,10 @@ export class ExternalRunnerService {
     });
   }
 
-  /** The api aborted a submission: a run the adapter holds ends as AB; the remote run is left to finish and its answer ignored. */
+  /**
+   * The api aborted a submission: a run the adapter holds ends as AB; the
+   * remote run is left to finish and its answer ignored.
+   */
   async abort(submissionId: string): Promise<void> {
     const row = await this.repository.heldRow(submissionId);
     if (row)
@@ -124,7 +127,11 @@ export class ExternalRunnerService {
     } while (this.tickAgain && !this.stopped);
   }
 
-  /** Held runs first (they free capacity), then new claims up to `externalJudge.maxInFlight`, none while submits back off. Unconfigured: nothing moves; queued rows wait. */
+  /**
+   * Held runs first (they free capacity), then new claims up to
+   * `externalJudge.maxInFlight`, none while submits back off. Unconfigured:
+   * nothing moves; queued rows wait.
+   */
   private async tick(): Promise<void> {
     if (!this.client.isConfigured()) return;
     const held = await this.repository.heldRows();
@@ -146,7 +153,11 @@ export class ExternalRunnerService {
     }
   }
 
-  /** One held run: lost (no remote id for this generation), not due yet, still judging, or finished; past maxWaitMinutes it is polled once more and ends as IE unless that answer is final. */
+  /**
+   * One held run: lost (no remote id for this generation), not due yet, still
+   * judging, or finished; past maxWaitMinutes it is polled once more and ends
+   * as IE unless that answer is final.
+   */
   private async advance(row: HeldRow): Promise<void> {
     const run = await this.repository.runOf(row.id);
     if (!run || run.generation !== row.generation || !run.remoteId)
@@ -165,7 +176,10 @@ export class ExternalRunnerService {
       });
   }
 
-  /** The bridge stopped between claim and submit, or the submit got no clear answer: the remote may or may not have the run. Requeued once (the judge-loss rule), internal error the second time, so it is submitted at most twice and never lost. */
+  /**
+   * The remote may or may not have the run. It is requeued once, then ends IE,
+   * so it is submitted at most twice and never lost.
+   */
   private async lost(row: HeldRow): Promise<void> {
     const outcome = await this.runs.graceExpired(
       keyOf(row, 0).ref,
@@ -216,7 +230,10 @@ export class ExternalRunnerService {
     };
   }
 
-  /** What the remote says now, or null after a transient failure (backs off); any other failure is an internal error. */
+  /**
+   * What the remote says now, or null after a transient failure (backs off);
+   * any other failure is an internal error.
+   */
   private async poll(
     row: HeldRow,
     remoteId: string,
@@ -334,7 +351,10 @@ export class ExternalRunnerService {
     await this.runs.release(keyOf(row, 0).ref, EXTERNAL_JUDGE_NAME);
   }
 
-  /** The run's last writes from wherever it stands (a restart may leave it at any seq); a write that is not applied (rejudged, aborted) ends it. */
+  /**
+   * The run's last writes from wherever it stands (a restart may leave it at
+   * any seq); a write that is not applied (rejudged, aborted) ends it.
+   */
   private async finish(row: HeldRow, outcome: FinalOutcome): Promise<void> {
     if (outcome.kind === 'compile-error')
       return void (await this.runs.final(keyOf(row, row.judgeSeq + 1), {
@@ -357,7 +377,10 @@ export class ExternalRunnerService {
       });
   }
 
-  /** Accepted, grading and the case, each only if not written yet; the seq reached, or null when a write was refused. */
+  /**
+   * Accepted, grading and the case, each only if not written yet; the seq
+   * reached, or null when a write was refused.
+   */
   private async writeCase(
     row: HeldRow,
     testCase: ExternalCase,

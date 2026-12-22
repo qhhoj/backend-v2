@@ -54,7 +54,10 @@ export class RevisionsRepository {
       .exec();
   }
 
-  /** One page of the `delete` revisions of an entity kind, newest first, through the partial `{entity, createdAt, _id}` index. */
+  /**
+   * One page of the `delete` revisions of an entity kind, newest first, through
+   * the partial `{entity, createdAt, _id}` index.
+   */
   async deletedPage(
     entity: string,
     page: number,

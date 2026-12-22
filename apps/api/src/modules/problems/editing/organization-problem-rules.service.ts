@@ -25,7 +25,11 @@ const ORGANIZATION_FIELDS: ReadonlyArray<keyof CreateProblemDto> = [
   'isOrganizationPrivate',
 ];
 
-/** The organization rules of a problem edit: moving between organizations, the code prefix, members-only publishing and file uploads by organization creators. */
+/**
+ * The organization rules of a problem edit: moving between organizations, the
+ * code prefix, members-only publishing and file uploads by organization
+ * creators.
+ */
 @Injectable()
 export class OrganizationProblemRules {
   constructor(private readonly rights: OrganizationCreationRights) {}
@@ -65,11 +69,9 @@ export class OrganizationProblemRules {
   }
 
   /**
-   * A change of the organization fields by an editor without `judge.edit_all_problem` (who keeps the staff gate's full
-   * rights): the organization creation rule in every organization it adds or removes, and `judge.add_problem` to leave
-   * them all for the site. Returns the staff gates it opens; 403 with an issue code on `organizations` otherwise. A
-   * change that makes a public site problem organization-private, or any problem organization-private with no
-   * organization left, opens no gate: it needs `judge.edit_all_problem`.
+   * Without `judge.edit_all_problem`, an editor needs organization create
+   * rights for each one added or removed, and `judge.add_problem` to move to
+   * the site. Returns the staff gates this opens.
    */
   private async authorizeMove(
     principal: Principal,
@@ -106,7 +108,11 @@ export class OrganizationProblemRules {
     return ORGANIZATION_FIELDS;
   }
 
-  /** Whether the viewer manages this problem as an administrator of its organizations: it is organization-private and they may create problems for every one of them (the rule of `canPublishToMembers`). */
+  /**
+   * Whether the viewer manages this problem as an administrator of its
+   * organizations: it is organization-private and they may create problems for
+   * every one of them (the rule of `canPublishToMembers`).
+   */
   async managesAsOrganization(
     principal: Principal,
     problem: Pick<ProblemDocument, 'isOrganizationPrivate' | 'organizations'>,
@@ -120,7 +126,11 @@ export class OrganizationProblemRules {
     );
   }
 
-  /** Only a new code of an organization-private problem must carry the prefix of its (new) first organization. Existing codes are never re-checked: a move between organizations, a flip to private or a reorder keeps the code (user decision 2026-10-14). */
+  /**
+   * Only a new code of an organization-private problem needs the prefix of its
+   * first organization. Existing codes are never checked again, so a move keeps
+   * the code.
+   */
   private async assertPrefixOnChange(
     principal: Principal,
     original: ProblemDocument,

@@ -64,7 +64,10 @@ export class ProfileService {
     );
   }
 
-  /** Legacy `edit_profile`/`ProfileForm`, without adding organizations (legacy let users self-join private ones here). */
+  /**
+   * Can only reorder organizations, not add them, so nobody can join a private
+   * one this way.
+   */
   async update(
     principal: Principal,
     dto: UpdateProfileDto,
@@ -95,7 +98,10 @@ export class ProfileService {
     );
   }
 
-  /** Returns the trimmed name when it differs from the stored one. Throws in official contest mode when it differs. Pure otherwise. */
+  /**
+   * Returns the trimmed name when it differs from the stored one. Throws in
+   * official contest mode when it differs. Pure otherwise.
+   */
   private firstNameChange(
     principal: Principal,
     user: UserDocument,
@@ -107,7 +113,10 @@ export class ProfileService {
     return { firstName: trimmed };
   }
 
-  /** Returns `about` with its rendered HTML when it differs from the stored text. Throws in official contest mode, below the interaction threshold, or over the rate limit, when it differs; a body the renderer refuses spends its hit too. */
+  /**
+   * Nothing changes when `about` is the stored text. A body that the renderer
+   * refuses spends its rate-limit hit too.
+   */
   private async aboutChange(
     principal: Principal,
     user: UserDocument,
@@ -129,7 +138,11 @@ export class ProfileService {
     return { about, aboutHtml: renderField(about, 'user', 'about') };
   }
 
-  /** The order of organizations is part of how a user appears on the boards, so it freezes with `about` and the name. Resending the stored value is not a change. */
+  /**
+   * The order of organizations is part of how a user appears on the boards, so
+   * it freezes with `about` and the name. Resending the stored value is not a
+   * change.
+   */
   private assertOrganizationOrderUnlocked(
     principal: Principal,
     user: UserDocument,
@@ -146,7 +159,7 @@ export class ProfileService {
       throw invalidField('languageId', 'Unknown language.', 'unknown_language');
   }
 
-  /** Legacy removed `about` and `first_name` from the form in official contest mode; superusers still edit. */
+  /** Profile text is locked in official contest mode, except for superusers. */
   private refuseInOfficialContest(principal: Principal): void {
     if (officialModeLocks(this.settings, principal))
       throw new AppError(

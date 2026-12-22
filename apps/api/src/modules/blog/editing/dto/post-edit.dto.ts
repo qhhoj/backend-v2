@@ -16,10 +16,13 @@ import { BLOG_TITLE_MAX_LENGTH } from '@libs/community';
 import { MAX_MARKDOWN_LENGTH } from '../../../problems/core/dto/limits';
 import { IsTimestamp } from '../../../shared/dto/timestamp';
 
-/** Empty, an http(s) URL or a site path (legacy free text up to 150). */
+/** Empty, an http(s) URL or a site path. */
 const IMAGE_PATTERN = /^(|https?:\/\/[^\s"'<>]+|\/[^\s"'<>]*)$/;
 
-/** Legacy `BlogPostForm` plus the admin-only summary and image; no property initializers (`PartialType` would inherit them). */
+/**
+ * The fields of a new post. No property has an initializer, because
+ * `PartialType` would copy it into the edit body.
+ */
 export class CreatePostDto {
   /** Post title, up to the blog title limit. */
   @IsString() @Length(1, BLOG_TITLE_MAX_LENGTH) title!: string;

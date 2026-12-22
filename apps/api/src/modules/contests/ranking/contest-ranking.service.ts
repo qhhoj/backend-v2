@@ -62,10 +62,16 @@ interface RankedStanding {
   standing: Standing;
 }
 
-/** A shared board is cached at least this long, also with `scoreboardCacheTimeout` 0: a burst of requests (every contestant's poll, a reload loop) then builds it once. Recomputes purge it, so a new result shows at once. */
+/**
+ * Minimum cache time of a shared board, even if `scoreboardCacheTimeout` is 0,
+ * so that a burst of requests builds it once. Recomputes purge it.
+ */
 export const MIN_RANKING_CACHE_SECONDS = 5;
 
-/** Each row's standing, sorted and ranked: ties share a rank, and equal standings fall back to participation id order. */
+/**
+ * Each row's standing, sorted and ranked: ties share a rank, and equal
+ * standings fall back to participation id order.
+ */
 const rankedStandings = (
   rows: ContestParticipation[],
   isFrozenView: boolean,
@@ -88,7 +94,11 @@ const rankedStandings = (
   return { standings, ranks };
 };
 
-/** Before the start only editors and testers learn the problem set: others get the board without its problem columns or cells. Applied after the shared cache, which keeps the full board. */
+/**
+ * Before the start only editors and testers learn the problem set: others get
+ * the board without its problem columns or cells. Applied after the shared
+ * cache, which keeps the full board.
+ */
 const withoutProblems = (
   board: RankingResponse,
   hides: boolean,
@@ -164,8 +174,9 @@ export class ContestRankingService {
   }
 
   /**
-   * The user's own place on the board `ranking` shows a non-editor, read from the shared cached board (never a rebuild per call).
-   * Null for a spectator, or when the user may not see even their own row. Where the board shows only the own row (hidden board), the user's own score is returned with a null rank, as on that board.
+   * The user's place as `ranking` shows it to a non-editor, read from the
+   * cached board. When the full board is hidden, the score comes with a null
+   * rank.
    */
   async ownStanding(
     principal: Principal,
@@ -196,8 +207,9 @@ export class ContestRankingService {
   }
 
   /**
-   * Every row, ranked: cached under `rankingCacheKey` for `scoreboardCacheTimeout` seconds, at least `MIN_RANKING_CACHE_SECONDS`, when `isCacheable` (never for editors).
-   * The public link and the ranking code read the same keys: a non-editor's board does not depend on who asks.
+   * Cached for at least `MIN_RANKING_CACHE_SECONDS`, never for editors. A
+   * non-editor's board does not depend on who asks, so the public link shares
+   * the cache.
    */
   async board(
     contest: ContestDocument,
@@ -231,7 +243,10 @@ export class ContestRankingService {
     );
   }
 
-  /** Legacy `ContestPublicRanking`: a plaintext code compared in constant time against the stored hash; wrong codes spend the IP's budget. A contest without a code refuses before the budget: there is nothing to guess. */
+  /**
+   * Wrong codes spend the IP's budget. A contest without a code refuses before
+   * that, because there is nothing to guess.
+   */
   private async assertRankingCode(
     contest: ContestDocument,
     { accessCode, ip }: { accessCode: string; ip: string },
@@ -249,9 +264,8 @@ export class ContestRankingService {
   }
 
   /**
-   * Every row's standing (frozen or live, never mixed), sorted and ranked in memory.
-   * Legacy's fifth sort key (`-submission_count`) is dropped: it needs a count per participation over the submissions
-   * and only reorders rows that already share a rank, so those fall back to participation id order, stable across requests.
+   * Standings are all frozen or all live, never mixed. Tied rows fall back to
+   * participation id order, which is stable across requests.
    */
   private async buildBoard(
     contest: ContestDocument,

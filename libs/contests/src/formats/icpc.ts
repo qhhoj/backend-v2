@@ -28,7 +28,10 @@ const emptyTotals = (): Totals => ({
   score: 0,
 });
 
-/** Legacy `ICPCContestFormat`: whole minutes from the start to each problem's first best submission, plus `penalty` minutes per earlier try (IE/CE/no result excluded); the tiebreaker is the last solve. Frozen totals leave out problems whose deciding submission came after the freeze. */
+/**
+ * Whole minutes to each problem's first best submission, plus `penalty` per
+ * earlier try. Frozen totals leave out problems decided after the freeze.
+ */
 export const icpcFormat: ContestFormat<IcpcConfig> = {
   parseConfig: (raw) =>
     parseKnownConfig<IcpcConfig>(
@@ -47,7 +50,8 @@ export const icpcFormat: ContestFormat<IcpcConfig> = {
       const time = secondsSince(context.start, best.date);
       const minutes = Math.floor(time / 60);
       const tried = problemRows.filter(isTry);
-      // Legacy: with no points the frozen state follows the last try (also without a penalty).
+      // With no points, the last try decides whether the cell is frozen, also
+      // without a penalty.
       const decidedAt = best.points ? best.date : (tried.at(-1)?.date ?? null);
       const pending =
         frozenAt !== null && decidedAt !== null && decidedAt >= frozenAt;

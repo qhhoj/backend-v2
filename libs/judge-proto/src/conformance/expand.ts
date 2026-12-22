@@ -24,7 +24,10 @@ function generated(fields: Record<string, Json>): Json | undefined {
   return undefined;
 }
 
-/** A string `{{name}}` becomes its bound value; `{"$repeat": [text, n]}` becomes `text` n times; `{"$cases": [n, status]}` becomes n cases at positions 1..n. Mirrors judge-v2 `crates/conformance/src/expand.rs`. */
+/**
+ * Expands `{{name}}`, `$repeat` and `$cases`. It mirrors judge-v2
+ * `crates/conformance/src/expand.rs`.
+ */
 export function expand(value: Json, bindings: Bindings): Json {
   if (typeof value === 'string') {
     const name = PLACEHOLDER.exec(value)?.[1];

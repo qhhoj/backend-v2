@@ -46,7 +46,10 @@ export class ContestSummaryResponse {
   isPrivate!: boolean;
   /** Only members of its organizations may see it. */
   isOrganizationPrivate!: boolean;
-  /** The organizations the contest is restricted to, empty unless it is organization-private; unlisted ones show only to viewers who may list them. */
+  /**
+   * The organizations the contest is restricted to, empty unless it is
+   * organization-private; unlisted ones show only to viewers who may list them.
+   */
   organizations!: ContestOrganizationResponse[];
   /** Registering and joining (live or virtual) ask for the access code; editors skip it. */
   requiresAccessCode!: boolean;

@@ -27,7 +27,10 @@ export type BatchAction = (typeof BATCH_ACTIONS)[number];
 /** Most ids one request may name: a page of the admin list, selected. */
 export const MAX_BATCH_IDS = 1000;
 
-/** Legacy `apply_submission_filter` over any changelist filter. The scope (`contest`, else `problem`, else the whole site) decides which edit right is needed. */
+/**
+ * A filter over submissions. The scope (`contest`, else `problem`, else the
+ * whole site) decides which edit right you need.
+ */
 export class SubmissionBatchFilterDto {
   /** Problem code. */
   @IsOptional() @Matches(PROBLEM_CODE_PATTERN) problem?: string;
@@ -72,7 +75,7 @@ export class SubmissionBatchFilterDto {
   @IsOptional() @Matches(JUDGE_NAME_PATTERN) judgedOn?: string;
 }
 
-/** Legacy problem "rejudge submissions" form and the changelist `judge` action. */
+/** The submissions to rejudge, with the options of the run. */
 export class BulkRejudgeDto extends SubmissionBatchFilterDto {
   /** Also rejudge locked submissions. */
   @IsOptional() @IsBoolean() force?: boolean;
@@ -80,7 +83,7 @@ export class BulkRejudgeDto extends SubmissionBatchFilterDto {
   @IsOptional() @IsBoolean() dryRun?: boolean;
 }
 
-/** Legacy changelist `recalculate_score` action. */
+/** The submissions whose scores to recalculate. */
 export class BulkRescoreDto extends SubmissionBatchFilterDto {
   /** Count what would be rescored and queue nothing. */
   @IsOptional() @IsBoolean() dryRun?: boolean;

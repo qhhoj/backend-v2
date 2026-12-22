@@ -15,14 +15,11 @@ export class TicketClaimsController {
    * Take a ticket
    *
    * @remarks
-   * Makes the caller the ticket's handler ("Nhận phiếu"): staff with
-   * `judge.change_ticket`, an editor of the linked problem, or an editor of
-   * the contest the ticket was filed from. A ticket the
-   * caller already handles is returned unchanged. Fails with 409
-   * `ticket_claimed` when someone else already handles it, also when two
-   * people claim at the same moment (exactly one wins), and with 409
-   * `ticket_closed` on a closed ticket. Reassigning a handled ticket is
-   * `PATCH /tickets/{id}` with `assignees` (staff).
+   * For staff with `judge.change_ticket`, an editor of the linked problem or an
+   * editor of the contest it was filed from. Makes you its handler; a ticket
+   * you already handle is returned unchanged. 409 `ticket_claimed` if someone
+   * else handles it, and 409 `ticket_closed` if it is closed. Staff reassign
+   * with `PATCH /tickets/{id}`.
    */
   @Post()
   @HttpCode(200)

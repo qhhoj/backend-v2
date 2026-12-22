@@ -26,7 +26,10 @@ import {
 import { PolygonLinksRepository } from './polygon-links.repository';
 import { assertOptionsFit } from './polygon-options-fit';
 
-/** The problem as a plain object with its link (a subdocument cannot be spread into a job), or 404 `polygon_not_linked`. */
+/**
+ * The problem as a plain object with its link (a subdocument cannot be spread
+ * into a job), or 404 `polygon_not_linked`.
+ */
 export function linkedProblem(problem: ProblemDocument): LinkedProblem {
   const plain = problem.toObject({ getters: true });
   if (!plain.polygonLink)
@@ -51,7 +54,11 @@ export class PolygonLinkService {
     private readonly polygon: PolygonClient,
   ) {}
 
-  /** The link, Polygon's newest package and the import or sync running on the problem; a Polygon failure only blanks the package, the panel still shows the link. */
+  /**
+   * The link, Polygon's newest package and the import or sync running on the
+   * problem; a Polygon failure only blanks the package, the panel still shows
+   * the link.
+   */
   async state(
     auth: AuthContext,
     code: string,
@@ -69,7 +76,11 @@ export class PolygonLinkService {
     return { link: linkView(polygonLink), latestPackage, runningJobId };
   }
 
-  /** Saves the fields the body names; switching auto-sync on makes the caller the user it runs as, so the worker re-checks their rights. Changed statement or test options are checked against Polygon first, as a sync would check them. Nothing changed writes nothing. */
+  /**
+   * Switching auto-sync on makes the caller its user, so the worker checks
+   * their rights. Changed statement or test options are checked against Polygon
+   * first.
+   */
   async update(
     auth: AuthContext,
     code: string,
@@ -109,7 +120,11 @@ export class PolygonLinkService {
     });
   }
 
-  /** Link routes need the same access as an import over the problem; the controller adds `judge.sync_polygon_problem` where the route changes something. */
+  /**
+   * Link routes need the same access as an import over the problem; the
+   * controller adds `judge.sync_polygon_problem` where the route changes
+   * something.
+   */
   private problemOf(auth: AuthContext, code: string): Promise<ProblemDocument> {
     return this.imports.importableProblem(auth.principal, code);
   }

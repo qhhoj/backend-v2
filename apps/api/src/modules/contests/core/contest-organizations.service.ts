@@ -13,9 +13,8 @@ export class ContestOrganizationsService {
   constructor(private readonly organizations: OrganizationsRepository) {}
 
   /**
-   * Per contest id, its restricting organizations in the contest's own order.
-   * Unlisted ones appear only to viewers who may enumerate them
-   * (members and staff), like everywhere else organizations are listed.
+   * Organizations that restrict each contest, in the contest's order. Unlisted
+   * organizations show only to members and staff.
    */
   async forContests(
     principal: Principal | null,

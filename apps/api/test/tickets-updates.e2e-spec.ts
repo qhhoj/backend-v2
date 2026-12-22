@@ -38,7 +38,8 @@ describe('ticket updates', () => {
     );
     subscriber = api.app.get<Redis>(REDIS).duplicate();
     await subscriber.subscribe(TICKET_EVENTS_CHANNEL);
-    // The channel is server-wide: keep only events of this file's tickets (another jest worker publishes too), in order.
+    // The channel is server-wide: keep only events of this file's tickets
+    // (another jest worker publishes too), in order.
     let received = Promise.resolve();
     subscriber.on('message', (_channel, raw) => {
       const event = JSON.parse(raw) as TicketEvent;

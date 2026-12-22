@@ -11,7 +11,7 @@ export class TagAssignment {
   @Prop({ type: UUID, required: true }) assignerId!: string;
 }
 
-/** A problem on an external judge, tagged by the community (legacy `TagProblem` + `TagData`). */
+/** A problem on an external judge that the community tags. */
 @Schema({ ...baseSchemaOptions, collection: 'tagProblems' })
 export class TagProblem {
   @IdProp() _id!: string;

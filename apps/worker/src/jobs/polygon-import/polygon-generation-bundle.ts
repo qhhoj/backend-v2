@@ -10,8 +10,8 @@ import { repackMembers, shown } from './polygon-package';
 import type { PolygonPackage, RepackMember } from './polygon-package';
 
 /**
- * Where every file goes in the bundle: the program sources and manual inputs at their package paths, and each header
- * copied into the directory of every program source, so `#include "testlib.h"` finds the package's own beside it.
+ * Headers are copied into each program's directory, so `#include "testlib.h"`
+ * finds the package's own copy.
  */
 function bundleMembersOf(
   pkg: PolygonPackage,

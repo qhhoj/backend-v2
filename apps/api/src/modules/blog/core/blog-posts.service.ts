@@ -38,7 +38,6 @@ export class BlogPostsService {
     private readonly comments: CommentsRepository,
   ) {}
 
-  /** Legacy `PostList` (organization posts never appear here). */
   list(
     principal: Principal | null,
     query: PostListQueryDto,
@@ -66,7 +65,10 @@ export class BlogPostsService {
     );
   }
 
-  /** The response to the writer of a post they may not be able to read back (an `edit_all_organization` holder who is not its admin). */
+  /**
+   * The response to the writer of a post they may not be able to read back (an
+   * `edit_all_organization` holder who is not its admin).
+   */
   async createdPost(
     principal: Principal,
     post: BlogPostDocument,
@@ -98,7 +100,6 @@ export class BlogPostsService {
     };
   }
 
-  /** Legacy `UserBlogPage`. */
   async userPosts(
     principal: Principal | null,
     username: string,
@@ -115,7 +116,7 @@ export class BlogPostsService {
     );
   }
 
-  /** Legacy `OrganizationHome` posts: an empty list for viewers who see none. */
+  /** A viewer who may see none of the posts gets an empty list. */
   async organizationPosts(
     principal: Principal | null,
     slug: string,
@@ -133,7 +134,11 @@ export class BlogPostsService {
       : new Paginated([], { page, pageSize: BLOG_PAGE_SIZE, total: 0 });
   }
 
-  /** The caller must already have applied the access rule to `filter`; this adds none (only the staff moderation list relies on the permission guard instead). */
+  /**
+   * The caller must already have applied the access rule to `filter`; this adds
+   * none (only the staff moderation list relies on the permission guard
+   * instead).
+   */
   async pageOf(
     principal: Principal | null,
     filter: FilterQuery<BlogPost>,

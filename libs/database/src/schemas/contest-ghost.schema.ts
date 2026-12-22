@@ -18,7 +18,10 @@ export class ContestGhostCell {
 export const ContestGhostCellSchema =
   SchemaFactory.createForClass(ContestGhostCell);
 
-/** A historical standing row that is not a user: shown in replay and the virtual overlay, never in the ranking, stats or rating. */
+/**
+ * A historical standing row that is not a user: shown in replay and the virtual
+ * overlay, never in the ranking, stats or rating.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'contestGhosts' })
 export class ContestGhost {
   @IdProp() _id!: string;

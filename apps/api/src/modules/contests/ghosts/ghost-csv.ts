@@ -6,7 +6,11 @@ import {
 } from '@libs/contests';
 import { CsvError, hasControlCharacter, readCsv, writeCsv } from '@libs/common';
 
-/** Machine codes of a refused ghost CSV; the SPA words each one itself. `label_invalid` and `caption_invalid` mean "too long"; a leading = + - @ has its own `label_formula` and `caption_formula`. */
+/**
+ * Machine codes of a refused ghost CSV; the SPA words each one itself.
+ * `label_invalid` and `caption_invalid` mean "too long"; a leading = + - @ has
+ * its own `label_formula` and `caption_formula`.
+ */
 export const GHOST_CSV_ISSUE_CODES = [
   'label_missing',
   'label_formula',
@@ -37,7 +41,11 @@ export interface GhostCsvResult {
   errors: string[];
 }
 
-/** `[points@]minute[+rejected]`: at most 99 rejected tries (each becomes a synthetic row to score); points with at most 5 integer and 6 decimal digits, so exporting them never yields an exponent. */
+/**
+ * `[points@]minute[+rejected]`: at most 99 rejected tries (each becomes a
+ * synthetic row to score); points with at most 5 integer and 6 decimal digits,
+ * so exporting them never yields an exponent.
+ */
 const CELL = /^(?:(\d{1,5}(?:\.\d{1,6})?)@)?(\d{1,5})(?:\+(\d{1,2}))?$/;
 /** A label or caption starting with one of these would run as a formula in a spreadsheet, so the import refuses it. */
 const FORMULA_START = /^[=+\-@]/;
@@ -225,7 +233,11 @@ function readRecords(csv: string): {
   }
 }
 
-/** QHHOJ's own grammar: header `label,caption,<problemCode>...`; `problemIds` maps a contest problem's code to its id. Nothing is returned unless every row is valid. */
+/**
+ * QHHOJ's own grammar: header `label,caption,<problemCode>...`; `problemIds`
+ * maps a contest problem's code to its id. Nothing is returned unless every row
+ * is valid.
+ */
 export function parseGhostCsv(
   csv: string,
   problemIds: ReadonlyMap<string, string>,
@@ -264,7 +276,10 @@ export const anonymizeLabels = (ghosts: readonly GhostInput[]): GhostInput[] =>
 const cellText = (cell: GhostCell): string =>
   `${cell.points === null ? '' : `${cell.points}@`}${cell.minute}${cell.rejectedBefore === null ? '' : `+${cell.rejectedBefore}`}`;
 
-/** The current set in the import grammar, so it can be downloaded, edited and uploaded again (in Excel too: BOM first). */
+/**
+ * The current set in the import grammar, so it can be downloaded, edited and
+ * uploaded again (in Excel too: BOM first).
+ */
 export function ghostsToCsv(
   ghosts: readonly GhostInput[],
   columns: ReadonlyArray<{ problemId: string; code: string }>,

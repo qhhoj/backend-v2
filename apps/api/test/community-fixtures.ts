@@ -77,7 +77,10 @@ export const commentPageUrl = (
 export const commentUrl = (id: string, suffix = '') =>
   `/api/internal/comments/${id}${suffix}`;
 
-/** Empties the contribution-points queue and its pending flags so a spec starts from no waiting recompute. */
+/**
+ * Empties the contribution-points queue and its pending flags, so that a test
+ * starts with no waiting recompute.
+ */
 export async function clearContributionQueue(api: ApiTest) {
   await api.app
     .get<Queue>(getQueueToken(communityJobs.contributionPoints.queue))
@@ -87,7 +90,10 @@ export async function clearContributionQueue(api: ApiTest) {
   if (pending.length) await redis.del(...pending);
 }
 
-/** A principal for a user that may no longer exist: what a service sees when the user vanishes right after the guard. */
+/**
+ * A principal for a user without a row: what a service sees when the user
+ * vanishes right after the guard.
+ */
 export const ghost = (user: { _id: string; username: string }): Principal => ({
   userId: user._id,
   username: user.username,

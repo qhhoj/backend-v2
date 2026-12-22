@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { SubmissionEffectsService } from '../submission-effects/submission-effects.service';
 import { ProblemSolversRepository } from './problem-solvers.repository';
 
-/** A deleted problem stops counting for points and a restored one counts again: the same recompute-from-scratch that every graded submission triggers, for everyone who has submitted to it. */
+/**
+ * A deleted problem stops counting for points and a restored one counts again:
+ * the same recompute-from-scratch that every graded submission triggers, for
+ * everyone who has submitted to it.
+ */
 @Injectable()
 export class ProblemSolversService {
   constructor(

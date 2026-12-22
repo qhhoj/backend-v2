@@ -55,13 +55,11 @@ export class CommentReportsController {
    * List reported comments
    *
    * @remarks
-   * Requires `judge.change_comment`. With `status=open` (the default),
-   * returns the comments with open reports, the most recently reported
-   * first; with `status=settled`, the comments whose reports were resolved or
-   * dismissed, the most recently settled first. 20 per page: an excerpt, the
-   * page link, how many users reported it, and each report with its reason,
-   * note and, once settled, outcome and moderator. Comments on pages the
-   * moderator cannot read are left out of the page.
+   * Requires `judge.change_comment`. `status=open` (the default) lists comments
+   * with open reports, the most recently reported first. `status=settled` lists
+   * resolved or dismissed ones. Returns 20 per page, each with an excerpt, the
+   * page link and the reports. Comments on pages that you cannot read are left
+   * out.
    */
   @RequirePermission('judge.change_comment')
   @ApiPaginatedResponse(CommentReportQueueItemResponse)

@@ -3,7 +3,11 @@ import { InjectModel } from '@nestjs/mongoose';
 import type { FilterQuery, Model } from 'mongoose';
 import { Submission, User, uuidStr } from '@libs/database';
 
-/** Best first: most points, then fastest (a row without a time, such as an overridden compile error, after every timed one), then least memory, then earliest. */
+/**
+ * Best first: most points, then fastest (a row without a time, such as an
+ * overridden compile error, after every timed one), then least memory, then
+ * earliest.
+ */
 const BEST_FIRST = {
   points: -1,
   noTime: 1,
@@ -13,7 +17,10 @@ const BEST_FIRST = {
   _id: 1,
 } as const;
 
-/** What a list row shows (`contest` is read for the row's contest block); the source, error log and cases stay out of the grouping. */
+/**
+ * What a list row shows (`contest` is read for the row's contest block); the
+ * source, error log and cases stay out of the grouping.
+ */
 const ROW_FIELDS = {
   user: 1,
   problem: 1,
@@ -29,7 +36,10 @@ const ROW_FIELDS = {
   memory: 1,
 } as const;
 
-/** A contest submission's points are its `contestSubmissions` row's (case ratio × the contest problem's points, 0 for a partial result on a problem without partial scores): what the ranking counts. Rows without one score 0 and are left out. */
+/**
+ * Uses the points that the contest ranking counts, from `contestSubmissions`.
+ * Rows without one score 0 and are left out.
+ */
 const CONTEST_POINTS_STAGES = [
   {
     $lookup: {
@@ -53,10 +63,8 @@ export class BestSubmissionsRepository {
   ) {}
 
   /**
-   * With `byContestPoints` the points are the contest's (see `CONTEST_POINTS_STAGES`) and replace the raw ones in the rows.
-   * One row per listed user, their best graded submission with points among `filter`, best first.
-   * Unlisted (and banned) users are left out by `$nin` of their ids, as problem stats do: they are few.
-   * The match reads `{problem, status, _id}`; the per-user pick needs no index of its own.
+   * The best graded submission per listed user. `byContestPoints` ranks by
+   * contest points instead. The unlisted ids are few, so `$nin` is cheap.
    */
   async page(
     filter: FilterQuery<Submission>,

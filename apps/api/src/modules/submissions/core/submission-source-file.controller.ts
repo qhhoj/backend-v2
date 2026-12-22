@@ -13,7 +13,10 @@ const textFile = (description: string) =>
     content: { 'text/plain': { schema: { type: 'string' } } },
   });
 
-/** Plain links (cookie session), so the browser opens or saves the file itself; the text is never rendered as a page. */
+/**
+ * Plain links (cookie session), so the browser opens or saves the file itself;
+ * the text is never rendered as a page.
+ */
 @ApiTags('Submissions')
 @Controller('api/internal/submissions')
 export class SubmissionSourceFileController {
@@ -26,8 +29,8 @@ export class SubmissionSourceFileController {
    * Needs a signed-in user and follows the same access rules and errors as the
    * source endpoint. Answers `text/plain; charset=utf-8` with
    * `Content-Disposition: inline`, `X-Content-Type-Options: nosniff` and
-   * `Cache-Control: private, no-store`. 404
-   * `not_found` for a file-only language, which has no source text.
+   * `Cache-Control: private, no-store`. 404 `not_found` for a file-only
+   * language, which has no source text.
    */
   @RawResponse()
   @textFile('The source text, shown inline.')

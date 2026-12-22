@@ -1,7 +1,9 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { baseSchemaOptions, IdProp } from '../schema';
 
-/** Legacy `GeneralIssue`: the page a general ticket is about. Only `http(s)` urls are stored (checked by the api). */
+/**
+ * The page that a general ticket is about. The api allows only `http(s)` URLs.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'generalIssues' })
 export class GeneralIssue {
   @IdProp() _id!: string;

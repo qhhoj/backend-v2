@@ -38,7 +38,11 @@ describe('PATCH /problems/{code}: moving a problem between organizations', () =>
     sessions[name] = await loginAs(api, user._id);
     ids[name] = uuidStr(user._id);
   };
-  /** A problem every test person edits (curator), private to `organizations` when any is given; public (to its members, when private) unless `isPublic` is false. */
+  /**
+   * A problem every test person edits (curator), private to `organizations`
+   * when any is given; public (to its members, when private) unless `isPublic`
+   * is false.
+   */
   const problem = (
     code: string,
     organizations: string[],

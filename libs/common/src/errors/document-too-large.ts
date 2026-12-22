@@ -1,4 +1,7 @@
-/** Mongo's codes for a document over the 16 MB limit: the BSON size check, and an update whose result is too large (17419 on 7.0, 8375908 on 8.0). */
+/**
+ * Mongo's codes for a document over the 16 MB limit: the BSON size check, and
+ * an update whose result is too large (17419 on 7.0, 8375908 on 8.0).
+ */
 const MONGO_DOCUMENT_TOO_LARGE_CODES = new Set([10334, 17419, 8375908]);
 
 /** Whether `error` is Mongo (server or driver) refusing a document over the 16 MB limit. */

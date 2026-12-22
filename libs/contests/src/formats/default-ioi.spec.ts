@@ -87,7 +87,7 @@ describe('ioi (legacy LegacyIOIContestFormat, "IOI (pre-2016)")', () => {
     // Best points per problem, timed at the first submission reaching them (A: +20m, not +30m).
     [{ cumtime: false, lastScoreAltering: false }, 0, 0],
     [{ cumtime: true, lastScoreAltering: false }, 1200, 0],
-    // Without cumtime, legacy puts the last score-altering time in cumtime too.
+    // Without `cumtime`, the last score-altering time is the cumtime too.
     [{ cumtime: false, lastScoreAltering: true }, 1200, 1200],
     [{ cumtime: true, lastScoreAltering: true }, 1200, 1200],
   ])('with %p: cumtime %p, tiebreaker %p', (config, cumtime, tiebreaker) => {

@@ -77,7 +77,11 @@ export class SubmissionsRepository {
     private readonly contestSubmissions: Model<ContestSubmission>,
   ) {}
 
-  /** The row, its source and (in a contest) its contest row in one transaction, so the bridge never claims a submission without a source and effects never miss its participation. */
+  /**
+   * The row, its source and (in a contest) its contest row in one transaction,
+   * so the bridge never claims a submission without a source and effects never
+   * miss its participation.
+   */
   async create(
     fields: NewSubmission,
     source: string,
@@ -96,7 +100,7 @@ export class SubmissionsRepository {
     return id;
   }
 
-  /** Legacy: rejudged submissions do not count against the user. */
+  /** Rejudged submissions do not count against the user. */
   countUnfinished(userId: string): Promise<number> {
     return this.submissions
       .countDocuments({
@@ -117,7 +121,11 @@ export class SubmissionsRepository {
     return (withCases ? query.select('+cases') : query).exec();
   }
 
-  /** The contest rows (stored points and participation) of these submissions, keyed by submission id: one `_id` lookup; a submission outside a contest has none. */
+  /**
+   * The contest rows (stored points and participation) of these submissions,
+   * keyed by submission id: one `_id` lookup; a submission outside a contest
+   * has none.
+   */
   async contestRows(
     ids: readonly string[],
   ): Promise<Map<string, ContestRowFields>> {
@@ -171,7 +179,11 @@ export class SubmissionsRepository {
     return this.submissions.countDocuments(filter).exec();
   }
 
-  /** The first `cap` cases (status and batch) and the stored case count of each submission, keyed by id, read in the database so the 10000-row arrays never load; a primary-key lookup. */
+  /**
+   * The first `cap` cases (status and batch) and the stored case count of each
+   * submission, keyed by id, read in the database so the 10000-row arrays never
+   * load; a primary-key lookup.
+   */
   async caseHeads(
     ids: readonly string[],
     cap: number,
@@ -200,7 +212,7 @@ export class SubmissionsRepository {
     );
   }
 
-  /** Legacy SOLVED visibility, by `IS_SOLVED` (every case point earned) rather than legacy's "AC worth the problem's full points". */
+  /** Solved means an AC that earned every case point. */
   async hasSolved(userId: string, problemId: string): Promise<boolean> {
     return (
       (await this.submissions.exists({
@@ -222,7 +234,10 @@ export class SubmissionsRepository {
     return modifiedCount === 1;
   }
 
-  /** Back to QU at `priority` with every result cleared; rows judging has yet to finish stay. Returns how many were reset. */
+  /**
+   * Back to QU at `priority` with every result cleared; rows judging has yet to
+   * finish stay. Returns how many were reset.
+   */
   async resetForJudging(ids: string[], priority: number): Promise<number> {
     const { modifiedCount } = await this.submissions
       .updateMany(
@@ -236,7 +251,9 @@ export class SubmissionsRepository {
     return modifiedCount;
   }
 
-  /** A row waiting for its contest's final judging is queued now; false when it no longer waits. */
+  /**
+   * Queues a row that waits for final judging. False when it no longer waits.
+   */
   async queuePending(id: string, priority: number): Promise<boolean> {
     const { modifiedCount } = await this.submissions
       .updateOne(
@@ -257,7 +274,6 @@ export class SubmissionsRepository {
       .exec();
   }
 
-  /** Legacy `Submission.reject`, once judging is over: result RJ, no points, cases cleared. */
   async reject(id: string): Promise<boolean> {
     const { matchedCount } = await this.submissions
       .updateOne(
@@ -276,7 +292,10 @@ export class SubmissionsRepository {
     return matchedCount === 1;
   }
 
-  /** A manual verdict and score on a finished row (D, CE, IE, AB): it reads as graded, and its effects are due. False while it is queued, judged or a pending final submission, or once a judging after `judgeGeneration` was read has claimed it. */
+  /**
+   * False while the row is unjudged or pending, or when a newer judging than
+   * `judgeGeneration` has claimed it.
+   */
   async overrideScore(
     id: string,
     judgeGeneration: number,

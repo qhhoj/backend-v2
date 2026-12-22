@@ -11,7 +11,10 @@ const SUPERUSER_LOCK = {
   busyMessage: 'Another access change is being saved; try again.',
 };
 
-/** Runs `work` under the lock after re-reading that the caller is still an active superuser. As no write here targets the caller, at least one active superuser always remains, even when two demote each other at once. */
+/**
+ * Re-checks under the lock that the caller is an active superuser. `work` must
+ * not demote the caller, so at least one superuser always remains.
+ */
 export async function asCurrentSuperuser<Result>(
   redis: Redis,
   users: UsersRepository,

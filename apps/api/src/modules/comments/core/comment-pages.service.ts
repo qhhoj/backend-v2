@@ -31,11 +31,17 @@ export interface PageInfo {
   title: string;
   /** Readable by a signed-out viewer: Discord announcements and the comment feed. */
   isPublic: boolean;
-  /** The viewer's started contest holds this problem: no discussion (legacy locked it for contests with clarifications, which v2 dropped). */
+  /**
+   * The viewer's started contest holds this problem, so its discussion is
+   * closed to them.
+   */
   contestLocked: boolean;
 }
 
-/** Legacy `Comment.is_accessible_by` and `get_newest_visible_comments`: the one place that decides which comment pages a viewer may read, by reusing each page's own access rules. */
+/**
+ * The one place that decides which comment pages a viewer may read. It reuses
+ * the access rules of each kind of page.
+ */
 @Injectable()
 export class CommentPagesService {
   constructor(
@@ -64,7 +70,11 @@ export class CommentPagesService {
     return pageInfo;
   }
 
-  /** The readable ones among `pages`, keyed by `pageRef`; one read per page type whatever the count. A caller scanning in batches passes the viewer's `scope` (null: outside any contest) so it is computed once. */
+  /**
+   * Returns the readable pages, keyed by `pageRef`, with one read per page
+   * type. A caller that works in batches passes `knownScope` so it is computed
+   * once.
+   */
   async accessible(
     principal: Principal | null,
     pages: readonly CommentPage[],
@@ -110,7 +120,6 @@ export class CommentPagesService {
     );
   }
 
-  /** Legacy `Problem.is_accessible_by`, contest scope included (`ProblemsService.visibleProblem`). */
   private problemPage(
     principal: Principal | null,
     problem: Problem,
@@ -145,7 +154,6 @@ export class CommentPagesService {
     };
   }
 
-  /** Legacy `Contest.is_accessible_by` (`ContestAccess.canSee`). */
   private contestPage(
     principal: Principal | null,
     contest: Contest,
@@ -161,7 +169,6 @@ export class CommentPagesService {
     };
   }
 
-  /** Legacy `BlogPost.can_see`. */
   private blogPage(
     principal: Principal | null,
     post: BlogPost,
@@ -179,7 +186,7 @@ export class CommentPagesService {
     };
   }
 
-  /** Legacy `t:` pages are open to everyone. */
+  /** Tag problem pages are open to everyone. */
   private tagProblemPage(tagProblem: TagProblem): PageInfo {
     return {
       page: { type: 'tagProblem', id: uuidStr(tagProblem._id) },

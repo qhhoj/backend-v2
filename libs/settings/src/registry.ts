@@ -22,23 +22,39 @@ export interface SettingDefinition<Value> {
   description: string;
   /** `true`: the whole value is encrypted at rest; a list: those top-level fields of an object value are. */
   secret: boolean | readonly string[];
-  /** The value was stored unsealed before it became a whole-value secret: a stored string that does not open is that plain value (the next write seals it), and old revision rows are redacted when read. */
+  /**
+   * The value was stored unsealed before it became a whole-value secret: a
+   * stored string that does not open is that plain value (the next write seals
+   * it), and old revision rows are redacted when read.
+   */
   storedPlainBefore?: true;
-  /** Secrets that are credentials for this URL setting: a write that moves the URL to another origin (or empties it) resets them in the same transaction, so a credential never follows the URL to a host it was not entered for. */
+  /**
+   * Secrets for this URL setting. Moving the URL to another origin resets them,
+   * so a credential never goes to a host it was not entered for.
+   */
   originBoundSecrets?: readonly string[];
-  /** How a PATCH combines with the stored value; absent: the patch replaces it. Method syntax keeps definitions assignable to `SettingDefinition<unknown>`. */
+  /**
+   * How a PATCH combines with the stored value; absent: the patch replaces it.
+   * Method syntax keeps definitions assignable to `SettingDefinition<unknown>`.
+   */
   combine?(current: Value, patch: unknown): unknown;
 }
 
 const define = <Value>(definition: SettingDefinition<Value>) => definition;
 
-/** Object settings with a fixed shape: the given fields replace theirs, the rest (a secret the UI cannot show) is kept. */
+/**
+ * Object settings with a fixed shape: the given fields replace theirs, the rest
+ * (a secret the UI cannot show) is kept.
+ */
 const mergeFields = <Value extends object>(current: Value, patch: unknown) =>
   typeof patch === 'object' && patch !== null && !Array.isArray(patch)
     ? { ...current, ...patch }
     : patch;
 
-/** The events sent replace theirs and a null removes one; the others (secret, so the UI cannot resend them) are kept. */
+/**
+ * The events sent replace theirs and a null removes one; the others (secret, so
+ * the UI cannot resend them) are kept.
+ */
 const mergeWebhooks = (current: Record<string, string>, patch: unknown) => {
   if (typeof patch !== 'object' || patch === null || Array.isArray(patch))
     return patch;
@@ -62,7 +78,10 @@ const socialLogin = (provider: string) =>
     combine: mergeFields,
   });
 
-/** The single place to add a setting: key, type, default, secret flag, description. Readers call `SettingsService.get(key)`. */
+/**
+ * The single place to add a setting: key, type, default, secret flag,
+ * description. Readers call `SettingsService.get(key)`.
+ */
 export const SETTINGS = {
   'site.timeZone': define({
     type: timeZoneType,
@@ -283,7 +302,10 @@ export const SETTING_KEYS = Object.keys(SETTINGS) as SettingKey[];
 export const definitionOf = (key: string): SettingDefinition<unknown> | null =>
   Object.hasOwn(SETTINGS, key) ? SETTINGS[key as SettingKey] : null;
 
-/** The secrets a write of `key` from `before` to `next` must reset: its `originBoundSecrets` when the URL moved to another origin. */
+/**
+ * The secrets a write of `key` from `before` to `next` must reset: its
+ * `originBoundSecrets` when the URL moved to another origin.
+ */
 export const secretsUnboundBy = (
   key: string,
   before: unknown,

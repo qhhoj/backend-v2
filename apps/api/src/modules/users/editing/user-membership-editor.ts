@@ -19,7 +19,10 @@ const membershipIssue = (code: string, message: string) =>
     { field: 'organizations', code, message },
   ]);
 
-/** Staff replace a user's whole membership list (legacy Profile admin): checked first, written after the other checks passed. */
+/**
+ * Replaces a user's whole membership list. `plan` checks, and `write` runs
+ * after the other checks of the edit have passed.
+ */
 @Injectable()
 export class UserMembershipEditor {
   constructor(
@@ -29,7 +32,10 @@ export class UserMembershipEditor {
     private readonly points: OrganizationPointsService,
   ) {}
 
-  /** Null when unchanged. Every added organization must exist and no dropped one may be administered by the user. Writes nothing. */
+  /**
+   * Null when unchanged. Every added organization must exist and no dropped one
+   * may be administered by the user. Writes nothing.
+   */
   async plan(
     user: UserDocument,
     next: string[] | undefined,
@@ -58,7 +64,10 @@ export class UserMembershipEditor {
       );
   }
 
-  /** Compare-and-set on the whole list; staff bypass the open-organization cap and slots, like legacy admin. */
+  /**
+   * Compare-and-set on the whole list. Staff edits bypass the open-organization
+   * cap and `slots`.
+   */
   async write(
     user: UserDocument,
     { current, next, added, dropped }: MembershipPlan,

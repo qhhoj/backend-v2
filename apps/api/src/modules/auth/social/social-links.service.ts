@@ -18,7 +18,10 @@ export class SocialLinksService {
     return { providers: linkedProviders(auth.user.socialAuth) };
   }
 
-  /** Needs the current password, so an account without a usable one sets one with the reset form first and never loses its last way to sign in. */
+  /**
+   * Needs the current password, so an account without a usable one sets one
+   * with the reset form first and never loses its last way to sign in.
+   */
   async unlink(
     auth: AuthContext,
     slug: string,

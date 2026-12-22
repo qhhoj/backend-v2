@@ -1,6 +1,7 @@
-// scripts/judge/emit-init-fixtures.ts
-// Writes every init.yml shape compileInitYaml emits into judge-v2's fixture directory.
-// Run: npx ts-node -r tsconfig-paths/register scripts/judge/emit-init-fixtures.ts <out-dir>
+// Writes every `init.yml` shape that `compileInitYaml` emits into judge-v2's
+// fixture directory.
+// Run: npx ts-node -r tsconfig-paths/register
+// scripts/judge/emit-init-fixtures.ts <out-dir>
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { compileInitYaml } from '@libs/problems';

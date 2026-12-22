@@ -171,7 +171,11 @@ function endRecord(layout: ZipLayout, options: ZipTestOptions): Buffer {
   return record;
 }
 
-/** Hand-written zip: tests need names, attributes and sizes real zip writers refuse (`..`, absolute paths, symlinks, lying sizes). Fewer than 65535 entries. */
+/**
+ * Hand-written zip: tests need names, attributes and sizes real zip writers
+ * refuse (`..`, absolute paths, symlinks, lying sizes). Fewer than 65535
+ * entries.
+ */
 export function buildZip(
   entries: ZipTestEntry[],
   options: ZipTestOptions = {},
@@ -229,14 +233,20 @@ function zip64Tail(layout: ZipLayout, options: ZipTestOptions): Buffer {
   return Buffer.concat([record, locator]);
 }
 
-/** What a fake Polygon method answers: an OK `result`, a FAILED `comment` (with Polygon's HTTP status and type), a package zip, or an HTTP error page. */
+/**
+ * What a fake Polygon method answers: an OK `result`, a FAILED `comment` (with
+ * Polygon's HTTP status and type), a package zip, or an HTTP error page.
+ */
 export type FakePolygonReply =
   | { result: unknown }
   | { failed: string; status?: number; contentType?: string }
   | { zip: Buffer }
   | { status: number; page?: string; contentType?: string };
 
-/** A stand-in for Polygon's HTTP API, given to the client as its `polygonFetch`; it records every call's method and form fields. */
+/**
+ * A stand-in for Polygon's HTTP API, given to the client as its `polygonFetch`;
+ * it records every call's method and form fields.
+ */
 export class FakePolygon {
   readonly calls: Array<{ method: string; params: Record<string, string> }> =
     [];

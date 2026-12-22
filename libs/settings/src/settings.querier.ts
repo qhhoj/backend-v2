@@ -10,7 +10,10 @@ import type { SettingKey, SettingValue } from './registry';
 import { readSetting } from './sealing';
 import { SETTINGS_KEY } from './settings-key';
 
-/** In-memory typed snapshot of the `settings` collection, fresh by change stream plus a one-minute resync; an unreadable row reads as its default. */
+/**
+ * In-memory typed snapshot of the `settings` collection, fresh by change stream
+ * plus a one-minute resync; an unreadable row reads as its default.
+ */
 @Injectable()
 export class SettingsQuerier
   extends BaseMongoStreamQuerier

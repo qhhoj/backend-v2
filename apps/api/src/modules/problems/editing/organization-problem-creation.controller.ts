@@ -20,19 +20,13 @@ export class OrganizationProblemCreationController {
    * Create a problem for an organization
    *
    * @remarks
-   * Organization administrators (or `judge.edit_all_organization` holders)
-   * who hold `judge.create_organization_problem`; no `judge.add_problem`
-   * needed. The problem is private to this organization: `organizations` and
-   * `isOrganizationPrivate` in the body are ignored and set by the server, and
-   * `isPublic` (members only) needs no extra permission. The code must start
-   * with the organization prefix — the slug's lowercase letters and digits
-   * followed by `_` — else 400 `organization_code_prefix` (superusers are
-   * exempt). `authors` and `curators` may name the organization's
-   * administrators (and the creator) without `judge.edit_all_problem`; anyone
-   * else there is 403 `forbidden`. Every other rule of `POST /problems`
-   * applies: the creator becomes a curator, the other staff fields stay gated,
-   * and the organization's quota is charged. 404 for an unknown organization,
-   * 403 `forbidden` without the rights.
+   * Requires `judge.create_organization_problem` and administration of the
+   * organization, or `judge.edit_all_organization`. The problem is private to
+   * it. The code must start with the organization prefix, else 400
+   * `organization_code_prefix`. `authors` and `curators` may name its admins
+   * and you; others need `judge.edit_all_problem`. The organization's quota is
+   * charged. 404 for an unknown organization, 403 `forbidden` without the
+   * rights.
    */
   @Post(':slug/problems')
   async create(

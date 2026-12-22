@@ -17,7 +17,10 @@ import { ownerOrganization } from './charged-organization';
 import { quotaMonthOf } from './quota-month';
 import type { UsageKey } from './quota.types';
 
-/** A run whose grading began longer ago than this before its graded job is not charged: only an api action (score override, reject) re-sends such a job, for a run judged long ago, possibly before the meter existed. A worker outage longer than this loses charges (an under-charge, never a double charge). */
+/**
+ * An older run is not charged, because only a score override or reject resends
+ * its job. An outage longer than this loses charges, but never charges twice.
+ */
 export const STALE_RUN_MS = 7 * DAY_MS;
 
 /** What a finished grading attempt left on its submission row. */
@@ -39,7 +42,10 @@ export interface GradedRun {
   problemId: string;
 }
 
-/** The sum is taken server side: `cases` is `select: false` and can hold 10000 rows. A case stored before `juryTime` existed has none. */
+/**
+ * The sum is taken server side: `cases` is `select: false` and can hold 10000
+ * rows. A case stored before `juryTime` existed has none.
+ */
 const finishedRunPipeline = (submissionId: string): PipelineStage[] => [
   { $match: { _id: toUuid(submissionId) } },
   {
@@ -67,14 +73,20 @@ const finishedRunPipeline = (submissionId: string): PipelineStage[] => [
   },
 ];
 
-/** A recent run of our judges that ended (graded, internal error, abort); compile errors store no cases, so they come to 0. */
+/**
+ * A recent run of our judges that ended (graded, internal error, abort);
+ * compile errors store no cases, so they come to 0.
+ */
 const isChargeable = (run: FinishedRun, now: Date): boolean =>
   (JUDGING_CHARGE_STATUSES as readonly string[]).includes(run.status) &&
   run.result !== 'RJ' &&
   run.judgedOn !== EXTERNAL_JUDGE_NAME &&
   !(run.judgedDate && now.getTime() - run.judgedDate.getTime() > STALE_RUN_MS);
 
-/** Writes the judging-time charges of organization problems: one row per (submission, judge generation), so a redelivered graded job, a sweep repair or a retry is charged once. Measure only: it never refuses anything. */
+/**
+ * One charge per submission and judge generation, so a redelivered or retried
+ * job charges once. It only measures and never refuses.
+ */
 @Injectable()
 export class JudgingCharges {
   constructor(
@@ -86,7 +98,10 @@ export class JudgingCharges {
     private readonly charges: Model<OrganizationJudgingCharge>,
   ) {}
 
-  /** Charges the run's CPU time to the problem's owner in `now`'s month. Null when nothing new was charged: a site or missing problem, a run that is not finished, not ours or stale (`STALE_RUN_MS`), 0 ms, or an attempt already charged. A database error is thrown so the graded job is retried. */
+  /**
+   * Returns null when nothing new was charged. A database error is thrown, so
+   * that the graded job is retried.
+   */
   async chargeRun(run: GradedRun, now = new Date()): Promise<UsageKey | null> {
     const organizationId = await this.ownerOf(run.problemId);
     if (!organizationId) return null;

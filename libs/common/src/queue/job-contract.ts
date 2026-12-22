@@ -10,7 +10,11 @@ export const JOB_RETRY = {
   attempts: 3,
   backoff: { type: 'exponential', delay: 10_000 },
 };
-/** One attempt, dropped as soon as it ends either way: with a job id per subject, "running" is "the job exists" (an add with a live id is ignored), and a failure never blocks the next request. */
+/**
+ * One attempt, dropped as soon as it ends either way: with a job id per
+ * subject, "running" is "the job exists" (an add with a live id is ignored),
+ * and a failure never blocks the next request.
+ */
 export const ONE_SHOT_JOB = {
   attempts: 1,
   removeOnComplete: true,
@@ -22,12 +26,18 @@ export const SCHEDULED_RETENTION = {
   removeOnFail: 100,
 };
 
-/** A schema class whose Mongoose model the job's queries rely on (a hint, or a unique index that makes a write idempotent). */
+/**
+ * A schema class whose Mongoose model the job's queries rely on (a hint, or a
+ * unique index that makes a write idempotent).
+ */
 export interface IndexedModel {
   readonly name: string;
 }
 
-/** A recurring run: every so many milliseconds, or a cron pattern read in the site time zone (setting `site.timeZone`, read at boot). */
+/**
+ * A recurring run: every so many milliseconds, or a cron pattern read in the
+ * site time zone (setting `site.timeZone`, read at boot).
+ */
 export type JobSchedule = {
   /** The scheduler key in Redis; the upsert is idempotent, so every worker process runs it. */
   id: string;
@@ -39,10 +49,17 @@ export type ContractOptions = Pick<
   'attempts' | 'backoff' | 'removeOnComplete' | 'removeOnFail' | 'priority'
 >;
 
-/** Provides `() => string`, the site's IANA time zone, for pattern schedules (the settings module provides it; common cannot read settings). */
+/**
+ * Provides `() => string`, the site's IANA time zone, for pattern schedules
+ * (the settings module provides it; common cannot read settings).
+ */
 export const SITE_TIME_ZONE = 'SITE_TIME_ZONE';
 
-/** Everything api, worker and bridge must agree on for one kind of job. Queue, name, job id and options are what Redis holds, so they never change for a job already queued. */
+/**
+ * Everything api, worker and bridge must agree on for one kind of job. Queue,
+ * name, job id and options are what Redis holds, so they never change for a job
+ * already queued.
+ */
 export interface JobContract<Payload> {
   readonly queue: string;
   readonly name: string;
@@ -60,16 +77,21 @@ export interface JobContract<Payload> {
   /** Consumption starts once these models' indexes exist: Mongo rejects a hint to a missing index. */
   readonly needsIndexes: readonly IndexedModel[];
   /**
-   * Opt-in: a job BullMQ failed as stalled out (worker lost its lock twice, no attempt spent) is queued again while attempts are left. Set it only when `run` is safe when two runs overlap (a run that lost its lock may still be live): compare-and-set or coalesced recomputes. Not for effects that cannot be repeated (a webhook post, a whole import).
+   * Queues a stalled-out job again while attempts are left. Set it only when
+   * two overlapping runs are safe, because the run that lost its lock may still
+   * be live.
    */
   readonly requeueWhenStalledOut?: boolean;
-  /** Marks a failed reason as a `JobFailure` written for the job's reader (`failureOf`); any other reason stays in the logs. */
+  /**
+   * Marks a failed reason as a `JobFailure` written for the job's reader
+   * (`failureOf`); any other reason stays in the logs.
+   */
   readonly failurePrefix?: string;
 }
 
 /**
- * A failure the job's reader may see: thrown by the worker, stored by BullMQ as `<failurePrefix><message>`, read back with `failureOf`.
- * `final`: no attempt is left (stored as BullMQ's `UnrecoverableError`).
+ * A failure that the job's reader may see, read back with `failureOf`. `final`
+ * means that no retry follows.
  */
 export class JobFailure extends Error {
   constructor(
@@ -92,7 +114,7 @@ export function failureOf(
     : null;
 }
 
-/** Every contract declared in this process, for the contract spec. */
+/** Every contract declared in this process, so that a test can check them. */
 export const DECLARED_JOBS: JobContract<never>[] = [];
 
 export function defineJob<Payload>(

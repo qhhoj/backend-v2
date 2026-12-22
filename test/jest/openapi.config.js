@@ -1,7 +1,6 @@
 /**
- * The OpenAPI specs (`*.openapi-spec.ts`) with the swagger CLI plugin applied (same options as nest-cli.json; the plugin
- * reads types, so isolatedModules is off). Static: the document is built from stubbed controllers, and ioredis and
- * mongodb-memory-server throw as in jest.config.js. Specs that boot the app are openapi-db.config.js.
+ * The static OpenAPI tests, with the swagger plugin applied. The plugin reads
+ * types, so `isolatedModules` is off. No database or Redis is allowed.
  */
 const shared = require('./shared');
 const [swagger] = require('../../nest-cli.json').compilerOptions.plugins;

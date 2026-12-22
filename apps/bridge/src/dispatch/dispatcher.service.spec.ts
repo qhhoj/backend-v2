@@ -50,7 +50,6 @@ class Target implements DispatchTarget {
   }
 }
 
-/** The generation queue is empty and holds nothing here; its own spec covers it. */
 const NO_GENERATIONS = {
   hasQueuedFor: () => false,
   judgeLost: () => Promise.resolve(),
@@ -101,7 +100,10 @@ describe('DispatcherService', () => {
   let requeueFails: boolean;
   let dispatcher: DispatcherService;
   const runs = {
-    /** Mongo's compare-and-set: a row read before a later claim is no longer QU at that generation, so the claim misses. */
+    /**
+     * Mimics Mongo's compare-and-set: the claim misses a row that was read
+     * before a later claim.
+     */
     claim: async (queued: QueuedSubmission) => {
       await claimGate;
       if ((generations.get(queued.id) ?? 0) !== queued.generation) return null;
@@ -321,7 +323,8 @@ describe('DispatcherService', () => {
   });
 
   it('voids a run resumed by a session still in its handshake when its row is rejudged: the Abort follows the Welcome and the new generation takes a spare slot', async () => {
-    // three slots: the other resumed run is live, the voided one winds down, a rejudge never takes the last opening slot
+    // three slots: the other resumed run is live, the voided one winds down, a
+    // rejudge never takes the last opening slot
     const judge = await online(new Target('j1', 3));
     const [rejudged, other] = [entry(), entry()];
     await queue(rejudged, other);
@@ -529,7 +532,8 @@ describe('DispatcherService', () => {
     });
 
     it('lets a legitimate long run finish under the production timings: 400 cases at the 2 s limit, each TLE at its 2.5 s cap', async () => {
-      // judge-v2 runs cases one by one; a partial problem (no short-circuit) runs all of them. CPU-bound TLE stops at TL + 0.5 s.
+      // judge-v2 runs cases one by one; a partial problem (no short-circuit)
+      // runs all of them. CPU-bound TLE stops at TL + 0.5 s.
       const CASES = 400;
       const perCaseMs = (2 + 0.5) * 1000;
       dispatcher.stop();

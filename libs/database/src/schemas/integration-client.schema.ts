@@ -8,7 +8,10 @@ const UUID = MongooseSchema.Types.UUID;
 export const INTEGRATION_SCOPES = ['contests:write', 'contests:read'] as const;
 export type IntegrationScope = (typeof INTEGRATION_SCOPES)[number];
 
-/** An external system's credential. Never a user: it has no session, no profile and no rating, and acts as `actsAs` only through the sync service. */
+/**
+ * An external system's credential. Never a user: it has no session, no profile
+ * and no rating, and acts as `actsAs` only through the sync service.
+ */
 @Schema({ ...baseSchemaOptions, collection: 'integrationClients' })
 export class IntegrationClient {
   @IdProp() _id!: string;

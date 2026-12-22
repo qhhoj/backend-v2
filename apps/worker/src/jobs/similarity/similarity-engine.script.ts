@@ -1,9 +1,7 @@
 /**
- * Run as `node --input-type=module -e <ENGINE_SOURCE>` (`dolosEntry` is the library's file URL, resolved by the parent, so the working directory does not matter).
- * stdin: NDJSON; the first line is `{dolosEntry, timeoutMs, language, kgramLength, kgramsInWindow, minSimilarity, maxPairs, maxFragments}`, every other line `{id, user, source}`.
- * stdout: one JSON line `{pairs, droppedByCap}`; each pair has the lower submission id on the left, fragments swapped to match, capped at `maxFragments` (widest first, then in file order) so the output stays small.
- * Only files that share a fingerprint and belong to different users are compared (`getPair`); `allPairs()` would build every N x N pair object.
- * Each two users get at most one pair, their strongest, before the `maxPairs` cap; `droppedByCap` counts the user pairs at or above `minSimilarity` the cap left out.
+ * Run with `node --input-type=module -e`. stdin is NDJSON: a config line, then
+ * one source per line. stdout is one JSON line. Each pair of users keeps only
+ * its strongest pair.
  */
 export const ENGINE_SOURCE = String.raw`
 import { createInterface } from 'node:readline';

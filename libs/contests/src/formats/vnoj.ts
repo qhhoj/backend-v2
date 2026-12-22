@@ -30,7 +30,7 @@ interface Totals {
   cells: Record<string, ProblemCell>;
 }
 
-/** Legacy `calculate_participation_info`: with `frozenAt`, only rows before it count (legacy `FROZEN_RANKING_SQL`). */
+/** With `frozenAt`, only the rows before it count. */
 function vnojTotals(
   rows: readonly ScoringRow[],
   config: VnojConfig,
@@ -75,7 +75,10 @@ function vnojTotals(
   };
 }
 
-/** Legacy `VNOJContestFormat`: seconds to each problem's first best submission, `penalty` minutes per earlier try, `pending` tries after the freeze; the frozen board is recomputed from the rows before the freeze. */
+/**
+ * Times are in seconds, `penalty` is in minutes per earlier try, and `pending`
+ * counts tries after the freeze.
+ */
 export const vnojFormat: ContestFormat<VnojConfig> = {
   parseConfig: (raw) =>
     parseKnownConfig<VnojConfig>(
@@ -93,7 +96,8 @@ export const vnojFormat: ContestFormat<VnojConfig> = {
     };
     if (context.frozenTime === null) return unfrozen(liveScore);
     const frozen = vnojTotals(rows, config, context, context.frozenTime);
-    // Legacy merge: every live problem gets frozen values, 0 when nothing came before the freeze.
+    // Every live problem gets frozen values, with 0 when nothing came before
+    // the freeze.
     const frozenFormatData = Object.fromEntries(
       Object.entries(live.cells).map(([problemId, cell]) => {
         const before = frozen.cells[problemId];

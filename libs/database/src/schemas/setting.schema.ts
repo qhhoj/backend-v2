@@ -3,7 +3,11 @@ import { Schema as MongooseSchema } from 'mongoose';
 
 const UUID = MongooseSchema.Types.UUID;
 
-/** A runtime setting; `_id` is the registry key (`libs/settings/src/registry.ts`), `value` is sealed when the key holds secrets. Never deleted. */
+/**
+ * A runtime setting; `_id` is the registry key
+ * (`libs/settings/src/registry.ts`), `value` is sealed when the key holds
+ * secrets. Never deleted.
+ */
 @Schema({ collection: 'settings', versionKey: false })
 export class Setting {
   @Prop({ type: String, required: true }) _id!: string;

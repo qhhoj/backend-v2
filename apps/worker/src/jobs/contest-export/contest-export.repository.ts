@@ -114,14 +114,22 @@ export class ContestExportRepository {
     };
   }
 
-  /** Counted before anything is loaded (an upper bound: virtual and spectating rows are counted too), so a huge contest is refused without filling the worker's memory. Through `{contest, problem}`. */
+  /**
+   * Counted before anything is loaded (an upper bound: virtual and spectating
+   * rows are counted too), so a huge contest is refused without filling the
+   * worker's memory. Through `{contest, problem}`.
+   */
   countSubmissions(contestId: string): Promise<number> {
     return this.contestSubmissions
       .countDocuments({ contest: contestId })
       .exec();
   }
 
-  /** Live participations (disqualified ones included, flagged), through `{contest, virtual}`; their contest submissions through `{contest, problem}`; submission fields in id chunks. Oldest first. */
+  /**
+   * Live participations (disqualified ones included, flagged), through
+   * `{contest, virtual}`; their contest submissions through
+   * `{contest, problem}`; submission fields in id chunks. Oldest first.
+   */
   async rows(contest: ExportContest): Promise<ExportRow[]> {
     const live = await this.liveParticipations(contest._id);
     const contestRows = await this.liveContestRows(contest._id, live);
@@ -219,7 +227,10 @@ export class ContestExportRepository {
     return found;
   }
 
-  /** Every problem of the exported submissions, also ones taken out of the contest or deleted since (the delete requires taking it out first). */
+  /**
+   * Every problem of the exported submissions, also ones taken out of the
+   * contest or deleted since (the delete requires taking it out first).
+   */
   private async problemsOf(ids: string[]): Promise<Map<string, ExportProblem>> {
     const rows = await this.problems
       .find({ _id: { $in: ids } }, { code: 1, deletedAt: 1 })

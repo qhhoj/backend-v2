@@ -11,7 +11,7 @@ const EXCERPT_AFTER = 80;
 
 export interface JobReport {
   planned: number;
-  /** Planned rows whose new text differs from the old by more than whitespace. */
+  /** Rows whose text changes by more than whitespace. */
   significant: number;
   written: number;
   sample: string[];
@@ -50,7 +50,11 @@ export function excerptOf({
   return `${collection} ${id} ${column}: ${show(old)} -> ${show(next)}`;
 }
 
-/** Dry run (default) plans every chunk and writes nothing. `apply` first stores each chunk's old and new columns in the backup file, then its files, then the rows. */
+/**
+ * Dry run (default) plans every chunk and writes nothing. `apply` first stores
+ * each chunk's old and new columns in the backup file, then its files, then the
+ * rows.
+ */
 export async function runContentJob(
   job: ContentJob,
   options: JobOptions,

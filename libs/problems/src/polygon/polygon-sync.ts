@@ -4,7 +4,11 @@ import type { PolygonImportJob } from '../jobs';
 import { importOptionsOf } from './import-options';
 import type { LatestPackage, ReadyPackage } from './polygon-types';
 
-/** Syncing a linked problem (now or automatically) and changing its link, on top of write access to its test data; the api gates the routes with it and the worker re-checks it on every sync. */
+/**
+ * Syncing a linked problem (now or automatically) and changing its link, on top
+ * of write access to its test data; the api gates the routes with it and the
+ * worker re-checks it on every sync.
+ */
 export const POLYGON_SYNC_PERMISSION: Permission = 'judge.sync_polygon_problem';
 
 /** The problem fields a sync job is built from. */
@@ -31,9 +35,8 @@ export function hasNewReadyPackage(
 }
 
 /**
- * A sync is an update import that names no catalog field, so code, points, group, types, authors, curators and
- * allowed languages stay; statement, tests, checker and limits come from the package with the link's options, its
- * testcase limit included (whoever starts the sync).
+ * A sync is an update import that names no catalog field, so code, points,
+ * types, people and languages stay. The package gives the rest.
  */
 export function syncJobOf(
   problem: LinkedProblem,

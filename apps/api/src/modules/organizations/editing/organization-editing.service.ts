@@ -82,7 +82,10 @@ export class OrganizationEditingService {
     private readonly rateLimits: RateLimitService,
   ) {}
 
-  /** Legacy `CreateOrganization`: `short_name = slug[:20]`, unlisted until staff lists it, the creator always an admin. */
+  /**
+   * The creator is always an admin, and the organization starts unlisted by
+   * default.
+   */
   async create(
     principal: Principal,
     dto: CreateOrganizationDto,
@@ -130,7 +133,6 @@ export class OrganizationEditingService {
     );
   }
 
-  /** Legacy `EditOrganization`. */
   async update(
     principal: Principal,
     slug: string,
@@ -195,7 +197,11 @@ export class OrganizationEditingService {
     return withSlugTaken(() => this.organizations.update(id, changes));
   }
 
-  /** `about` with its rendered HTML when it differs from the stored text, rate limited per user before the render; a body the renderer refuses spends its hit too. */
+  /**
+   * `about` with its rendered HTML when it differs from the stored text, rate
+   * limited per user before the render; a body the renderer refuses spends its
+   * hit too.
+   */
   private async aboutChange(
     principal: Principal,
     storedAbout: string,
@@ -225,7 +231,11 @@ export class OrganizationEditingService {
       );
   }
 
-  /** New admins exist, and are members of the organization already unless the acting user has `judge.edit_all_organization` (an admin is named by consent: the user joins first). They also hold fewer than three admin roles, unless the acting user has `judge.spam_organization` (legacy checked only the creator, and its permission typo made it superuser-only). */
+  /**
+   * Without `edit_all_organization`, a new admin must already be a member.
+   * Without `spam_organization`, nobody can administer more than the admin
+   * limit.
+   */
   private async checkNewAdmins(
     principal: Principal,
     adminIds: readonly string[],
@@ -266,7 +276,10 @@ export class OrganizationEditingService {
     }
   }
 
-  /** New admins become members, so the ones from outside take slots: checked, written and admitted under the organization's member lock, like a join (`withMemberSlotsLock`). `slots` is re-read, or taken from this same edit. */
+  /**
+   * New admins from outside take member slots, so the check and the writes run
+   * under the organization's member lock.
+   */
   private writeWithinSlots(
     organizationId: string,
     changes: Partial<Organization>,

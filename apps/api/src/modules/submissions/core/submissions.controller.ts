@@ -34,14 +34,12 @@ export class SubmissionsController {
    * List submissions visible to the viewer
    *
    * @remarks
-   * Public. Returns one page, newest first (`page` from 1, `pageSize` 1-100,
-   * default 50), of submissions on problems the viewer may see. Filter by `user`
-   * (username), `problem` (code), `language` (ids, repeat the parameter),
-   * `result` and `status` (repeat the parameter). Other users' submissions of a
-   * contest are left out while that contest's submission list is closed to the
-   * viewer. Filtering by the internal codes `IE`, `QU`, `P`, `G`, `D` or `SC` is
-   * staff only (400 `validation_failed`). A deleted problem's history stays
-   * visible to its submitters.
+   * Public. Returns submissions on problems that you may see, newest first
+   * (`pageSize` 1-100, default 50). Filter by `user`, `problem`, `language`,
+   * `result` and `status`. Other users' submissions of a contest with a closed
+   * list are left out. Only staff can filter by `IE`, `QU`, `P`, `G`, `D` or
+   * `SC` (400 `validation_failed`). Submitters still see their submissions to a
+   * deleted problem.
    */
   @Public()
   @ApiPaginatedResponse(SubmissionListItemResponse)
@@ -73,20 +71,12 @@ export class SubmissionsController {
    * Get a submission with its judging details
    *
    * @remarks
-   * Public: the result (verdict, points, test case results) is open to anyone
-   * who may see the submission's problem. Test case results follow
-   * `testcaseResultVisibility`: every case, batch summaries only, or totals
-   * only; the problem's editors see every case. The source is not part of it: `sourceAccess` tells whether the source
-   * endpoint will answer (the owner, problem editors and
-   * `judge.view_all_submission` always; others by the problem's
-   * `submissionSourceVisibility`: everyone, only after solving the problem, or
-   * owner and testers only; never visitors). Checker feedback, program output
-   * and the compile log come only with source access, then by their own rules.
-   * `viewer` tells which of abort, rejudge and reject the caller may use (all
-   * false for visitors). Errors: 404 `not_found` and 403 `contest_running`
-   * (another user's contest submission while the contest's list is not open to
-   * the viewer). Visitors are limited to 300 requests per IP per minute (429
-   * `rate_limited`).
+   * Public for anyone who may see the problem. Returns the verdict, points and
+   * the test cases that `testcaseResultVisibility` allows. `sourceAccess` says
+   * whether you may read the source, which also gates feedback, output and the
+   * compile log. `viewer` says whether you may abort, rejudge or reject.
+   * Errors: 404 `not_found`, 403 `contest_running`. Visitors get 300 requests
+   * per minute (429 `rate_limited`).
    */
   @Public()
   @Get(':id')

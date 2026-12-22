@@ -7,7 +7,11 @@ export type FenceLine = 'open' | 'close' | 'inside' | 'outside';
 const isOpener = (marker: string, rest: string) =>
   marker[0] !== '`' || !rest.includes('`');
 
-/** Each line's place relative to fenced code blocks: the opening and closing marker lines, the code between them, or ordinary text. An unclosed fence runs to the end. */
+/**
+ * Each line's place relative to fenced code blocks: the opening and closing
+ * marker lines, the code between them, or ordinary text. An unclosed fence runs
+ * to the end.
+ */
 export function classifyFenceLines(lines: readonly string[]): FenceLine[] {
   let fence = '';
   return lines.map((text) => {
@@ -28,9 +32,9 @@ export function classifyFenceLines(lines: readonly string[]): FenceLine[] {
 }
 
 /**
- * Legacy statements put fenced code straight after an HTML line (`<summary>…</summary>` then ```` ```c++ ````); the old site
- * found fences before it looked at HTML, so the code was highlighted. A blank line before each column-0 opening fence ends the HTML
- * block there; everywhere else such a fence already starts a new block, so the blank line changes nothing.
+ * Imported statements put a code fence straight after an HTML line. A blank
+ * line before each column-0 opening fence ends the HTML block, so the code is
+ * highlighted.
  */
 export function separateFencesFromHtml(text: string): string {
   const lines = text.split('\n');

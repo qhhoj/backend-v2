@@ -5,7 +5,6 @@ import { Contest, Problem, Submission, User } from '@libs/database';
 import { ProblemAccess } from '@libs/problems';
 import { ContestAccess } from '../contests/core/contest-access';
 
-/** Legacy `Problem.get_public_problems()`, minus soft-deleted problems. */
 const PUBLIC_PROBLEMS = {
   isPublic: true,
   isOrganizationPrivate: false,
@@ -25,7 +24,10 @@ export class HomeRepository {
     @InjectModel(Contest.name) private readonly contests: Model<Contest>,
   ) {}
 
-  /** Newest public problems through `{isPublic, date}` (no `_id` tiebreak: it would force a blocking sort); the statement only for the feed. */
+  /**
+   * Newest public problems through `{isPublic, date}` (no `_id` tiebreak: it
+   * would force a blocking sort); the statement only for the feed.
+   */
   newProblems(
     limit: number,
     { withStatement = false }: { withStatement?: boolean } = {},
@@ -47,7 +49,10 @@ export class HomeRepository {
       .exec();
   }
 
-  /** `problems` is the public listing's size: what an anonymous visitor sees, so the home page never reveals how many private problems exist. */
+  /**
+   * `problems` is the public listing's size: what an anonymous visitor sees, so
+   * the home page never reveals how many private problems exist.
+   */
   async counts(): Promise<{
     users: number;
     problems: number;

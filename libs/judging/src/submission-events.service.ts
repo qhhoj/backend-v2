@@ -14,12 +14,20 @@ export class SubmissionEventsService implements OnModuleInit {
 
   constructor(@Inject(REDIS) private readonly redis: Redis) {}
 
-  /** One awaited command is the readiness wait: ioredis queues it until the connection is up, so boot-time events (the bridge's `queued` announcements) are not skipped by the `ready` guard below. */
+  /**
+   * One awaited command is the readiness wait: ioredis queues it until the
+   * connection is up, so boot-time events (the bridge's `queued` announcements)
+   * are not skipped by the `ready` guard below.
+   */
   async onModuleInit(): Promise<void> {
     await this.redis.ping();
   }
 
-  /** Fire-and-forget like bridge commands: an outage costs nothing, Mongo holds the state and a page that missed an event gets the current state when its stream reconnects. */
+  /**
+   * Fire-and-forget like bridge commands: an outage costs nothing, Mongo holds
+   * the state and a page that missed an event gets the current state when its
+   * stream reconnects.
+   */
   publish(event: SubmissionEvent): Promise<void> {
     return publishEvent(
       this.redis,

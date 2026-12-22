@@ -21,7 +21,10 @@ export interface PurgeCounts {
 /** A purge claim this old belongs to a job that died. */
 const STALE_CLAIM_MS = HOUR_MS;
 
-/** Takes a deleted problem's heavy data and leaves the tombstone. Every step is idempotent and `purgeStartedAt` is claimed first, so a killed run is simply run again (by the job's retry, or by the sweep once the claim is an hour old) and a restore can no longer slip in; `purgedAt` is written last. Submissions and everything that points at them are never touched. */
+/**
+ * Every step is idempotent, so a killed run is run again. `purgeStartedAt` is
+ * set first to block a restore, `purgedAt` last. Submissions are never touched.
+ */
 @Injectable()
 export class ProblemPurgeService {
   private readonly logger = new Logger(ProblemPurgeService.name);
@@ -37,7 +40,10 @@ export class ProblemPurgeService {
     private readonly purges: JobProducer<ProblemPurgeJob>,
   ) {}
 
-  /** Null for a live (or restored, or unknown) problem. Runs regardless of the grace period: the sweep and `purge-now` both decide when. */
+  /**
+   * Null for a live (or restored, or unknown) problem. Runs regardless of the
+   * grace period: the sweep and `purge-now` both decide when.
+   */
   async purge(
     problemId: string,
     now = new Date(),

@@ -34,7 +34,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from problem-package.e2e-spec.ts
 {
   const PROBLEMS = '/api/internal/problems';
 

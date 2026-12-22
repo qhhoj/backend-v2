@@ -16,7 +16,10 @@ import type {
 
 const NEWEST: Record<string, SortOrder> = { publishOn: -1, _id: -1 };
 
-/** `hidden`: every draft, personal or organization. `scheduled`: visible posts whose publish time is still ahead. `organization`: every organization post. `any`: every post (legacy `BlogPostAdmin`). */
+/**
+ * `hidden` is every draft, `scheduled` is visible posts that are not yet due,
+ * and `any` is every post.
+ */
 const filterFor = (
   state: ModerationState,
   now: Date,

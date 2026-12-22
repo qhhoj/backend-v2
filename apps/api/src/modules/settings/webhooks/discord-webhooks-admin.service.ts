@@ -26,7 +26,11 @@ export const maskWebhook = (url: string): string => {
   return `${host}/…${url.slice(-SHOWN_TAIL)}`;
 };
 
-/** The `discord.webhooks` setting one slot at a time: the whole value stays secret, each slot shows a masked target, and every change is a setting revision. Superuser only, like the setting. */
+/**
+ * The `discord.webhooks` setting one slot at a time: the whole value stays
+ * secret, each slot shows a masked target, and every change is a setting
+ * revision. Superuser only, like the setting.
+ */
 @Injectable()
 export class DiscordWebhooksAdminService {
   constructor(
@@ -69,7 +73,10 @@ export class DiscordWebhooksAdminService {
     });
   }
 
-  /** The setting merges the patch inside its write transaction, so two admins editing different events never drop each other's URL. */
+  /**
+   * The setting merges the patch inside its write transaction, so two admins
+   * editing different events never drop each other's URL.
+   */
   private async write(
     patch: Record<string, string | null>,
     actorId: string,

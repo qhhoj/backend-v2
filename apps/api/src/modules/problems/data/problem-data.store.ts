@@ -57,7 +57,10 @@ export class ProblemDataStore {
       });
   }
 
-  /** Data routes need an editable problem (404/403) that is not manually managed (404, legacy `ProblemManagerMixin`). */
+  /**
+   * An editable problem that is not manually managed. A manually managed one is
+   * a 404.
+   */
   async managedProblem(
     principal: Principal,
     code: string,
@@ -83,7 +86,11 @@ export class ProblemDataStore {
     return problem;
   }
 
-  /** Runs a data change under the judge's writing marker (see `ProblemDataFilesService.withDataWrite`); a problem renamed since it was read is the 409 `conflict`, before anything is written. */
+  /**
+   * Runs a data change under the judge's writing marker (see
+   * `ProblemDataFilesService.withDataWrite`); a problem renamed since it was
+   * read is the 409 `conflict`, before anything is written.
+   */
   withDataWrite<T>(
     problem: ProblemDocument,
     work: () => Promise<T>,
@@ -93,7 +100,11 @@ export class ProblemDataStore {
     });
   }
 
-  /** A staged upload path in the problem's directory; a problem renamed since it was read is the 409 `conflict` instead of a directory recreated at its old code. */
+  /**
+   * A staged upload path in the problem's directory; a problem renamed since it
+   * was read is the 409 `conflict` instead of a directory recreated at its old
+   * code.
+   */
   stageUpload(problem: ProblemDocument): Promise<string> {
     return this.dataFiles.stageUpload(problem.code, this.holdsCode(problem));
   }
@@ -127,7 +138,11 @@ export class ProblemDataStore {
     }
   }
 
-  /** The stored data as a plain object, with the version to compare-and-set against. `data` is `select: false`, so it is loaded explicitly; the problem from the access check never carries it. */
+  /**
+   * The stored data as a plain object, with the version to compare-and-set
+   * against. `data` is `select: false`, so it is loaded explicitly; the problem
+   * from the access check never carries it.
+   */
   async loadData(
     problem: ProblemDocument,
   ): Promise<{ data: ProblemData; version: number }> {
@@ -173,13 +188,19 @@ export class ProblemDataStore {
     return { stored, archiveFiles };
   }
 
-  /** A setting the judge refuses (`judgeRefusal`) is a 400 before anything is written. PUT and uploads call it on the merged data; a delete does not, since clearing a field adds nothing and must stay the way out of a stored generator. */
+  /**
+   * Refuses, before anything is written, a setting that the judge would refuse.
+   * A delete skips this, so that a stored generator can still be removed.
+   */
   assertJudgeAccepts(data: ProblemData): void {
     const refusal = judgeRefusal(data);
     if (refusal) throw invalidField(refusal.field, refusal.message);
   }
 
-  /** Drops a file the stored data stopped naming; a name another field still uses (a Polygon helper header, say) is kept. */
+  /**
+   * Drops a file the stored data stopped naming; a name another field still
+   * uses (a Polygon helper header, say) is kept.
+   */
   async removeUnreferenced(
     problem: ProblemDocument,
     name: string | null,

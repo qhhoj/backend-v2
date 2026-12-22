@@ -41,7 +41,10 @@ export class ContestBestSubmissionsService {
     private readonly submissions: SubmissionsService,
   ) {}
 
-  /** 403 unless the viewer may see the full ranking and the problem list; 404 for a problem the contest does not have. */
+  /**
+   * 403 unless the viewer may see the full ranking and the problem list; 404
+   * for a problem the contest does not have.
+   */
   async list(
     principal: Principal | null,
     { key, code }: { key: string; code: string },
@@ -76,7 +79,8 @@ export class ContestBestSubmissionsService {
     );
     if (!problem || !inContest)
       throw new AppError('not_found', 404, 'No such problem in this contest');
-    // Other users' rows follow the contest submission list's rule (legacy): without it a viewer sees only their own.
+    // Without this right, a viewer sees only their own submissions, as in the
+    // contest submission list.
     const seesAll = ContestAccess.canSeeFullSubmissionList(
       principal,
       ContestAccess.accessView(contest),

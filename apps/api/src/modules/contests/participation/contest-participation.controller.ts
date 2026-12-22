@@ -48,9 +48,8 @@ export class ContestParticipationController {
    * Get the contest the viewer is currently in
    *
    * @remarks
-   * Returns the contest and participation the signed-in viewer is currently
-   * taking part in, or null when they are in none. A participation whose time
-   * ran out no longer counts.
+   * Signed-in callers only. Returns the contest and participation that you take
+   * part in now, or null. A participation whose time ran out does not count.
    */
   @ApiExtraModels(CurrentParticipationResponse)
   @ApiOkResponse({
@@ -71,17 +70,13 @@ export class ContestParticipationController {
    * Register for a contest
    *
    * @remarks
-   * Registers the signed-in user for a contest that requires registration,
-   * before registration closes. Send `accessCode` when the contest has one
-   * (editors skip it), `acceptRules` true and the `acceptRulesRevision` shown
-   * to the user when the contest has rules.
-   * Refusals are 409 `editor_cannot_register`, `registration_not_required`,
-   * `registration_closed`, `contest_ended` or `already_registered`; 403
-   * `not_invited` (a private contest's staff listed only to watch it),
-   * `banned_from_contest`, `access_code_required` or `wrong_access_code`; 400
-   * `rules_not_accepted`; and 409 `rules_changed` when the revision is missing or the rules were saved
-   * after the user read them. Wrong access codes are rate limited per user and
-   * per IP.
+   * Registers you before registration closes. Send `accessCode` if the contest
+   * has one, and `acceptRules` with `acceptRulesRevision` if it has rules.
+   * Refusals: 409 `editor_cannot_register`, `registration_not_required`,
+   * `registration_closed`, `contest_ended`, `already_registered` or
+   * `rules_changed`; 403 `not_invited`, `banned_from_contest`,
+   * `access_code_required` or `wrong_access_code`; 400 `rules_not_accepted`.
+   * Wrong codes are rate limited per user and IP.
    */
   @Post(':key/register')
   register(
@@ -102,16 +97,13 @@ export class ContestParticipationController {
    * Join a contest
    *
    * @remarks
-   * Makes the contest the viewer's current one and returns the participation.
-   * Before the contest ends this is the live participation (created or re-
-   * entered, which starts the clock after registering); after it ends it
-   * creates a virtual participation unless the contest forbids it; a user whose
-   * latest virtual run is unfinished gets that run back. Joins are rate limited
-   * per user (429 `rate_limited`). Editors and
-   * testers join as spectators. Refusals include 409 `contest_not_started`,
-   * `virtual_disallowed` and `not_registered`, 403 `not_invited`,
-   * `banned_from_contest` and
-   * the access-code and rules errors listed for registering.
+   * Makes the contest your current one and returns the participation. It is
+   * live before the contest ends and virtual after, unless virtual runs are not
+   * allowed. An unfinished virtual run is resumed. Editors and testers join as
+   * spectators. Refusals include 409 `contest_not_started`,
+   * `virtual_disallowed` and `not_registered`, 403 `not_invited` and
+   * `banned_from_contest`, and the access code and rules errors of registering.
+   * Joins are rate limited (429 `rate_limited`).
    */
   @Post(':key/join')
   join(
@@ -132,9 +124,8 @@ export class ContestParticipationController {
    * Leave the current contest
    *
    * @remarks
-   * Clears the viewer's current-contest pointer when it points at this
-   * contest, so the site is no longer scoped to it. Returns 204 on success and
-   * 404 `not_in_contest` when the viewer is not in this contest.
+   * Signed-in callers only. Clears your current contest when it is this one.
+   * Returns 204, or 404 `not_in_contest` when you are not in this contest.
    */
   @Post(':key/leave')
   @HttpCode(204)
@@ -149,14 +140,11 @@ export class ContestParticipationController {
    * Disqualify or reinstate a participant
    *
    * @remarks
-   * Contest editors only. Sets the participation's disqualified flag to the
-   * value sent (not a toggle): the contestant is banned from, or allowed back
-   * into, the contest and moved out of it, the ranking cache is purged and a
-   * rescore is queued by the worker. When the
-   * `contest.banAfterDisqualifications` setting is above 0 the account itself
-   * is banned once it reaches that many disqualifications. Fails with 404
-   * `not_found` for an unknown participation and 403 `forbidden` for non-
-   * editors.
+   * Contest editors only. Sets the disqualified flag to the value sent. The
+   * user is banned from or let back into the contest and moved out of it, and a
+   * rescore is queued. When `contest.banAfterDisqualifications` is above 0,
+   * that many disqualifications ban the account. 404 `not_found` for an unknown
+   * participation, 403 `forbidden` for non-editors.
    */
   @Post(':key/participations/:id/disqualify')
   disqualify(

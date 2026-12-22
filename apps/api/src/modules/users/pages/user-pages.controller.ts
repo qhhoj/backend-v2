@@ -46,7 +46,11 @@ export class UserPagesController {
    * Get a user's profile page
    *
    * @remarks
-   * Public. Returns the public profile: points, performance points, solved count, contribution points, rating and ranks, a rating summary over the contests the viewer may read, listed organizations and the join date. Viewers holding `judge.ban_user` also get a `staff` block with the ban reason and activation state. 404 `not_found` for an unknown user.
+   * Public. Returns the public profile: points, performance points, solved
+   * count, contribution points, rating and ranks, a rating summary over the
+   * contests the viewer may read, listed organizations and the join date.
+   * Viewers holding `judge.ban_user` also get a `staff` block with the ban
+   * reason and activation state. 404 `not_found` for an unknown user.
    */
   @Get()
   page(
@@ -60,7 +64,10 @@ export class UserPagesController {
    * List a user's contest ratings
    *
    * @remarks
-   * Public. Returns the user's rating history, oldest first. Contest name and key are null when the viewer cannot see that contest; rating, rank and performance are null while the viewer may not read its scoreboard (hidden or frozen).
+   * Public. Returns the user's rating history, oldest first. Contest name and
+   * key are null when the viewer cannot see that contest; rating, rank and
+   * performance are null while the viewer may not read its scoreboard (hidden
+   * or frozen).
    */
   @Get('ratings')
   ratings(
@@ -74,7 +81,9 @@ export class UserPagesController {
    * List problems a user has solved
    *
    * @remarks
-   * Public. Returns the user's solved problems grouped by problem group, with points earned and total points per problem. Problems solved only in contests whose submissions are still hidden from the public are left out.
+   * Public. Returns the user's solved problems grouped by problem group, with
+   * points earned and total points per problem. Problems solved only in
+   * contests whose submissions are still hidden from the public are left out.
    */
   @Get('solved')
   solved(@Param() { username }: UsernameParamDto): Promise<SolvedResponse> {
@@ -85,7 +94,10 @@ export class UserPagesController {
    * Show how performance points are computed
    *
    * @remarks
-   * Public. Returns the user's best submissions in order, each with its weight (percent of its points that count, falling by a fixed factor per rank) and scaled points. Uses `hasMore` paging; at most 300 entries are weighted. Cached for 10 minutes.
+   * Public. Returns the user's best submissions in order, each with its weight
+   * (percent of its points that count, falling by a fixed factor per rank) and
+   * scaled points. Uses `hasMore` paging; at most 300 entries are weighted.
+   * Cached for 10 minutes.
    */
   @ApiHasMoreResponse(PpEntryResponse)
   @Get('pp-breakdown')
@@ -100,7 +112,10 @@ export class UserPagesController {
    * Get a user's submission heatmap
    *
    * @remarks
-   * Public. Returns submission counts per day for the last 365 days in the `timezone` asked for, defaulting to the viewer's profile zone and then UTC. Days without submissions are absent. Cached for 10 minutes per user and zone.
+   * Public. Returns submission counts per day for the last 365 days in the
+   * `timezone` asked for, defaulting to the viewer's profile zone and then UTC.
+   * Days without submissions are absent. Cached for 10 minutes per user and
+   * zone.
    */
   @Get('activity')
   activity(
@@ -115,7 +130,8 @@ export class UserPagesController {
    * List a user's blog posts
    *
    * @remarks
-   * Public. Returns a page of the user's blog posts that the viewer may read (the author tab of their profile); 404 `not_found` for an unknown user.
+   * Public. Returns a page of the user's blog posts that the viewer may read
+   * (the author tab of their profile); 404 `not_found` for an unknown user.
    */
   @ApiPaginatedResponse(PostListItemResponse)
   @Get('blog')
@@ -131,7 +147,11 @@ export class UserPagesController {
    * List a user's recent comments
    *
    * @remarks
-   * Requires `judge.view_all_user_comment`. Returns comments written by the user on pages the viewer may read, newest first, with cursor paging: pass `nextBefore` from the previous page as `before`. Errors: 401 `unauthorized` when signed out, 403 `forbidden` without the permission, 404 `not_found` for an unknown user.
+   * Requires `judge.view_all_user_comment`. Returns comments written by the
+   * user on pages the viewer may read, newest first, with cursor paging: pass
+   * `nextBefore` from the previous page as `before`. Errors: 401 `unauthorized`
+   * when signed out, 403 `forbidden` without the permission, 404 `not_found`
+   * for an unknown user.
    */
   @ApiCursorResponse(RecentCommentResponse)
   @Get('comments')

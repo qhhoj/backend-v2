@@ -13,7 +13,10 @@ import { FeedRoom, unsentOf } from './feed-room';
 import type { FeedSubscriber } from './feed-room';
 
 export interface FeedStreamOptions {
-  /** How often a stream re-checks its key and reads the changed submissions: ten seconds is plenty for a resolver, and a tick still costs a few queries. */
+  /**
+   * How often a stream re-checks its key and reads the changed submissions: ten
+   * seconds is plenty for a resolver, and a tick still costs a few queries.
+   */
   intervalMs: number;
   /** A blank line this often on a quiet stream, so a dead peer is noticed (resolvers ignore blank lines). */
   keepAliveMs: number;
@@ -25,7 +28,10 @@ export const DEFAULT_FEED_STREAM_OPTIONS: FeedStreamOptions = {
 export interface FeedStreamTuning {
   feedStream: FeedStreamOptions;
 }
-/** A tick whose build fails for a reason that may pass (a database blip) is retried on the next tick; the stream ends after this many in a row. */
+/**
+ * A tick whose build fails for a reason that may pass (a database blip) is
+ * retried on the next tick; the stream ends after this many in a row.
+ */
 export const MAX_FAILED_TICKS = 3;
 /** A resolver needs one or two. */
 const FEED_STREAMS_PER_KEY = 2;
@@ -50,7 +56,10 @@ const once = (action: () => void): (() => void) => {
 export class FeedStreamService implements OnModuleDestroy {
   private readonly logger = new Logger(FeedStreamService.name);
   private readonly openByKey = new Map<string, number>();
-  /** Open feed streams of this process, held under `contestFeedTotal` (counted into the shared reserve for submission and ticket streams). */
+  /**
+   * Open feed streams of this process, held under `contestFeedTotal` (counted
+   * into the shared reserve for submission and ticket streams).
+   */
   private openCount = 0;
   /** Hijacked responses keep the HTTP server from closing: shutdown ends every one. */
   private readonly responses = new Set<ServerResponse>();
@@ -65,7 +74,11 @@ export class FeedStreamService implements OnModuleDestroy {
     private readonly feeds: FeedService,
   ) {}
 
-  /** Everything that can fail runs before the reply is taken over: the key, the hub caps (per IP and in total), the per-key cap, the first snapshot. A client that leaves meanwhile gives every slot back. */
+  /**
+   * Everything that can fail runs before the reply is taken over: the key, the
+   * hub caps (per IP and in total), the per-key cap, the first snapshot. A
+   * client that leaves meanwhile gives every slot back.
+   */
   async open(
     request: FastifyRequest,
     reply: FastifyReply,
@@ -215,7 +228,10 @@ export class FeedStreamService implements OnModuleDestroy {
     }
   }
 
-  /** A refusal (`AppError`: key revoked, contest too large) is final. Anything else is logged and given a few more ticks. */
+  /**
+   * A refusal (`AppError`: key revoked, contest too large) is final. Anything
+   * else is logged and given a few more ticks.
+   */
   private isRetryable(subscriber: FeedSubscriber, error: unknown): boolean {
     if (error instanceof AppError) return false;
     subscriber.failedTicks += 1;

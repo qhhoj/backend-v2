@@ -53,13 +53,20 @@ export interface ResolvedLink {
   latest: ReadyPackage;
 }
 
-/** The token of a problem never changes, so the one read from its package is kept a week (as a digest, never the token). */
+/**
+ * The token of a problem never changes, so the one read from its package is
+ * kept a week (as a digest, never the token).
+ */
 const TOKEN_TTL_SECONDS = 7 * 24 * 60 * 60;
 /** Kept instead of a digest for a package without a token; short, since a new package may have one. */
 const NO_TOKEN = 'none';
 const NO_TOKEN_TTL_SECONDS = 10 * 60;
 const tokenKey = (polygonId: number) => `polygon:link-token:${polygonId}`;
-/** One download per problem at a time for its first check: impatient clicks never start parallel downloads of up to 512 MiB. The lock outlives the client's idle timeout. */
+/**
+ * One download per problem at a time for its first check: impatient clicks
+ * never start parallel downloads of up to 512 MiB. The lock outlives the
+ * client's idle timeout.
+ */
 const CHECK_LOCK_SECONDS = 15 * 60;
 const checkLockKey = (polygonId: number) =>
   `polygon:link-token-check:${polygonId}`;
@@ -67,8 +74,8 @@ const digestOf = (token: string) =>
   createHash('sha256').update(token).digest('hex');
 
 /**
- * Turns a pasted problem link into a Polygon problem the user may import. The link's `p…` token is the permission:
- * Polygon's API never returns it, but every package's problem.xml records it in `<problem url>`.
+ * The `p...` token in the link is the permission. Polygon's API never returns
+ * it, but each package's problem.xml records it in `<problem url>`.
  */
 @Injectable()
 export class PolygonLinkResolver {
@@ -80,7 +87,11 @@ export class PolygonLinkResolver {
     @Inject(REDIS) private readonly redis: Redis,
   ) {}
 
-  /** The import wizard's preview: the checks of `resolve` plus the statement title and languages. `code` is the problem being re-linked, which may already hold this link. */
+  /**
+   * The import wizard's preview: the checks of `resolve` plus the statement
+   * title and languages. `code` is the problem being re-linked, which may
+   * already hold this link.
+   */
   async preview(
     auth: AuthContext,
     text: string,
@@ -140,7 +151,11 @@ export class PolygonLinkResolver {
     if (known !== digestOf(token)) throw linkRefused();
   }
 
-  /** Caches what the newest READY package records, one download per problem at a time. Without such a package it is refused, without Polygon's comment: the token is not checked yet. */
+  /**
+   * Caches what the newest READY package records, one download per problem at a
+   * time. Without such a package it is refused, without Polygon's comment: the
+   * token is not checked yet.
+   */
   private async readTokenDigest(
     polygonId: number,
     packages: PolygonPackageInfo[],
@@ -210,7 +225,10 @@ export class PolygonLinkResolver {
   }
 }
 
-/** The newest package must be READY, full or standard (be#47): a newer build still running or failed is never skipped. Called once the link is known good (its token checked, or the problem already linked). */
+/**
+ * The newest package must be READY. A newer build that is running or failed is
+ * never skipped. Call this only for a link that is known to be good.
+ */
 export function readyPackage(
   polygonId: number,
   packages: PolygonPackageInfo[],

@@ -32,15 +32,12 @@ export class GhostsController {
    * Import ghost participants from CSV
    *
    * @remarks
-   * Contest editors only. Replaces the contest's ghosts (reference teams shown
-   * in the replay) with the rows of the CSV, with columns label, caption and
-   * then one per contest problem code (a cell is minute, optionally with
-   * points before an at sign and rejected tries after a plus sign). The whole
-   * request body is capped (413 beyond it). Use `dryRun` to validate and
-   * preview without storing and `anonymize` to relabel ghosts as Ghost 001 and
-   * so on. Fails with 400 `ghost_import_invalid` listing the row issues, or
-   * 409 `ghost_unsupported_format` for final-submission contests. Once the
-   * contest has ended a replay rebuild is queued.
+   * Contest editors only. Replaces the ghost teams of the replay with the CSV
+   * rows: label, caption, then one column per problem code. A cell is the
+   * minute, with optional points before `@` and rejected tries after `+`.
+   * `dryRun` only previews, and `anonymize` relabels the ghosts. Errors: 413
+   * for a large body, 400 `ghost_import_invalid` with the row issues, 409
+   * `ghost_unsupported_format` for final-submission contests.
    */
   @Put()
   @RouteConfig({ bodyLimit: GHOST_CSV_MAX_BYTES })

@@ -50,7 +50,10 @@ export class SocialController {
    * Begin a social sign-in
    *
    * @remarks
-   * Public. Redirects (302) the browser to the provider's authorization page and sets a short-lived `oauth_state` cookie that ties the flow to this browser. Limited to 30 starts per IP per 10 minutes (429 `rate_limited`); 404 `not_found` for an unknown provider.
+   * Public. Redirects (302) the browser to the provider's authorization page
+   * and sets a short-lived `oauth_state` cookie that ties the flow to this
+   * browser. Limited to 30 starts per IP per 10 minutes (429 `rate_limited`);
+   * 404 `not_found` for an unknown provider.
    */
   @ApiParam({
     name: 'provider',
@@ -72,8 +75,13 @@ export class SocialController {
    * Finish a social sign-in
    *
    * @remarks
-   * Public. The provider redirects the browser here. Always answers with a 302 to the site: to `/` (or `/login/2fa` when a second factor is pending) after signing in, to `/register/social?token=...` when a new account must be completed with `POST /auth/social/complete`, or to `/login?error=<code>` with `oauth_state`, `oauth_failed`, `email_unverified`, `social_email_in_use`, `banned`, `account_not_activated` or `account_disabled`.
-   * A provider account that is not linked never attaches to an existing account by email: a verified email already used by an active account answers `social_email_in_use` and changes nothing (the person signs in with the password). The state is single use.
+   * Public. The provider redirects the browser here, and the answer is always a
+   * 302. It goes to `/`, `/login/2fa`, `/register/social?token=...` for a new
+   * account, or `/login?error=<code>`. The codes are `oauth_state`,
+   * `oauth_failed`, `email_unverified`, `social_email_in_use`, `banned`,
+   * `account_not_activated` and `account_disabled`. An unlinked provider
+   * account never attaches to an existing account by email. The state is single
+   * use.
    */
   @ApiParam({
     name: 'provider',
@@ -109,8 +117,11 @@ export class SocialController {
    * Complete a social sign-up
    *
    * @remarks
-   * Public. Creates the account for a pending social sign-in using the `token` from the callback redirect (valid 10 minutes, single use, and only from the browser that ran the callback, which holds the `oauth_pending` cookie). The account is active at once and the response signs it in like login.
-   * Errors: 400 `invalid_token`, 400 `validation_failed` (taken username, password policy), 409 `conflict`, 429 `rate_limited` (shares the registration budget of 5 per IP per hour).
+   * Public. Creates an active account for a pending social sign-in and signs it
+   * in. The `token` from the redirect is valid for 10 minutes, once, in the
+   * browser that holds the `oauth_pending` cookie. Errors: 400 `invalid_token`,
+   * 400 `validation_failed` (taken username, password policy), 409 `conflict`
+   * and 429 `rate_limited` (5 sign-ups per IP per hour).
    */
   @Post('complete')
   @HttpCode(200)

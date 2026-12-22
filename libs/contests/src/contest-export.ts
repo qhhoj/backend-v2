@@ -2,7 +2,10 @@ import { join } from 'node:path';
 import { isUuid } from '@libs/database';
 import { DAY_MS } from '@libs/common';
 
-/** A contest's export and data zips are removed a week after they were built (they hold every contestant's source); an editor prepares a new one. */
+/**
+ * A contest's export and data zips are removed a week after they were built
+ * (they hold every contestant's source); an editor prepares a new one.
+ */
 export const CONTEST_ZIP_TTL_MS = 7 * DAY_MS;
 
 const fileName = (contestId: string) => {

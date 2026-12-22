@@ -58,7 +58,11 @@ export class ContestPublishRepository {
       .exec();
   }
 
-  /** Ended contests with the switch on and no outcome yet: what the minute sweep looks at. The filter states `publishAfterEnd: true`, so the partial `publish_after_end_due` index (contests with the switch on only) serves it once built; no hint, so the sweep still works before the index exists. */
+  /**
+   * The filter states `publishAfterEnd: true`, so the partial index
+   * `publish_after_end_due` serves it. No hint, so it also works before that
+   * index exists.
+   */
   async dueContestIds(now: Date): Promise<string[]> {
     const due = await this.contests
       .find(
@@ -74,7 +78,10 @@ export class ContestPublishRepository {
     return due.map(({ _id }) => uuidStr(_id));
   }
 
-  /** The recorded editor, built by the same `buildPrincipal` as the api's `PrincipalService`; null when the account is gone or inactive. */
+  /**
+   * The recorded editor, built by the same `buildPrincipal` as the api's
+   * `PrincipalService`; null when the account is gone or inactive.
+   */
   async actorOf(userId: string): Promise<Principal | null> {
     const user = await this.users.findById(userId).exec();
     if (!user?.isActive) return null;
@@ -87,7 +94,11 @@ export class ContestPublishRepository {
     return this.problems.findById(problemId).lean<Problem>().exec();
   }
 
-  /** Only a live private problem moves, and the flip and its revision commit together (a crash cannot leave a published problem with no revision), so racing runs publish once. */
+  /**
+   * Only a live private problem moves, and the flip and its revision commit
+   * together (a crash cannot leave a published problem with no revision), so
+   * racing runs publish once.
+   */
   async publishProblem(
     problemId: string,
     note: { contestKey: string; actorId: string },
@@ -120,7 +131,11 @@ export class ContestPublishRepository {
     return flipped;
   }
 
-  /** Whether an earlier run of this contest's publish already made the problem public (its revision is the proof): the recovery path of a crash before the follow-up jobs were queued. */
+  /**
+   * Whether an earlier run of this contest's publish already made the problem
+   * public (its revision is the proof): the recovery path of a crash before the
+   * follow-up jobs were queued.
+   */
   async wasPublishedBy(
     problemId: string,
     contestKey: string,
@@ -135,7 +150,10 @@ export class ContestPublishRepository {
     );
   }
 
-  /** Compare-and-set: only the writer that finds the editorial unreleased records the revision; false when it is missing or already released. */
+  /**
+   * Compare-and-set: only the writer that finds the editorial unreleased
+   * records the revision; false when it is missing or already released.
+   */
   async releaseEditorial(
     problem: Problem,
     note: { actorId: string; now: Date },

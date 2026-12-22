@@ -15,7 +15,11 @@ export class ImpersonationService {
     private readonly revisions: RevisionsRepository,
   ) {}
 
-  /** Replaces the superuser's session with one for `targetId`; the target's lastLogin is not touched. The new session carries the epoch the superuser's session was checked at, so a later revocation by the superuser ends it. */
+  /**
+   * Replaces the superuser's session with one for `targetId`. It keeps the
+   * superuser's credential epoch, so revoking the superuser's sessions ends it
+   * too.
+   */
   async start(auth: AuthContext, targetId: string) {
     if (auth.session?.impersonatorId)
       throw new AppError('forbidden', 403, 'Already impersonating');
@@ -41,7 +45,11 @@ export class ImpersonationService {
     return opened;
   }
 
-  /** Restores the impersonator's session, re-checking their rights and credential epoch on a fresh read (the guard checked them at the start of the request). */
+  /**
+   * Restores the impersonator's session, re-checking their rights and
+   * credential epoch on a fresh read (the guard checked them at the start of
+   * the request).
+   */
   async stop(auth: AuthContext) {
     const { session } = auth;
     if (!session?.impersonatorId)

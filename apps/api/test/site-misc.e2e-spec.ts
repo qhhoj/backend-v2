@@ -48,7 +48,6 @@ beforeAll(async () => {
 });
 afterAll(() => api.teardown());
 
-// from site.e2e-spec.ts
 {
   describe('site content', () => {
     beforeAll(() => api.reset());
@@ -121,7 +120,6 @@ afterAll(() => api.teardown());
   });
 }
 
-// from feeds.e2e-spec.ts
 {
   describe('feeds', () => {
     beforeAll(() => api.reset());
@@ -305,7 +303,8 @@ describe('profile', () => {
       look,
     );
 
-    // Another field leaves it alone; a new object replaces the old one, absent keys and all.
+    // Another field leaves it alone. A new object replaces the whole previous
+    // one, including absent keys.
     await patch({ siteTheme: 'dark' }).expect(200);
     expect(dataOf<ProfileResponse>(await get().expect(200)).appearance).toEqual(
       look,

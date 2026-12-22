@@ -19,7 +19,6 @@ import {
   RANKING_TOKEN_WINDOW_SECONDS,
 } from '../core/rate-limits';
 
-/** Legacy `PublicRankingView` and the editors' link settings. */
 @Injectable()
 export class RankingLinksService {
   constructor(
@@ -50,7 +49,7 @@ export class RankingLinksService {
     );
   }
 
-  /** Legacy `apply_settings`: everything validated first, one write. */
+  /** Validates everything first, then writes once. */
   async update(
     principal: Principal,
     key: string,

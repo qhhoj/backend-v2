@@ -8,7 +8,10 @@ import {
 } from '@libs/community';
 import { OrganizationPointsRepository } from './organization-points.repository';
 
-/** Legacy `Organization.on_user_changes`: the only writer of an organization's `performancePoints` and `memberCount`. Reads Mongo and `$set`s, serialised per organization across processes; bursts collapse. */
+/**
+ * The only writer of an organization's `performancePoints` and `memberCount`.
+ * Runs are serialised per organization, so bursts collapse.
+ */
 @Injectable()
 export class OrganizationPointsService {
   constructor(

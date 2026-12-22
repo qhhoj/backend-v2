@@ -81,7 +81,10 @@ export class MySharesService {
     );
   }
 
-  /** The owner's title and expiry (the new expiry counts from now), unless taken down; someone else's code is a 404, as an unknown one. */
+  /**
+   * The owner's title and expiry (the new expiry counts from now), unless taken
+   * down; someone else's code is a 404, as an unknown one.
+   */
   async edit(
     principal: Principal,
     code: string,
@@ -103,7 +106,10 @@ export class MySharesService {
     return ShareSummaryResponse.from(updated);
   }
 
-  /** Hard delete by the owner unless taken down, or by staff (audit-logged); someone else's code is a 404 to non-staff. */
+  /**
+   * Hard delete by the owner unless taken down, or by staff (audit-logged);
+   * someone else's code is a 404 to non-staff.
+   */
   async remove(principal: Principal, code: string): Promise<void> {
     const share = await this.managed(principal, code, new Date());
     const isOwner = uuidStr(share.createdBy) === principal.userId;
@@ -121,7 +127,10 @@ export class MySharesService {
       );
   }
 
-  /** Counts against the user's edit-and-delete budget before the lookup, so probing codes costs as much as using them. */
+  /**
+   * Counts against the user's edit-and-delete budget before the lookup, so
+   * probing codes costs as much as using them.
+   */
   private async managed(principal: Principal, code: string, now: Date) {
     await this.rateLimit.reserve(
       [manageKey(principal.userId)],
