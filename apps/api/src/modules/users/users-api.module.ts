@@ -91,6 +91,6 @@ import { UserSuggestionsService } from './suggestions/user-suggestions.service';
     UserSuggestionsService,
     RateLimitService,
   ],
-  exports: [LeaderboardsRepository, UserPagesRepository],
+  exports: [LeaderboardsRepository],
 })
 export class UsersApiModule {}

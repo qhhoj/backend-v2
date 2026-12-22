@@ -28,12 +28,6 @@ export class SmtpMailer implements Mailer {
     private readonly settings: Pick<SettingsService, 'get'>,
   ) {}
 
-  /** Resolved transport options, for tests. */
-  get transportOptions(): Record<string, unknown> {
-    return (this.transport() as unknown as { options: Record<string, unknown> })
-      .options;
-  }
-
   isConfigured(): boolean {
     return Boolean(this.settings.get('mail.smtpUrl'));
   }
