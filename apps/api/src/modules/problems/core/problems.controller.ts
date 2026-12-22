@@ -72,8 +72,8 @@ export class ProblemsController {
    * takes `date`, `code`, `name`, `points`, `acRate` or `userCount`, with a
    * leading `-` for descending (default `-date`). Paging: `page` from 1,
    * `pageSize` 1-100 (default 50). While the viewer is in a contest, its
-   * problems are listed even if private, and nothing is listed before the
-   * contest starts.
+   * private problems are listed too (with `visibility=all` or `private`), and
+   * nothing is listed before the contest starts.
    */
   @Public()
   @ApiPaginatedResponse(ProblemListItemResponse)
