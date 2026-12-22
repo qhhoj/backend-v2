@@ -1,4 +1,4 @@
-import { Permission } from './permissions';
+import { Permission } from './permission-catalog';
 
 export interface Principal {
   userId: string;

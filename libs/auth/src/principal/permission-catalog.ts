@@ -1,5 +1,3 @@
-import type { Permission } from './permissions';
-
 export const PERMISSION_CATEGORIES = [
   'problems',
   'contests',
@@ -12,11 +10,8 @@ export const PERMISSION_CATEGORIES = [
 ] as const;
 export type PermissionCategory = (typeof PERMISSION_CATEGORIES)[number];
 
-/** Every known codename with its category and an English label; typed on `Permission`, so a new codename does not compile without one. */
-export const PERMISSION_CATALOG: Record<
-  Permission,
-  { category: PermissionCategory; label: string }
-> = {
+/** Every known codename with its category and an English label; `Permission` is derived from it. */
+export const PERMISSION_CATALOG = {
   'judge.see_private_problem': {
     category: 'problems',
     label: 'See private problems',
@@ -275,7 +270,11 @@ export const PERMISSION_CATALOG: Record<
   'judge.change_judge': { category: 'judging', label: 'Manage judges' },
   'judge.add_language': { category: 'judging', label: 'Add languages' },
   'judge.change_language': { category: 'judging', label: 'Edit languages' },
-};
+} as const satisfies Record<
+  string,
+  { category: PermissionCategory; label: string }
+>;
+export type Permission = keyof typeof PERMISSION_CATALOG;
 
 export const isKnownPermission = (codename: string): codename is Permission =>
   Object.hasOwn(PERMISSION_CATALOG, codename);

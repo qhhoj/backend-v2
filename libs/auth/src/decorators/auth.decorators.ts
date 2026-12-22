@@ -6,7 +6,7 @@ import {
 import { FastifyRequest } from 'fastify';
 import type { IntegrationScope } from '@libs/database';
 import type { ServiceClientPrincipal } from '../guards/service-client';
-import { Permission } from '../principal/permissions';
+import { Permission } from '../principal/permission-catalog';
 
 export const PUBLIC_ROUTE = 'auth:public';
 export const BEFORE_TWO_FACTOR_ROUTE = 'auth:before-two-factor';
