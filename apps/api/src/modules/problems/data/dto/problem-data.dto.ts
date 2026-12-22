@@ -138,7 +138,6 @@ export class PutProblemDataDto {
 }
 
 export const SOURCE_FILE_KINDS = [
-  'generator',
   'customChecker',
   'customGrader',
   'customHeader',
@@ -148,7 +147,7 @@ export type SourceFileKind = (typeof SOURCE_FILE_KINDS)[number];
 export class DataSourceKindParamDto {
   /** Problem code. */
   @IsString() code!: string;
-  /** Which source file: `generator`, `customChecker`, `customGrader` or `customHeader`. */
+  /** Which source file: `customChecker`, `customGrader` or `customHeader`. */
   @IsIn(SOURCE_FILE_KINDS) kind!: SourceFileKind;
 }
 export class DataFileKindParamDto {

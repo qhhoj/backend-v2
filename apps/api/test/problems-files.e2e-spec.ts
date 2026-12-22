@@ -1752,12 +1752,6 @@ afterAll(() => api.teardown());
       await upload(`${files}/magic`, editor, Buffer.from('x'), 'a.cpp').expect(
         400,
       );
-      await upload(
-        `${files}/generator`,
-        editor,
-        Buffer.from('int main(){}'),
-        'chk.cpp',
-      ).expect(400);
       expect(readFileSync(join(directory, 'chk.cpp'), 'utf8')).toBe(
         'int main(){}',
       );
@@ -1788,7 +1782,7 @@ afterAll(() => api.teardown());
         Buffer.from('int main(){}'),
         'gen.cpp',
       ).expect(400);
-      expect(fieldsOf(refused)).toHaveProperty('generator');
+      expect(fieldsOf(refused)).toHaveProperty('kind');
       expect(existsSync(join(directory, 'gen.cpp'))).toBe(false);
       const data = dataOf(
         await authed(api.http().get(`${PROBLEMS}/sum/data`), editor).expect(
