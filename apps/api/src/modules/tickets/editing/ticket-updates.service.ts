@@ -63,6 +63,7 @@ export class TicketUpdatesService {
       isContributive: ticket.isContributive,
       assignees: view.assignees,
       title: ticket.title,
+      notes: ticket.notes,
       linkedItem: ticket.linkedItem,
     };
     const timeline = timelineEventsOf({
@@ -123,7 +124,8 @@ export class TicketUpdatesService {
       dto.isContributive !== ticket.isContributive
     )
       changes.isContributive = dto.isContributive;
-    if (dto.notes !== undefined) changes.notes = dto.notes;
+    if (dto.notes !== undefined && dto.notes !== ticket.notes)
+      changes.notes = dto.notes;
     if (dto.assignees !== undefined)
       changes.assignees = await this.assigneeIds(dto.assignees);
     if (dto.title !== undefined && dto.title !== ticket.title)

@@ -42,9 +42,9 @@ export type TicketChanges = Partial<
   >
 >;
 
-/** What an update read before writing: the state fields, and the title and link a retitle or relink compares against. */
+/** What an update read before writing: the state fields, and the text and link fields it may replace. */
 export type TicketReadState = TicketStateSnapshot &
-  Partial<Pick<Ticket, 'title' | 'linkedItem'>>;
+  Partial<Pick<Ticket, 'title' | 'notes' | 'linkedItem'>>;
 
 /** The guard of a compare-and-set: each field the update changes must still hold the value that was read. */
 function unchangedSince(
@@ -53,6 +53,7 @@ function unchangedSince(
 ): FilterQuery<Ticket> {
   const guard: FilterQuery<Ticket> = {};
   if (changes.title !== undefined) guard.title = read.title;
+  if (changes.notes !== undefined) guard.notes = read.notes;
   if (changes.linkedItem !== undefined && read.linkedItem) {
     guard['linkedItem.type'] = read.linkedItem.type;
     guard['linkedItem.id'] = read.linkedItem.id;
