@@ -24,8 +24,8 @@ export interface BridgeTimings {
   externalSubmitGapMs: number;
   /** A test generation still held this long after its own `deadline_s` is cancelled and fails with JOB_TIME_LIMIT. */
   generationGraceMs: number;
-  /** First wait before a failed `Final` write is tried again in the session; each later wait doubles (`FINAL_WRITE_ATTEMPTS` in all). */
-  finalWriteRetryMs: number;
+  /** First wait before a failed write of a judge message is tried again; each later wait doubles. */
+  writeRetryMs: number;
   /** A transient `Final{RETRY}` (data, runtime, sandbox) holds the row back this long before any judge gets it again; each later one doubles it, up to `deferralMaxBackoffMs`. */
   deferralBackoffMs: number;
   deferralMaxBackoffMs: number;
@@ -50,7 +50,7 @@ export const DEFAULT_BRIDGE_TIMINGS: BridgeTimings = {
   externalPollMs: 5000,
   externalSubmitGapMs: 1000,
   generationGraceMs: MINUTE_MS,
-  finalWriteRetryMs: 500,
+  writeRetryMs: 500,
   deferralBackoffMs: 15_000,
   deferralMaxBackoffMs: 5 * MINUTE_MS,
   deferralWindowMs: 30 * MINUTE_MS,
