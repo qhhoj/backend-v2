@@ -1,6 +1,6 @@
 import { findDollarMath, findTildeMath, isEscaped } from './math';
 
-/** KaTeX HTML for one formula found in raw HTML (the caller applies the render budget and the blog style's deferral). */
+/** KaTeX HTML for one formula found in raw HTML (the caller applies the render budget and defers it in the sanitized styles). */
 export type RenderFormula = (tex: string, displayMode: boolean) => string;
 
 /** A comment or a start/end tag; the text between two tags is element text. */

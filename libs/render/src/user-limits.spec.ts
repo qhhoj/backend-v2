@@ -1,7 +1,7 @@
 import { renderMarkdown, RenderLimitError } from './index';
 import { sanitizeEach } from './markdown';
 import { renderMath } from './math';
-import { sanitizeStatementHtml } from './sanitizer';
+import { sanitizeFormulaHtml } from './sanitizer';
 
 const fill = (unit: string, length: number) =>
   unit.repeat(Math.ceil(length / unit.length)).slice(0, length);
@@ -88,7 +88,7 @@ describe('sanitizeEach', () => {
       '',
     ];
     expect(sanitizeEach(formulas, 'n0nce')).toEqual(
-      formulas.map(sanitizeStatementHtml),
+      formulas.map(sanitizeFormulaHtml),
     );
   });
 });

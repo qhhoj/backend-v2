@@ -1,8 +1,9 @@
-import { renderMarkdown, renderMath } from './markdown';
+import { renderMarkdown } from './markdown';
 import {
   createMathBudget,
   formulaRefusal,
   MAX_USER_MATH_MILLISECONDS,
+  renderMath,
 } from './math';
 
 const blog = (text: string) => renderMarkdown(text, 'blog');

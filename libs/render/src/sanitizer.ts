@@ -196,7 +196,7 @@ export const STATEMENT_OPTIONS: sanitizeHtml.IOptions = {
 };
 
 /** Formula (KaTeX) HTML of the sanitized statement styles: the legacy bleach allow-list plus KaTeX output. Author HTML goes through `sanitizeStatementAuthorHtml`, which narrows these rules. */
-export const sanitizeStatementHtml = (html: string): string =>
+export const sanitizeFormulaHtml = (html: string): string =>
   sanitizeHtml(html, STATEMENT_OPTIONS);
 
 /** Attribute of the placeholder element `renderMarkdown` leaves for each formula; its value carries a per-render nonce, so only the renderer can address a slot. */

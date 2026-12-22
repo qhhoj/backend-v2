@@ -13,10 +13,11 @@ import { RenderLimitError } from './render-limit.error';
 import { compactHeadingRule } from './compact-heading';
 import { separateFencesFromHtml } from './fences';
 import { renderHtmlBlockMath } from './html-block-math';
-import { MATH_SLOT_ATTRIBUTE, sanitizeBlogHtml } from './blog-sanitizer';
+import { sanitizeBlogHtml } from './blog-sanitizer';
 import {
+  MATH_SLOT_ATTRIBUTE,
+  sanitizeFormulaHtml,
   sanitizeStatementAuthorHtml,
-  sanitizeStatementHtml,
 } from './sanitizer';
 import { rewriteHtmlSpoilers, spoilerRule } from './spoiler';
 import { isSanitizedStyle, isUserAuthored, RenderStyle } from './styles';
@@ -25,11 +26,7 @@ import {
   renderProblemReference,
 } from './problem-reference';
 import type { ProblemLinks } from './problem-reference';
-
-export type { ProblemLinks } from './problem-reference';
 import { renderUserReference, userReferenceRule } from './user-reference';
-
-export { renderMath } from './math';
 
 /** markdown-it `env` of one render. */
 type RenderEnv = {
@@ -50,7 +47,7 @@ function deferMath(env: RenderEnv, html: string): string {
   return `<span ${MATH_SLOT_ATTRIBUTE}="${nonce}-${formulas.length - 1}"></span>`;
 }
 
-/** One formula of this render: KaTeX within the render's budget, deferred in the blog style. */
+/** One formula of this render: KaTeX within the render's budget, deferred in the sanitized styles. */
 const formulaHtml = (env: RenderEnv, tex: string, displayMode: boolean) =>
   deferMath(env, renderMath(tex, displayMode, env.budget));
 
@@ -77,16 +74,14 @@ function sanitizeWithMath(
   });
 }
 
-/** `sanitizeStatementHtml` of each formula in one sanitizer pass: each formula is closed HTML, so joining them with a text separator gives the same pieces as one pass per formula, without the fixed cost of a pass per formula. */
+/** `sanitizeFormulaHtml` of each formula in one sanitizer pass: each formula is closed HTML, so joining them with a text separator gives the same pieces as one pass per formula, without the fixed cost of a pass per formula. */
 export function sanitizeEach(formulas: string[], nonce: string): string[] {
-  if (formulas.length < 2) return formulas.map(sanitizeStatementHtml);
+  if (formulas.length < 2) return formulas.map(sanitizeFormulaHtml);
   const separator = `math-separator-${nonce}`;
-  const pieces = sanitizeStatementHtml(formulas.join(separator)).split(
-    separator,
-  );
+  const pieces = sanitizeFormulaHtml(formulas.join(separator)).split(separator);
   return pieces.length === formulas.length
     ? pieces
-    : formulas.map(sanitizeStatementHtml);
+    : formulas.map(sanitizeFormulaHtml);
 }
 
 type BlockRule = (
