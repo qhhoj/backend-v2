@@ -5,6 +5,7 @@ import {
   interactorPointsArePercent,
   runsInteractiveChecker,
 } from '@libs/judging';
+import { MAX_ARGS_ENTRIES } from './checker-args';
 import { extensionOf, hasDotSegment } from './file-names';
 import { ProblemDataError } from './problem-data.error';
 import { emitYaml } from './yaml-emit';
@@ -28,7 +29,6 @@ export const CHECKER_LANGUAGE_BY_EXTENSION: Record<string, string> = {
 };
 
 const MAX_ARGS_DEPTH = 8;
-const MAX_ARGS_ENTRIES = 200;
 const MAX_ARGS_NODES = 8192;
 const MAX_ARGS_JSON_LENGTH = 8192;
 const MAX_ARGS_KEY_LENGTH = 100;

@@ -7,7 +7,8 @@ import type { Checker, Grader, JsonObject } from '@libs/database';
 type Rule = (value: unknown) => string | null;
 
 const MAX_PRECISION = 20;
-const MAX_DISTRIBUTION_LINES = 1000;
+/** The longest list or object in checker arguments; `init.yml` is not compiled with a longer one. */
+export const MAX_ARGS_ENTRIES = 200;
 
 const bool: Rule = (value) =>
   typeof value === 'boolean' ? null : 'must be true or false';
@@ -24,12 +25,8 @@ const precision: Rule = (value) =>
     ? null
     : `must be a whole number from 0 to ${MAX_PRECISION}`;
 const distribution: Rule = (value) => {
-  if (
-    !Array.isArray(value) ||
-    !value.length ||
-    value.length > MAX_DISTRIBUTION_LINES
-  )
-    return `must be a list of 1 to ${MAX_DISTRIBUTION_LINES} weights`;
+  if (!Array.isArray(value) || !value.length || value.length > MAX_ARGS_ENTRIES)
+    return `must be a list of 1 to ${MAX_ARGS_ENTRIES} weights`;
   if (!value.every((weight) => Number.isSafeInteger(weight) && weight >= 0))
     return 'must hold whole numbers of 0 or more';
   return value.some((weight) => weight > 0)
@@ -92,9 +89,9 @@ function firstProblem(
   owner: string,
 ): string | null {
   for (const [key, value] of Object.entries(args)) {
-    const rule = rules[key];
-    if (!rule) return `${owner} does not take the argument "${key}".`;
-    const problem = rule(value);
+    if (!Object.hasOwn(rules, key))
+      return `${owner} does not take the argument "${key}".`;
+    const problem = rules[key](value);
     if (problem) return `${owner}: "${key}" ${problem}.`;
   }
   return null;

@@ -37,6 +37,23 @@ describe('checkerArgsProblem', () => {
       );
   });
 
+  it('refuses names every object inherits, like any unknown argument', () => {
+    for (const name of ['valueOf', 'isPrototypeOf', 'hasOwnProperty'])
+      expect(checkerArgsProblem('floats', { [name]: 1 })).toMatch(
+        `does not take the argument "${name}"`,
+      );
+  });
+
+  it('takes as many line weights as compile does, and refuses one more', () => {
+    const weights = (count: number) => ({
+      point_distribution: Array.from({ length: count }, () => 1),
+    });
+    expect(checkerArgsProblem('linematches', weights(200))).toBeNull();
+    expect(checkerArgsProblem('linematches', weights(201))).toMatch(
+      /1 to 200 weights/,
+    );
+  });
+
   it('ignores the files and language of a custom checker, which the upload sets', () => {
     expect(
       checkerArgsProblem('bridged', {
