@@ -1,5 +1,9 @@
 import type { Problem } from '@libs/database';
-import { isEditorialPublished, searchFilter } from './problem-search';
+import {
+  isEditorialPublished,
+  searchFilter,
+  substringFilter,
+} from './problem-search';
 
 describe('searchFilter', () => {
   const clauses = (search: string) =>
@@ -19,6 +23,25 @@ describe('searchFilter', () => {
   });
   it('caps the number of words', () => {
     expect(clauses('a b c d e f g h i j')).toHaveLength(8);
+  });
+});
+
+describe('substringFilter', () => {
+  const matches = (text: string, title: string) =>
+    (
+      substringFilter(text) as { $or: [unknown, { name: RegExp }] }
+    ).$or[1].name.test(title);
+  it('matches a title whichever way its accents are stored', () => {
+    for (const form of ['NFC', 'NFD'])
+      for (const stored of ['NFC', 'NFD'])
+        expect(
+          matches('xếp'.normalize(form), 'Xếp hàng'.normalize(stored)),
+        ).toBe(true);
+    expect(matches('xep', 'Xếp hàng')).toBe(false);
+  });
+  it('treats regex specials as literals', () => {
+    expect(matches('c++ (1)', 'C++ (1)')).toBe(true);
+    expect(matches('.*', 'abc')).toBe(false);
   });
 });
 

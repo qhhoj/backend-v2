@@ -13,6 +13,15 @@ describe('diacriticInsensitivePattern', () => {
     expect(matches('Xếp', 'xep hang')).toBe(true);
     expect(matches('đại', 'DAI')).toBe(true);
   });
+  it('matches a title stored with separate combining marks', () => {
+    const title = 'Xếp hàng, Đại Sảnh'.normalize('NFD');
+    for (const word of ['xep', 'xếp', 'hàng', 'hang', 'đại', 'sanh'])
+      expect(matches(word, title)).toBe(true);
+    expect(matches('xem', title)).toBe(false);
+  });
+  it('matches letters of other scripts', () => {
+    expect(matches('한국', '한국어 문제')).toBe(true);
+  });
   it('matches inside a code', () => {
     expect(matches('hexagon', 'qhh_hexagonhall')).toBe(true);
     expect(matches('qhh_xep', 'qhh_xepbiv2')).toBe(true);
