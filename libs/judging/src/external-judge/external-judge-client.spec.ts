@@ -151,6 +151,20 @@ describe('ExternalJudgeClient', () => {
     );
   });
 
+  it.each([
+    ['ECONNREFUSED', true],
+    ['ECONNRESET', false],
+  ])(
+    'reports whether a %s request cannot have arrived',
+    async (code, isUnsent) => {
+      const { fetchFn } = fakeFetch(() =>
+        Promise.reject(new TypeError('fetch failed', { cause: { code } })),
+      );
+      const client = new ExternalJudgeClient(fakeSettings(CONFIGURED), fetchFn);
+      expect((await errorOf(client.ojs()))?.isUnsent).toBe(isUnsent);
+    },
+  );
+
   it("falls back to the OJ's languages when the problem lists none", async () => {
     const { fetchFn } = fakeFetch(({ url }) =>
       url.endsWith('/ojs')
