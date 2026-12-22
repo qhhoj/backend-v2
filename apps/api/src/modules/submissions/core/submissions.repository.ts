@@ -236,12 +236,18 @@ export class SubmissionsRepository {
 
   /**
    * Back to QU at `priority` with every result cleared; rows judging has yet to
-   * finish stay. Returns how many were reset.
+   * finish stay, and so does a row that stopped matching `where`. Returns how
+   * many were reset.
    */
-  async resetForJudging(ids: string[], priority: number): Promise<number> {
+  async resetForJudging(
+    ids: string[],
+    priority: number,
+    where: FilterQuery<Submission> = {},
+  ): Promise<number> {
     const { modifiedCount } = await this.submissions
       .updateMany(
         {
+          ...where,
           _id: { $in: ids },
           status: { $nin: [...UNJUDGED_STATUSES] },
         },

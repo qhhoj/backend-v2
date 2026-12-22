@@ -60,12 +60,20 @@ describe('rejudgeFilter', () => {
   it('resets only rows judging has finished, and skips locked rows unless forced', () => {
     expect(rejudgeFilter({}, {}, NOW)).toEqual({
       date: { $lt: NOW },
+      result: { $ne: 'RJ' },
       status: { $nin: ['QU', 'P', 'G', 'PD'] },
       $or: [{ lockedAfter: null }, { lockedAfter: { $gte: NOW } }],
     });
     expect(rejudgeFilter({}, { force: true }, NOW)).toEqual({
       date: { $lt: NOW },
+      result: { $ne: 'RJ' },
       status: { $nin: ['QU', 'P', 'G', 'PD'] },
+    });
+  });
+
+  it('leaves out rejected rows, also when the verdicts name them', () => {
+    expect(rejudgeFilter({}, { results: ['WA', 'RJ'] }, NOW)).toMatchObject({
+      result: { $in: ['WA', 'RJ'], $ne: 'RJ' },
     });
   });
 

@@ -20,9 +20,10 @@ export class ContestProblemOpsController {
    *
    * @remarks
    * Requires `judge.rejudge_submission` and edit rights on the contest (403
-   * `forbidden`). Rejudges the problem's submissions in this contest only. Held
-   * and pending final submissions are skipped, and locked ones unless `force`
-   * is set. More than 10 matches also need `judge.rejudge_submission_lot`.
+   * `forbidden`). Rejudges the problem's submissions in this contest only.
+   * Held, pending final and rejected submissions are skipped, and locked ones
+   * unless `force` is set. More than 10 matches also need
+   * `judge.rejudge_submission_lot`.
    * `dryRun` only reports `count` and `allowed`. 404 `not_found` when the
    * problem is not in the contest.
    */

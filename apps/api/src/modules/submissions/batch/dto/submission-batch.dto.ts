@@ -75,7 +75,7 @@ export class SubmissionBatchFilterDto {
   @IsOptional() @Matches(JUDGE_NAME_PATTERN) judgedOn?: string;
 }
 
-/** The submissions to rejudge, with the options of the run. */
+/** The submissions to rejudge, with the options of the run. Rejected submissions stay rejected. */
 export class BulkRejudgeDto extends SubmissionBatchFilterDto {
   /** Also rejudge locked submissions. */
   @IsOptional() @IsBoolean() force?: boolean;

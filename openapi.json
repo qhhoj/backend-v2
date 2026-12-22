@@ -29071,7 +29071,7 @@
     },
     "/api/internal/contests/{key}/problems/{code}/rejudge": {
       "post": {
-        "description": "Requires `judge.rejudge_submission` and edit rights on the contest (403\n`forbidden`). Rejudges the problem's submissions in this contest only. Held\nand pending final submissions are skipped, and locked ones unless `force`\nis set. More than 10 matches also need `judge.rejudge_submission_lot`.\n`dryRun` only reports `count` and `allowed`. 404 `not_found` when the\nproblem is not in the contest.",
+        "description": "Requires `judge.rejudge_submission` and edit rights on the contest (403\n`forbidden`). Rejudges the problem's submissions in this contest only.\nHeld, pending final and rejected submissions are skipped, and locked ones\nunless `force` is set. More than 10 matches also need\n`judge.rejudge_submission_lot`.\n`dryRun` only reports `count` and `allowed`. 404 `not_found` when the\nproblem is not in the contest.",
         "operationId": "ContestProblemOpsController_rejudge",
         "parameters": [
           {
@@ -41564,7 +41564,7 @@
     },
     "/api/internal/submissions/rejudge": {
       "post": {
-        "description": "Needs `judge.rejudge_submission` plus edit rights on the scope: the contest\nnamed by `contest` (its submissions only), else the problem named by\n`problem`, else `judge.edit_all_problem` for a site-wide batch (403\n`forbidden`). Narrow it with `user`, `ids`, `idFrom`/`idTo`,\n`dateFrom`/`dateTo`, `languages`, `results` and `judgedOn`. Submissions\nstill queued or being judged and pending final-submission rows are skipped, and\nlocked ones unless `force` is set. More than 10 matches also need\n`judge.rejudge_submission_lot` (403 `forbidden`). With `dryRun` nothing\nchanges: `count`, `allowed` and a `sample` of the newest matches report what\nwould happen. Otherwise the matches are queued at batch priority, the run is\nlogged and `count` is how many were reset. 404 `not_found` for an unknown\ncontest or user or a problem the caller cannot see.",
+        "description": "Needs `judge.rejudge_submission` plus edit rights on the scope: the contest\nnamed by `contest` (its submissions only), else the problem named by\n`problem`, else `judge.edit_all_problem` for a site-wide batch (403\n`forbidden`). Narrow it with `user`, `ids`, `idFrom`/`idTo`,\n`dateFrom`/`dateTo`, `languages`, `results` and `judgedOn`. Submissions\nstill queued or being judged, pending final-submission rows and rejected ones are\nskipped, and locked ones unless `force` is set. More than 10 matches also need\n`judge.rejudge_submission_lot` (403 `forbidden`). With `dryRun` nothing\nchanges: `count`, `allowed` and a `sample` of the newest matches report what\nwould happen. Otherwise the matches are queued at batch priority, the run is\nlogged and `count` is how many were reset. 404 `not_found` for an unknown\ncontest or user or a problem the caller cannot see.",
         "operationId": "SubmissionBatchController_rejudge",
         "parameters": [],
         "requestBody": {

@@ -170,6 +170,7 @@ export class SubmissionBatchService {
       count += await this.submissions.resetForJudging(
         ids,
         SUBMISSION_PRIORITY.batchRejudge,
+        filter,
       );
       await this.log.setCount(logId, count);
       // The bridge ignores ids that are not queued, so a row that raced past the reset is safe here.

@@ -92,7 +92,11 @@ const beforeRun = (
     dto.dateTo && new Date(dto.dateTo) < now ? dto.dateTo : now.toISOString(),
 });
 
-/** What a bulk rejudge resets: judged rows, and locked ones (`isSubmissionLocked`) only with `force`. */
+/**
+ * What a bulk rejudge resets: judged rows, and locked ones
+ * (`isSubmissionLocked`) only with `force`. A rejection stays: only a single
+ * rejudge undoes it.
+ */
 export function rejudgeFilter(
   refs: BatchRefs,
   dto: SubmissionBatchFilterDto & { force?: boolean },
@@ -101,6 +105,7 @@ export function rejudgeFilter(
   return {
     ...matchClauses(refs, beforeRun(dto, now)),
     status: { $nin: [...UNJUDGED_STATUSES] },
+    result: { ...(dto.results?.length ? { $in: dto.results } : {}), $ne: 'RJ' },
     ...(dto.force
       ? {}
       : { $or: [{ lockedAfter: null }, { lockedAfter: { $gte: now } }] }),

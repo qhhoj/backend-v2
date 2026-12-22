@@ -639,6 +639,42 @@ describe('submission actions', () => {
       expect((await row(late)).status).toBe('D');
     });
 
+    it('keeps a rejection, also when forced or asked for by verdict, until a single rejudge', async () => {
+      const rejected = await seed({ result: 'RJ', points: 0 });
+      const finished = await seed();
+      const counted = async (body: object) =>
+        dataOf<{ count: number }>(await bulk('manager', body).expect(200))
+          .count;
+      expect(await counted({ results: ['RJ'], force: true })).toBe(0);
+      expect(await counted({ force: true })).toBe(1);
+      expect((await row(finished)).status).toBe('QU');
+      expect(await row(rejected)).toMatchObject({ status: 'D', result: 'RJ' });
+
+      await post('manager', `${SUBMISSIONS}/${rejected}/rejudge`).expect(204);
+      expect(await row(rejected)).toMatchObject({ status: 'QU', result: null });
+    });
+
+    it('keeps a rejection that arrives while the batch runs', async () => {
+      const id = await seed();
+      const repository = api.app.get(SubmissionsRepository);
+      const reset = repository.resetForJudging.bind(repository);
+      const resetting = jest
+        .spyOn(repository, 'resetForJudging')
+        .mockImplementationOnce(async (...args) => {
+          await repository.reject(id);
+          return reset(...args);
+        });
+      try {
+        expect(
+          dataOf<{ count: number }>(await bulk('manager', {}).expect(200))
+            .count,
+        ).toBe(0);
+      } finally {
+        resetting.mockRestore();
+      }
+      expect(await row(id)).toMatchObject({ status: 'D', result: 'RJ' });
+    });
+
     it('leaves queued submissions in their place and does not count them', async () => {
       const waiting = { status: 'QU', result: null, priority: 0 } as const;
       const queued = await seed(waiting);

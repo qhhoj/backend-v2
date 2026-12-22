@@ -24,8 +24,8 @@ export class ContestProblemOpsService {
   ) {}
 
   /**
-   * The bulk-rejudge rules (limit, locked, in-flight, dry run) over the
-   * problem's submissions in this contest only; logged like every batch.
+   * The bulk-rejudge rules (limit, locked, rejected, in-flight, dry run) over
+   * the problem's submissions in this contest only; logged like every batch.
    */
   async rejudge(
     principal: Principal,
