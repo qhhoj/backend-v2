@@ -3,7 +3,7 @@ import { Body, Controller, HttpCode, Logger, Post, Req } from '@nestjs/common';
 import { RouteConfig } from '@nestjs/platform-fastify';
 import type { FastifyRequest } from 'fastify';
 import { Public } from '@libs/auth';
-import { RateLimitService } from '@libs/common';
+import { limiterAddress, RateLimitService } from '@libs/common';
 import { parseCspReports } from './csp-report';
 
 export const CSP_REPORT_BODY_LIMIT_BYTES = 16 * 1024;
@@ -42,7 +42,7 @@ export class CspReportController {
     @Req() request: FastifyRequest,
   ): Promise<void> {
     await this.rateLimits.reserve(
-      [`csp-report:ip:${request.ip}`],
+      [`csp-report:ip:${limiterAddress(request.ip)}`],
       CSP_REPORT_LIMIT,
       CSP_REPORT_WINDOW_SECONDS,
     );

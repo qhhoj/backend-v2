@@ -62,6 +62,21 @@ describe('CSP reports', () => {
     expect(big.status).toBe(413);
   });
 
+  it('counts the addresses of one IPv6 /64 as one client', async () => {
+    const from = (host: string) =>
+      api.app.inject({
+        method: 'POST',
+        url: '/api/internal/csp-report',
+        headers: { 'content-type': 'application/csp-report' },
+        payload: '{}',
+        remoteAddress: host,
+      });
+    for (let hit = 0; hit < CSP_REPORT_LIMIT; hit += 1)
+      expect((await from(`2001:db8:1:2::${hit + 1}`)).statusCode).toBe(204);
+    expect((await from('2001:db8:1:2::ffff')).statusCode).toBe(429);
+    expect((await from('2001:db8:1:3::1')).statusCode).toBe(204);
+  });
+
   it('limits requests per IP', async () => {
     for (let hit = 0; hit < CSP_REPORT_LIMIT; hit += 1)
       await send('application/csp-report', '{}').expect(204);
