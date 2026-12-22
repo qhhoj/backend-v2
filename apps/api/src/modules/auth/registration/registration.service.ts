@@ -134,7 +134,7 @@ export class RegistrationService {
       throw new ValidationFailedError('Registration rejected', issues);
   }
 
-  /** Unknown, private, unlisted or deleted, or already at `slots`. The `slots` check here only answers early (a social signup has not spent its token yet); the insert re-checks it under the member lock. */
+  /** Unknown, private, unlisted or deleted, or already at `slots`. The `slots` check here only answers early; the insert re-checks it under the member lock. */
   private async organizationIssue(
     organizationId: string,
   ): Promise<FieldIssue | null> {

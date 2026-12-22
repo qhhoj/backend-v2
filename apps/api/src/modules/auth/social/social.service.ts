@@ -166,10 +166,7 @@ export class SocialService {
         await this.registration.assertRegistrable(credentials);
         if (await this.users.findBySocial(pending.provider, pending.uid))
           throw invalidToken();
-        // Single use: the token is only spent once the signup is known to succeed, and only one request can win it.
-        if (!(await this.redis.getdel(`oauth-pending:${token}`)))
-          throw invalidToken();
-        return this.registration.createUser(
+        const user = await this.registration.createUser(
           {
             username,
             email: pending.email,
@@ -184,6 +181,9 @@ export class SocialService {
           },
           ip,
         );
+        // Spent only now, so a signup refused while it is saved can be retried; the unique social link keeps it single use.
+        await this.redis.del(`oauth-pending:${token}`);
+        return user;
       },
     );
     await this.registration.announceMembership(created);
