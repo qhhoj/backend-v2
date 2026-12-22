@@ -15,14 +15,19 @@ function setup(configured: boolean) {
     { editableProblem: jest.fn().mockResolvedValue(PROBLEM) } as never,
     { update, findById: jest.fn().mockResolvedValue(PROBLEM) } as never,
     { append: jest.fn() } as never,
-    { byId: jest.fn() } as never,
+    { byId: () => ({ name: 'C++', fileOnly: false }) } as never,
     { isConfigured: () => configured } as unknown as ExternalJudgeClient,
   );
   return { service, update };
 }
 
 function link(isActive: boolean) {
-  return { isActive, oj: 'QOJ', problemId: '1', languages: [] };
+  return {
+    isActive,
+    oj: 'QOJ',
+    problemId: '1',
+    languages: [{ languageId: 'l1', remoteId: '54' }],
+  };
 }
 
 const auth = { principal: { userId: 'u1' } } as never;

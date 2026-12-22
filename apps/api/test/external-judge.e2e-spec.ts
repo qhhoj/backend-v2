@@ -312,6 +312,38 @@ describe('External judge routes', () => {
       expect(await allowedOf('toggle')).toEqual(original);
     });
 
+    it('refuses an active link without languages and keeps the allowed ones', async () => {
+      await createProblem(api, catalog, { code: 'empty', authors: [editorId] });
+      const original = await allowedOf('empty');
+      const refused = await as(editor)
+        .put(configOf('empty'), { ...mapping(), languages: [] })
+        .expect(400);
+      expect(refused.body).toMatchObject({
+        error: { code: 'validation_failed' },
+      });
+      expect(await allowedOf('empty')).toEqual(original);
+      await as(editor)
+        .put(configOf('empty'), {
+          ...mapping(),
+          isActive: false,
+          languages: [],
+        })
+        .expect(200);
+    });
+
+    it('clones a linked problem with the languages it had before the link', async () => {
+      await createProblem(api, catalog, {
+        code: 'linked',
+        authors: [editorId],
+      });
+      const original = await allowedOf('linked');
+      await as(editor).put(configOf('linked'), mapping()).expect(200);
+      await as(admin)
+        .post('/api/internal/problems/linked/clone', { code: 'unlinked' })
+        .expect(201);
+      expect(await allowedOf('unlinked')).toEqual(original);
+    });
+
     it('keeps the current allowed languages when a link saved without the earlier list is deleted', async () => {
       await createProblem(api, catalog, { code: 'old', authors: [editorId] });
       await as(editor).put(configOf('old'), mapping()).expect(200);
