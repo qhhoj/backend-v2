@@ -1,6 +1,8 @@
 import { getQueueToken } from '@nestjs/bullmq';
 
-import { Queue } from 'bullmq';
+import { Queue, Worker } from 'bullmq';
+
+import { TEST_REDIS_URL } from '@libs/common/testing';
 
 import { contestJobs, REPLAY_FORMAT_VERSION } from '@libs/contests';
 
@@ -280,6 +282,26 @@ describe('contest replay', () => {
     await get(contest.key).expect(202);
     expect(await waitingJobs()).toBe(0);
     await clearRateLimits(api);
+    await get(contest.key).expect(202);
+    expect(await waitingJobs()).toBe(1);
+  });
+
+  it('tells readers a failed build is not available instead of starting it again, until an editor rebuilds', async () => {
+    const contest = await endedContest();
+    await queue.add('build', { contestId: contest._id });
+    const worker = new Worker(
+      queue.name,
+      () => Promise.reject(new Error('too large')),
+      { connection: { url: TEST_REDIS_URL } },
+    );
+    await new Promise((resolve) => worker.once('failed', resolve));
+    await worker.close();
+    await get(contest.key).expect(404).expect(errorCode('replay_not_ready'));
+    expect(await waitingJobs()).toBe(0);
+    await authed(
+      api.http().post(contestUrl(contest.key, '/replay/rebuild')),
+      sessions.editor,
+    ).expect(202);
     await get(contest.key).expect(202);
     expect(await waitingJobs()).toBe(1);
   });

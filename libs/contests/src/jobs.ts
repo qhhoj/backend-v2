@@ -177,7 +177,7 @@ export const WAITING_JOB_TYPES: JobType[] = [
   'delayed',
 ];
 
-/** Whether an editor's request for this contest waits in the queue, or runs now. Rescore and rating jobs carry no per-contest id, so the live jobs are scanned; failed and completed jobs are removed (`JOB_RETENTION`), so there is no "failed" state. */
+/** Whether an editor's request for this contest waits in the queue, or runs now. Rescore and rating jobs carry no per-contest id, so the live jobs are scanned; a failed one reads as idle. */
 export async function contestActionState<Data extends { contestId: string }>(
   jobs: JobProducer<Data>,
   contestId: string,
