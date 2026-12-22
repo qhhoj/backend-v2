@@ -84,11 +84,19 @@ const PROBLEM_READERS: Record<string, readonly [Treatment, string]> = {
   ],
   'apps/worker/src/jobs/polygon-import/check/import-target.repository.ts': [
     'S',
-    'the code-collision check must see deleted and tombstoned codes',
+    'a deleted problem keeps its code and its Polygon link, so another problem may take neither',
   ],
   'apps/worker/src/jobs/polygon-import/polygon-import.repository.ts': [
+    'F+S',
+    'only a live problem counts as synced meanwhile; a failed sync is recorded on the link whatever the state of its problem',
+  ],
+  'apps/worker/src/jobs/polygon-import/write/committed-import.repository.ts': [
+    'F+S',
+    'data files are written only for a live problem; what an earlier delivery committed is found even after a deletion',
+  ],
+  'apps/worker/src/jobs/polygon-import/write/imported-problem.repository.ts': [
     'S',
-    'a deleted problem keeps its Polygon link, so another problem may not take it',
+    'the writer refuses a deleted target in the same transaction, before it writes',
   ],
   'apps/worker/src/jobs/polygon-import/check/running-contests.repository.ts': [
     'S',

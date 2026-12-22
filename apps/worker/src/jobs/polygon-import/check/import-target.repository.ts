@@ -22,6 +22,27 @@ export class ImportTargetRepository {
   }
 
   /**
+   * Asked inside the transaction, so two first imports of one Polygon problem
+   * cannot both link it (the unique index is the last guard). A problem in its
+   * grace period keeps its link.
+   */
+  async isLinkedElsewhere(
+    job: PolygonImportJob,
+    session: ClientSession,
+  ): Promise<boolean> {
+    if (job.polygon?.purpose !== 'link') return false;
+    const holder = await this.problems
+      .exists({
+        'polygonLink.problemId': job.polygon.problemId,
+        code: { $ne: job.code },
+        purgedAt: null,
+      })
+      .session(session)
+      .exec();
+    return holder !== null;
+  }
+
+  /**
    * Every field a revision after the problem's newest `import` revision changed
    * (any revision at all when it has none).
    */

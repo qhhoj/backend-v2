@@ -55,6 +55,9 @@ import {
   TESTS_ARCHIVE,
 } from './read/polygon-package';
 import { SavedImages } from './read/saved-images';
+import { CommittedImportRepository } from './write/committed-import.repository';
+import { ImportedProblemRepository } from './write/imported-problem.repository';
+import { ProblemWriter } from './write/problem-writer.service';
 
 /** A data file written beside the final one and renamed into place only after the transaction matched. */
 interface StagedFile {
@@ -155,6 +158,9 @@ export class PolygonImportService {
     private readonly dataFiles: ProblemDataFilesService,
     private readonly pdfCache: PdfCacheService,
     private readonly repository: PolygonImportRepository,
+    private readonly committedImports: CommittedImportRepository,
+    private readonly problems: ImportedProblemRepository,
+    private readonly writer: ProblemWriter,
     private readonly standardTests: StandardPackageTests,
     private readonly quota: ImportQuota,
     private readonly sourceChecks: ImportSourceChecks,
@@ -178,7 +184,7 @@ export class PolygonImportService {
     if (synced) return { problemId: synced, code: job.code };
     const packagePath = this.dataFiles.importPackagePathOf(run.id);
     try {
-      const committed = await this.repository.committedBy(run, job);
+      const committed = await this.committedImports.find(run, job);
       if (committed) return await this.finish(committed, run, job, tracker);
       await this.pandoc.assertAvailable();
       const target = await this.checks.resolveTarget(job, run.queuedAt);
@@ -305,7 +311,10 @@ export class PolygonImportService {
   ): Promise<WrittenImport> {
     const write = async (): Promise<WrittenImport> => {
       if (committed)
-        await this.repository.assertUnchangedSince(committed.applied, job.code);
+        await this.committedImports.assertUnchangedSince(
+          committed.applied,
+          job.code,
+        );
       const applied =
         committed?.applied ?? (await this.commit(job, { read, target, run }));
       onCommitted();
@@ -347,7 +356,7 @@ export class PolygonImportService {
     { read, target, run }: Pick<CommitInput, 'read' | 'target' | 'run'>,
   ): Promise<AppliedImport> {
     await this.checks.assertNoRunningContest(job, run.queuedAt);
-    return this.repository.apply(job, {
+    return this.writer.write(job, {
       jobId: run.id,
       imported: read.imported,
       target,
@@ -401,7 +410,7 @@ export class PolygonImportService {
     code: string,
   ): Promise<void> {
     try {
-      await this.repository.setDataBytes(
+      await this.problems.setDataBytes(
         problemId,
         await this.dataFiles.bytesOf(code),
       );
