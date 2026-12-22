@@ -1,10 +1,7 @@
 #!/usr/bin/env bash
-# remote-deploy.sh <qhhoj-deploy args...>: runs the deploy helper on the production host as `deploy`.
-# Exit 75 (deferred: contest or migration running) is retried RETRY_MAX times. The helper's message names the end of the
-# contest ("retry after <ISO time>"): the retry comes SLACK s after that end (at most RETRY_INTERVAL s, at least SLACK s = 30)
-# instead of up to a whole interval late; a deferral without an end time waits RETRY_INTERVAL s. The helper re-checks
-# for a running contest on every attempt, so an early retry only defers again.
-# With REGISTRY_TOKEN set, the helper gets --token-stdin and the token goes over ssh's stdin on every attempt, never argv.
+# remote-deploy.sh <qhhoj-deploy args...>: runs qhhoj-deploy on the production host, as the user `deploy`.
+# Exit 75 means "not now": a contest, a migration or another deploy is running. The script then tries again, RETRY_MAX
+# times. REGISTRY_TOKEN goes over the standard input of ssh, because arguments are visible in the process list.
 set -uo pipefail
 interval="${RETRY_INTERVAL:-600}" max="${RETRY_MAX:-36}" slack=30
 out="$(mktemp)"; trap 'rm -f "$out"' EXIT
