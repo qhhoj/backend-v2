@@ -22707,7 +22707,7 @@
     },
     "/api/internal/admin/users/{username}/social-links": {
       "delete": {
-        "description": "Requires `auth.change_user` and a browser session. No Google, GitHub or Facebook identity signs in to the account any more (a provider can link again only through a verified e-mail matching the account's current one). Their open sessions end. Recorded as a `user` revision `staff_remove_social_links`.\nErrors: 403 `forbidden` for yourself, a superuser unless you are one, or a user holding a permission you lack, 404 `not_found`. Returns 204.",
+        "description": "Requires `auth.change_user` and a browser session. No Google, GitHub or Facebook identity signs in to the account any more, and none can be linked to it again. Their open sessions end. Recorded as a `user` revision `staff_remove_social_links`.\nErrors: 403 `forbidden` for yourself, a superuser unless you are one, or a user holding a permission you lack, 404 `not_found`. Returns 204.",
         "operationId": "UserEditingController_removeSocialLinks",
         "parameters": [
           {

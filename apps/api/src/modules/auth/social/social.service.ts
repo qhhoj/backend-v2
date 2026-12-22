@@ -205,7 +205,7 @@ export class SocialService {
     if (!emailVerified || !usableEmail)
       return this.loginError('email_unverified');
 
-    // A provider account never attaches to an existing account by e-mail: that is done while signed in.
+    // A provider account never attaches to an existing account: a matching e-mail does not prove who owns that account.
     if ((await this.users.findActiveByEmail(usableEmail)).length)
       return this.loginError('social_email_in_use');
 
