@@ -11,12 +11,15 @@ import { DatabaseModule } from '@libs/database';
 import { judgingJobs, SubmissionEventsService } from '@libs/judging';
 import { BRIDGE_TIMINGS, DEFAULT_BRIDGE_TIMINGS } from './bridge-timings';
 import { DispatcherService } from './dispatch/dispatcher.service';
-import { GRACE_CLOCK, TIMER_GRACE_CLOCK } from './dispatch/grace-clock';
+import {
+  ACCEPT_CLOCK,
+  GRACE_CLOCK,
+  HANDSHAKE_CLOCK,
+  TIMER_CLOCK,
+} from './clock';
 import { GenerationsRepository } from './generations/generations.repository';
 import { GenerationsService } from './generations/generations.service';
 import { JudgesRepository } from './judges/judges.repository';
-import { ACCEPT_CLOCK, TIMER_ACCEPT_CLOCK } from './link/accept-clock';
-import { HANDSHAKE_CLOCK, TIMER_HANDSHAKE_CLOCK } from './link/handshake-clock';
 import { JudgeLinkServer } from './link/judge-link.server';
 import { GenerationTransfer } from './link/generation-transfer';
 import { SourceFetch } from './link/source-fetch';
@@ -37,9 +40,9 @@ import { bridgeTuning } from './bridge-tuning';
   ],
   providers: [
     { provide: BRIDGE_TIMINGS, useValue: DEFAULT_BRIDGE_TIMINGS },
-    { provide: ACCEPT_CLOCK, useValue: TIMER_ACCEPT_CLOCK },
-    { provide: GRACE_CLOCK, useValue: TIMER_GRACE_CLOCK },
-    { provide: HANDSHAKE_CLOCK, useValue: TIMER_HANDSHAKE_CLOCK },
+    { provide: ACCEPT_CLOCK, useValue: TIMER_CLOCK },
+    { provide: GRACE_CLOCK, useValue: TIMER_CLOCK },
+    { provide: HANDSHAKE_CLOCK, useValue: TIMER_CLOCK },
     SubmissionsRepository,
     RunWritesRepository,
     ProblemDataWrites,

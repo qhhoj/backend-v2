@@ -1,6 +1,6 @@
 import type { AssignmentRef } from '@libs/judge-proto';
 import { windingKey } from '../../src/dispatch/slots';
-import type { AcceptClock } from '../../src/link/accept-clock';
+import type { AcceptClock } from '../../src/clock';
 
 /** The bridge's accept clock in conformance: an armed window never times out on its own; the runner fires it when the transcript expects that run's Abort, so a host stall cannot decide the race. */
 export class ManualAcceptClock implements AcceptClock {

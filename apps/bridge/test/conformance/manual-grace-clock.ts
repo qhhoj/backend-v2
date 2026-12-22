@@ -1,5 +1,5 @@
 import type { AssignmentRef } from '@libs/judge-proto';
-import type { GraceClock } from '../../src/dispatch/grace-clock';
+import type { GraceClock } from '../../src/clock';
 
 interface Window {
   ref: AssignmentRef;

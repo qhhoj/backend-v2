@@ -1,7 +1,4 @@
-import type {
-  HandshakeClock,
-  HandshakeOwner,
-} from '../../src/link/handshake-clock';
+import type { HandshakeClock, HandshakeOwner } from '../../src/clock';
 
 /** The bridge's handshake clock in conformance: no deadline ends on its own. A session's Hello deadline ends when the transcript expects that judge closed with DEADLINE_EXCEEDED; a socket's deadline never does (no scenario covers it, link.e2e-spec does), so a slow key check cannot turn the Hello deadline into a dropped socket. */
 export class ManualHandshakeClock implements HandshakeClock {
