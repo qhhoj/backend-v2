@@ -79,11 +79,11 @@ export class UserCredentialsService {
         409,
         'Password was changed by another request',
       );
-    await this.sessions.destroyAllForUser(user._id);
     await this.audit(auth, user, {
       action: 'staff_set_password',
       comment: 'Password set by staff; sessions and API token revoked',
     });
+    await this.sessions.destroyAllForUser(user._id);
   }
 
   /** Mails the user a reset link (the public reset flow's per-e-mail budget applies); the account must be active and have an address. */
@@ -122,7 +122,6 @@ export class UserCredentialsService {
       username,
     );
     await this.users.revokeCredentials(user._id, { socialAuth: [] });
-    await this.sessions.destroyAllForUser(user._id);
     await this.audit(auth, user, {
       action: 'staff_remove_social_links',
       comment: 'Social sign-in links removed by staff',
@@ -130,6 +129,7 @@ export class UserCredentialsService {
         socialAuth: { before: linkedProviders(user.socialAuth), after: [] },
       },
     });
+    await this.sessions.destroyAllForUser(user._id);
   }
 
   /** The signup policy plus the breach check, reported on `newPassword`. */

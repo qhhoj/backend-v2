@@ -32,6 +32,9 @@ const credentialFilter = ({ credentialEpoch, ...fields }: CredentialMatch) => ({
       }),
 });
 
+/** In a pipeline update: the credential epoch raised by one. */
+const nextEpoch = { $add: [{ $ifNull: ['$credentialEpoch', 0] }, 1] };
+
 @Injectable()
 export class UsersRepository {
   constructor(@InjectModel(User.name) private readonly users: Model<User>) {}
@@ -208,10 +211,7 @@ export class UsersRepository {
               isActive: true,
               password: ifFlagged({ $literal: unusable }, '$password'),
               apiTokenHash: ifFlagged(null, '$apiTokenHash'),
-              credentialEpoch: ifFlagged(
-                { $add: [{ $ifNull: ['$credentialEpoch', 0] }, 1] },
-                '$credentialEpoch',
-              ),
+              credentialEpoch: ifFlagged(nextEpoch, '$credentialEpoch'),
             },
           },
         ],
@@ -230,6 +230,26 @@ export class UsersRepository {
       .updateOne({ _id: id, banReason: expectedReason }, { $set: changes })
       .exec();
     return matchedCount === 1;
+  }
+
+  /** Bans an unbanned account and signs it out like `revokeCredentials`; the active flag is copied in the same write, for
+   *  the unban. The row as it was before the ban, or null when the account was already banned. */
+  ban(id: string, reason: string): Promise<UserDocument | null> {
+    return this.users
+      .findOneAndUpdate({ _id: id, banReason: null }, [
+        {
+          $set: {
+            banReason: { $literal: reason },
+            displayRank: 'banned',
+            isUnlisted: true,
+            isActive: false,
+            isActiveBeforeBan: '$isActive',
+            apiTokenHash: null,
+            credentialEpoch: nextEpoch,
+          },
+        },
+      ])
+      .exec();
   }
 
   /** Writes `changes` and raises the credential epoch in the same write, so every session and reset link issued before it is refused even if the clean-up after it never runs. The updated row, or null when it no longer matches `match`. */
