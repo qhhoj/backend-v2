@@ -58,10 +58,11 @@ const IN_FLIGHT = [...IN_FLIGHT_STATUSES];
 const GRADABLE: readonly SubmissionStatus[] = ['P', 'G'];
 const GRADED_JOB_FIELDS = { user: 1, problem: 1 } as const;
 
-/** Back to QU after the judge could not run it: the run's seq stays, so a replay of its Final is classified a duplicate (the next claim resets it); a pin to that judge would bring it back there. */
 /** A refusal as written: unlike a stored `RefusingJudge` (old entries have none), it always names the data version, so the build catches a write that drops it. */
 export type Refusal = Required<RefusingJudge>;
 
+/** Back to QU after the judge could not run it. The seq stays, so a replayed Final counts as a
+ * duplicate; the pin goes, as it would bring the run back to that judge. */
 const requeueByJudge = (key: RunKey) => ({
   ...REQUEUE_RESET,
   judgeSeq: key.seq,
