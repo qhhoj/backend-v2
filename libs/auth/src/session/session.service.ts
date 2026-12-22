@@ -23,16 +23,6 @@ export interface SessionData {
   /** Login time (ms): the session ends `auth.sessionMaxDays` after it, however often it is used. */
   createdAt: number;
   cookieIssuedAt: number;
-  /**
-   * True once the cookie was issued as `__Host-`. The plain name is then
-   * refused, except in a short grace window.
-   */
-  hostCookie: boolean;
-  /**
-   * When a plain-name request set `hostCookie` (ms), which starts the grace
-   * window. It is 0 for a session created as `__Host-`.
-   */
-  hostCookieMarkedAt: number;
   pendingTotpSecret: string | null;
   webauthnChallenge: string | null;
   webauthnRegistrationChallenge: string | null;
@@ -54,8 +44,6 @@ const MAX_CHANGE_ATTEMPTS = 50;
 const FIELD_DEFAULTS = {
   credentialEpoch: 0,
   impersonatorEpoch: 0,
-  hostCookie: false,
-  hostCookieMarkedAt: 0,
 };
 const withDefaults = (json: string): SessionData => ({
   ...FIELD_DEFAULTS,
@@ -115,8 +103,6 @@ export class SessionService {
       csrf: randomToken(),
       createdAt: now,
       cookieIssuedAt: now,
-      hostCookie: true,
-      hostCookieMarkedAt: 0,
       pendingTotpSecret: null,
       webauthnChallenge: null,
       webauthnRegistrationChallenge: null,

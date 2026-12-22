@@ -37,13 +37,7 @@ import {
 import { Permission } from '../principal/permission-catalog';
 import { hasPermission } from '../principal/principal';
 import { PrincipalService } from '../principal/principal.service';
-import {
-  acceptsLegacyCookie,
-  clearLegacySessionCookie,
-  readSessionCookie,
-  type SessionCookie,
-  setSessionCookie,
-} from '../session/session-cookie';
+import { readSessionCookie, setSessionCookie } from '../session/session-cookie';
 import { sessionCurrent } from '../session/session-current';
 import { COOKIE_REFRESH_MS, SessionService } from '../session/session.service';
 import { apiTokenMatches, parseApiToken } from '../token/api-token';
@@ -117,7 +111,7 @@ export class AuthGuard implements CanActivate {
     const header = request.headers.authorization ?? '';
     const token = /^bearer\s+(\S+)\s*$/i.exec(header)?.[1] ?? null;
     const isUserCredential =
-      this.sessionCookieOf(request).id !== undefined ||
+      this.sessionIdOf(request) !== undefined ||
       (header !== '' && !token?.startsWith(SERVICE_KEY_PREFIX));
     if (isUserCredential)
       throw new AppError(
@@ -234,17 +228,15 @@ export class AuthGuard implements CanActivate {
     reply: FastifyReply,
     isStream: boolean,
   ): Promise<void> {
-    const cookie = this.sessionCookieOf(request);
     request.auth =
       (await this.fromBearer(request)) ??
-      (await this.fromSession(request, cookie)) ??
+      (await this.fromSession(request)) ??
       undefined;
     if (isStream) return;
-    if (cookie.legacySent) clearLegacySessionCookie(reply, this.env);
-    await this.refreshCookie(reply, request.auth, cookie.fromLegacy);
+    await this.refreshCookie(reply, request.auth);
   }
 
-  private sessionCookieOf(request: FastifyRequest) {
+  private sessionIdOf(request: FastifyRequest) {
     return readSessionCookie(request.cookies, this.env.cookieSecure);
   }
 
@@ -309,26 +301,15 @@ export class AuthGuard implements CanActivate {
       throw new AppError('forbidden', 403, 'Not allowed while impersonating');
   }
 
-  /**
-   * Reissues the cookie once a day, and at once when the request carried only
-   * the plain name (`fromLegacy`).
-   */
+  /** Reissues the cookie once a day. */
   private async refreshCookie(
     reply: FastifyReply,
     auth: AuthContext | undefined,
-    fromLegacy: boolean,
   ) {
     if (!auth?.sessionId || !auth.session) return;
-    const due = Date.now() - auth.session.cookieIssuedAt > COOKIE_REFRESH_MS;
-    if (!due && !fromLegacy) return;
+    if (Date.now() - auth.session.cookieIssuedAt <= COOKIE_REFRESH_MS) return;
     setSessionCookie(reply, auth.sessionId, this.env.cookieSecure);
-    const now = Date.now();
-    await this.sessions.update(auth.sessionId, {
-      cookieIssuedAt: now,
-      hostCookie: true,
-      // only the first mark starts the grace window; later old-name requests do not extend it
-      hostCookieMarkedAt: auth.session.hostCookie ? undefined : now,
-    });
+    await this.sessions.update(auth.sessionId, { cookieIssuedAt: Date.now() });
   }
 
   private async fromBearer(
@@ -355,16 +336,12 @@ export class AuthGuard implements CanActivate {
     };
   }
 
-  /** An old-name cookie counts only as `acceptsLegacyCookie` allows: a planted one from a sibling subdomain fails. */
   private async fromSession(
     request: FastifyRequest,
-    cookie: SessionCookie,
   ): Promise<AuthContext | null> {
-    const sessionId = cookie.id;
+    const sessionId = this.sessionIdOf(request);
     const session = sessionId ? await this.sessions.get(sessionId) : null;
     if (!sessionId || !session) return null;
-    if (cookie.fromLegacy && !acceptsLegacyCookie(session, Date.now()))
-      return null;
     const user = await this.users.findById(session.userId);
     if (!user || !(await sessionCurrent(this.users, session, user))) {
       await this.sessions.destroy(sessionId);

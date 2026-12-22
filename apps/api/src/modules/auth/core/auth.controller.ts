@@ -111,7 +111,7 @@ export class AuthController {
   ): Promise<void> {
     await this.impersonation.recordEnd(auth);
     if (auth.sessionId) await this.sessions.destroy(auth.sessionId);
-    clearSessionCookie(reply, this.env);
+    clearSessionCookie(reply, this.env.cookieSecure);
   }
 
   /**
@@ -131,7 +131,7 @@ export class AuthController {
     @Res({ passthrough: true }) reply: FastifyReply,
   ): Promise<void> {
     await this.auth.logoutAll(auth.principal.userId);
-    clearSessionCookie(reply, this.env);
+    clearSessionCookie(reply, this.env.cookieSecure);
   }
 
   /**

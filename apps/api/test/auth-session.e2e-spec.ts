@@ -1,9 +1,4 @@
-import {
-  hashPassword,
-  LEGACY_COOKIE_GRACE_MS,
-  PASSWORD_ITERATIONS,
-  UsersRepository,
-} from '@libs/auth';
+import { hashPassword, PASSWORD_ITERATIONS, UsersRepository } from '@libs/auth';
 
 import { AppError, REDIS } from '@libs/common';
 
@@ -582,99 +577,18 @@ describe('the session cookie with COOKIE_SECURE', () => {
       expect(cookie).toContain(attribute);
     expect(cookie).not.toMatch(/Domain=/i);
   });
-  // Only Date is faked: the database, Redis and HTTP keep real timers.
-  const fakeClock = () =>
-    jest.useFakeTimers({
-      now: Date.now(),
-      doNotFake: [
-        'hrtime',
-        'nextTick',
-        'performance',
-        'queueMicrotask',
-        'setImmediate',
-        'clearImmediate',
-        'setInterval',
-        'clearInterval',
-        'setTimeout',
-        'clearTimeout',
-      ],
-    });
-  const legacyRequest = (id: string) =>
-    api.http().get(ME).set('Cookie', `qhhoj_session=${id}`);
-  afterEach(() => jest.useRealTimers());
 
-  it('accepts the old name only for a session from before __Host-, reissues it and keeps it for the grace window', async () => {
-    fakeClock();
+  it('takes the session from the __Host- cookie only', async () => {
     const id = await idOf();
-    const asLegacy = () => legacyRequest(id);
-    // A session issued as `__Host-` is refused under the plain cookie name, so
-    // a planted cookie fails.
-    await asLegacy().expect(401);
-    await api.sessions.update(id, { hostCookie: false });
-    const response = await api
-      .http()
-      .get(ME)
-      .set('Cookie', `qhhoj_session=${id}`)
-      .expect(200);
-    expect(usernameOf(response)).toBe('sam');
-    const cookies = setCookies(response);
-    expect(
-      cookies.some((cookie) =>
-        cookie.startsWith(`__Host-qhhoj_session=${id};`),
-      ),
-    ).toBe(true);
-    expect(
-      cookies.some((cookie) =>
-        /^qhhoj_session=;.*Expires=Thu, 01 Jan 1970/.test(cookie),
-      ),
-    ).toBe(true);
-    await api
-      .http()
-      .get(ME)
-      .set('Cookie', `__Host-qhhoj_session=${id}`)
-      .expect(200);
-    // The parallel requests of a page load still carry the plain cookie name.
-    jest.advanceTimersByTime(LEGACY_COOKIE_GRACE_MS - 1000);
-    await asLegacy().expect(200);
-  });
-  it('refuses the old name once the grace window ends; a later old-name request does not extend it', async () => {
-    fakeClock();
-    const id = await idOf();
-    await api.sessions.update(id, { hostCookie: false });
-    await legacyRequest(id).expect(200);
-    jest.advanceTimersByTime(LEGACY_COOKIE_GRACE_MS / 2);
-    await legacyRequest(id).expect(200);
-    jest.advanceTimersByTime(LEGACY_COOKIE_GRACE_MS / 2);
-    await legacyRequest(id).expect(401);
-    await api
-      .http()
-      .get(ME)
-      .set('Cookie', `__Host-qhhoj_session=${id}`)
-      .expect(200);
-  });
-  it('lets the __Host- cookie win over the old name, with no fallback when it is stale', async () => {
-    const [own, planted] = [await idOf(), await idOf()];
-    const both = await api
-      .http()
-      .get(ME)
-      .set('Cookie', `qhhoj_session=${planted}; __Host-qhhoj_session=${own}`)
-      .expect(200);
+    const me = (cookie: string) => api.http().get(ME).set('Cookie', cookie);
+    await me(`qhhoj_session=${id}`).expect(401);
+    await me(`qhhoj_session=${id}; __Host-qhhoj_session=gone`).expect(401);
+    const both = await me(
+      `qhhoj_session=other; __Host-qhhoj_session=${id}`,
+    ).expect(200);
     expect(usernameOf(both)).toBe('sam');
-    expect(
-      setCookies(both).some((cookie) =>
-        cookie.startsWith('__Host-qhhoj_session='),
-      ),
-    ).toBe(false);
-    expect(
-      setCookies(both).some((cookie) => cookie.startsWith('qhhoj_session=;')),
-    ).toBe(true);
-    await api
-      .http()
-      .get(ME)
-      .set('Cookie', `qhhoj_session=${planted}; __Host-qhhoj_session=gone`)
-      .expect(401);
   });
-  it('logout expires both names', async () => {
+  it('logout expires the cookie', async () => {
     const id = await idOf();
     const session = await api.sessions.get(id);
     const response = await api
@@ -683,21 +597,8 @@ describe('the session cookie with COOKIE_SECURE', () => {
       .set('Cookie', `__Host-qhhoj_session=${id}`)
       .set('X-CSRF-Token', session!.csrf)
       .expect(204);
-    const cookies = setCookies(response);
-    for (const name of ['__Host-qhhoj_session', 'qhhoj_session'])
-      expect(
-        cookies.some(
-          (cookie) =>
-            cookie.startsWith(`${name}=;`) && cookie.includes('Secure'),
-        ),
-      ).toBe(true);
-    // The plain name is also expired on the site's domain, where a sibling
-    // subdomain can plant it.
-    expect(
-      cookies.some(
-        (cookie) =>
-          cookie.startsWith('qhhoj_session=;') && /Domain=/i.test(cookie),
-      ),
-    ).toBe(true);
+    expect(setCookies(response)).toEqual([
+      expect.stringMatching(/^__Host-qhhoj_session=;.*Secure/),
+    ]);
   });
 });
