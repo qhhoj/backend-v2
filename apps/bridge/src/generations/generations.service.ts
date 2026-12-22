@@ -96,14 +96,19 @@ export class GenerationsService {
   }
 
   /** Resync: running rows no live session holds (the bridge restarted, a write was lost) can never finish and fail; rows past retention are removed. */
-  async resync(held: ReadonlySet<string>): Promise<void> {
-    await this.failStranded(held);
+  async resync(heldIds: () => ReadonlySet<string>): Promise<void> {
+    await this.failStranded(heldIds);
     await this.rows.deleteExpired();
   }
 
   /** A running row no live session holds (the bridge restarted, a write was lost) can never finish. */
-  private async failStranded(held: ReadonlySet<string>): Promise<void> {
-    for (const id of await this.rows.runningIds()) {
+  private async failStranded(
+    heldIds: () => ReadonlySet<string>,
+  ): Promise<void> {
+    const running = await this.rows.runningIds();
+    // read after the rows: a generation claimed during that read is held
+    const held = heldIds();
+    for (const id of running) {
       if (held.has(id)) continue;
       const failure = jobFailure('INTERNAL', 'no judge holds the generation');
       if (await this.rows.failStranded(id, failure))
