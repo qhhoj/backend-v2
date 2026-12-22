@@ -141,7 +141,7 @@ export const SETTINGS = {
     type: optionalUuidType,
     default: '',
     description:
-      'Id of the role every organization admin is given on becoming one (never taken away); empty: the role named "Org Admin".',
+      'Id of the role given to the creator of an organization, and to its other first admins when staff creates it; an admin added later does not get it. Taken away when the user stops being an admin and has no other organization to administer. Empty: the role named "Org Admin".',
     secret: false,
   }),
   'problem.deleteGraceDays': define({
