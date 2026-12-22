@@ -1,13 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { ZipArchive, ZipError } from '@libs/problems';
 import type { XmlElement } from '@libs/problems';
+import { TestGenerationService } from '../test-generation/test-generation.service';
 import { buildGenerationPlan } from './polygon-generation-plan';
 import { generationBundle } from './polygon-generation-bundle';
 import { PolygonImportError } from './polygon-import.error';
 import type { PolygonPackage } from './polygon-package';
 import { shown } from './polygon-package';
 import type { PlannedTest, TestPlan } from './polygon-tests';
-import { TestGenerationService } from './test-generation.service';
+import { generationError } from './test-generation-failure';
 
 /** Where the generated `tests.zip` of a job waits, beside its package. */
 export const generatedTestsPathOf = (packagePath: string): string =>
@@ -60,11 +61,12 @@ export class StandardPackageTests {
     const plan = buildGenerationPlan(source.root, source.plan, (path) =>
       pkg.has(path),
     );
-    await this.generation.generate(
+    const end = await this.generation.run(
       plan,
       generationBundle(pkg, source.root, plan),
       destination,
     );
+    if (end.kind !== 'done') throw generationError(end, plan);
     await assertGeneratedTests(destination, source.plan.tests);
   }
 }

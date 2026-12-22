@@ -5,6 +5,9 @@ import type {
   ProgramLimits,
 } from '@libs/judging';
 import { GIB, KIB, MIB, MINUTE_S } from '@libs/common';
+import { waitLimitS } from '../test-generation/test-generation.service';
+import type { GenerationEnd } from '../test-generation/test-generation.service';
+import { PolygonImportError } from './polygon-import.error';
 import { shown } from './polygon-package';
 
 /** The first lines of a compile log or stderr are enough to find the mistake. */
@@ -122,12 +125,14 @@ function rejectedText(
   return `test ${failure.testIndex}${inGroup} is rejected by the validator${reason ? `: ${reason}` : ''}`;
 }
 
-const minutesOf = (plan: GenerationPlan): number =>
-  Math.ceil(plan.deadlineS / MINUTE_S);
-
 /** The message when the generation outlives its overall cap; also the worker's own wait cap. */
-export const generationTimeoutText = (minutes: number): string =>
-  `test generation did not finish within ${minutes} minute${minutes === 1 ? '' : 's'}`;
+const timeoutText = (seconds: number): string => {
+  const minutes = Math.ceil(seconds / MINUTE_S);
+  return `test generation did not finish within ${minutes} minute${minutes === 1 ? '' : 's'}`;
+};
+
+const NO_JUDGE_TEXT =
+  'no judge can generate tests (needs judge-v2 with test generation); build a full package on Polygon';
 
 export const JUDGE_LOST_TEXT =
   'the judge disconnected during test generation; sync again';
@@ -165,8 +170,34 @@ export function describeGenerationFailure(
     case 'UNSUPPORTED_LANGUAGE':
       return `${labelOf(plan, failure.program)} uses a language the judge does not support`;
     case 'JOB_TIME_LIMIT':
-      return generationTimeoutText(minutesOf(plan));
+      return timeoutText(plan.deadlineS);
     default:
       return internalText(failure);
+  }
+}
+
+/** The error of a generation that did not finish, with a text the requester can read. */
+export function generationError(
+  end: Exclude<GenerationEnd, { kind: 'done' }>,
+  plan: GenerationPlan,
+): PolygonImportError {
+  switch (end.kind) {
+    case 'cancelled':
+      return new PolygonImportError(
+        'test generation was cancelled',
+        'generation_failed',
+      );
+    case 'failed':
+      return new PolygonImportError(
+        describeGenerationFailure(end.failure, plan),
+        'generation_failed',
+      );
+    case 'timeout':
+      return new PolygonImportError(
+        timeoutText(waitLimitS(plan)),
+        'generation_timeout',
+      );
+    case 'no-judge':
+      return new PolygonImportError(NO_JUDGE_TEXT, 'generation_no_judge');
   }
 }

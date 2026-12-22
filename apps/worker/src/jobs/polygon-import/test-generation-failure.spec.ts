@@ -1,6 +1,9 @@
 import type { TestGenerationFailure } from '@libs/database';
 import type { GenerationPlan } from '@libs/judging';
-import { describeGenerationFailure } from './test-generation-failure';
+import {
+  describeGenerationFailure,
+  generationError,
+} from './test-generation-failure';
 
 const GIB = 1024 ** 3;
 const plan: GenerationPlan = {
@@ -187,5 +190,32 @@ describe('describeGenerationFailure', () => {
     expect(describeGenerationFailure(null, plan)).toBe(
       'test generation failed',
     );
+  });
+});
+
+describe('generationError', () => {
+  it.each([
+    [
+      { kind: 'cancelled' },
+      'generation_failed',
+      'test generation was cancelled',
+    ],
+    [
+      { kind: 'timeout' },
+      'generation_timeout',
+      'test generation did not finish within 12 minutes',
+    ],
+    [
+      { kind: 'no-judge' },
+      'generation_no_judge',
+      'no judge can generate tests (needs judge-v2 with test generation); build a full package on Polygon',
+    ],
+    [
+      { kind: 'failed', failure: failure({ kind: 'JOB_TIME_LIMIT' }) },
+      'generation_failed',
+      'test generation did not finish within 10 minutes',
+    ],
+  ] as const)('explains the end %j as %s', (end, code, message) => {
+    expect(generationError(end, plan)).toMatchObject({ code, message });
   });
 });

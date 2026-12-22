@@ -4,14 +4,8 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import type { TestGenerationFailure } from '@libs/database';
 import { BridgeCommandsService, featureOf } from '@libs/judging';
 import type { GenerationPlan } from '@libs/judging';
-import type { PolygonImportErrorCode } from '@libs/problems';
-import { MINUTE_MS, MINUTE_S, SECOND_MS } from '@libs/common';
-import { PolygonImportError } from './polygon-import.error';
+import { MINUTE_MS, SECOND_MS } from '@libs/common';
 import { TestGenerationRepository } from './test-generation.repository';
-import {
-  describeGenerationFailure,
-  generationTimeoutText,
-} from './test-generation-failure';
 
 const POLL_MS = SECOND_MS;
 /** A row nobody takes for this long, with no capable judge online, will not run. */
@@ -22,8 +16,9 @@ const NO_JUDGE_AFTER_MS = 2 * MINUTE_MS;
  */
 const WAIT_GRACE_S = 120;
 
-export const NO_JUDGE_TEXT =
-  'no judge can generate tests (needs judge-v2 with test generation); build a full package on Polygon';
+/** How long a generation is waited for, from when it was queued. */
+export const waitLimitS = (plan: GenerationPlan): number =>
+  plan.deadlineS + WAIT_GRACE_S;
 
 /**
  * How a generation ended: done (result uploaded), failed on the judge, removed,
@@ -36,6 +31,7 @@ export type GenerationEnd =
   | { kind: 'timeout' }
   | { kind: 'no-judge' };
 
+/** Runs a plan on a judge: builds the tests of a problem, or only compiles its programs. */
 @Injectable()
 export class TestGenerationService {
   constructor(
@@ -45,38 +41,29 @@ export class TestGenerationService {
 
   /**
    * The `generate` command wakes the bridge, and its resync picks up a lost
-   * command. Every failure is a `PolygonImportError` the requester can read.
-   */
-  async generate(
-    plan: GenerationPlan,
-    bundle: Readable,
-    destination: string,
-  ): Promise<void> {
-    const end = await this.run(plan, bundle, (id) =>
-      this.repository.saveResult(id, destination),
-    );
-    if (end.kind === 'done') return;
-    throw new PolygonImportError(endText(end, plan), END_CODES[end.kind]);
-  }
-
-  /**
-   * `onDone` must read the result there, because the row and its files are
-   * always removed afterwards.
+   * command. The result zip of a run that is done goes to `destination`, because
+   * the row and its files are always removed.
    */
   async run(
     plan: GenerationPlan,
     bundle: Readable,
-    onDone: (id: string) => Promise<void> = () => Promise.resolve(),
+    destination?: string,
   ): Promise<GenerationEnd> {
     const id = await this.repository.enqueue(plan, bundle);
     try {
       await this.commands.generate(id);
       const end = await this.waitForEnd(id, plan);
-      if (end.kind === 'done') await onDone(id);
+      if (end.kind === 'done' && destination)
+        await this.repository.saveResult(id, destination);
       return end;
     } finally {
       await this.repository.remove(id);
     }
+  }
+
+  /** Whether a judge that can run the plan is online now. */
+  hasCapableJudge(plan: GenerationPlan): Promise<boolean> {
+    return this.repository.hasCapableJudge(featureOf(plan));
   }
 
   private async waitForEnd(
@@ -84,7 +71,7 @@ export class TestGenerationService {
     plan: GenerationPlan,
   ): Promise<GenerationEnd> {
     const startedAt = Date.now();
-    const capMs = (plan.deadlineS + WAIT_GRACE_S) * SECOND_MS;
+    const capMs = waitLimitS(plan) * SECOND_MS;
     for (;;) {
       const state = await this.repository.stateOf(id);
       if (!state) return { kind: 'cancelled' };
@@ -103,39 +90,6 @@ export class TestGenerationService {
     plan: GenerationPlan,
     queuedMs: number,
   ): Promise<boolean> {
-    return (
-      queuedMs > NO_JUDGE_AFTER_MS &&
-      !(await this.repository.hasCapableJudge(featureOf(plan)))
-    );
-  }
-}
-
-/** The error code of a generation that did not finish. */
-const END_CODES: Record<
-  Exclude<GenerationEnd, { kind: 'done' }>['kind'],
-  PolygonImportErrorCode
-> = {
-  cancelled: 'generation_failed',
-  failed: 'generation_failed',
-  timeout: 'generation_timeout',
-  'no-judge': 'generation_no_judge',
-};
-
-/** The requester's text for a generation that did not finish. */
-function endText(
-  end: Exclude<GenerationEnd, { kind: 'done' }>,
-  plan: GenerationPlan,
-): string {
-  switch (end.kind) {
-    case 'cancelled':
-      return 'test generation was cancelled';
-    case 'failed':
-      return describeGenerationFailure(end.failure, plan);
-    case 'timeout':
-      return generationTimeoutText(
-        Math.ceil((plan.deadlineS + WAIT_GRACE_S) / MINUTE_S),
-      );
-    case 'no-judge':
-      return NO_JUDGE_TEXT;
+    return queuedMs > NO_JUDGE_AFTER_MS && !(await this.hasCapableJudge(plan));
   }
 }

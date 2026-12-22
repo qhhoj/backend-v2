@@ -2,11 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { ZipFile } from 'yazl';
-import { COMPILE_FEATURE } from '@libs/judging';
 import { ProblemDataFilesService } from '@libs/problems';
 import type { SourceCheckJob } from '@libs/problems';
-import { TestGenerationRepository } from '../polygon-import/test-generation.repository';
-import { TestGenerationService } from '../polygon-import/test-generation.service';
+import { TestGenerationService } from '../test-generation/test-generation.service';
 import { checkOf, compileCheckPlan } from './source-check-plan';
 import { SourceCheckRepository } from './source-check.repository';
 import type { CheckedSource } from './source-check.repository';
@@ -18,14 +16,13 @@ export class SourceCheckService {
     private readonly rows: SourceCheckRepository,
     private readonly dataFiles: ProblemDataFilesService,
     private readonly generations: TestGenerationService,
-    private readonly judges: TestGenerationRepository,
   ) {}
 
   async check(job: SourceCheckJob): Promise<void> {
     const source = await this.rows.sourceIfCurrent(job);
     if (!source) return;
     const plan = compileCheckPlan(job);
-    if (!plan || !(await this.judges.hasCapableJudge(COMPILE_FEATURE)))
+    if (!plan || !(await this.generations.hasCapableJudge(plan)))
       return this.rows.record(job, checkOf({ kind: 'no-judge' }));
     const bundle = await this.bundleOf(source, job.file);
     const end = await this.generations.run(plan, bundle);

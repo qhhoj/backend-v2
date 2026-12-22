@@ -1,12 +1,13 @@
 import { Module } from '@nestjs/common';
 import { JobsModule } from '@libs/common';
-import { JudgingModule, judgingJobs } from '@libs/judging';
+import { judgingJobs } from '@libs/judging';
 import { DiscordWebhooksModule } from '@libs/community';
 import {
   problemJobs,
   ProblemFilesModule,
   QuotaLedgerModule,
 } from '@libs/problems';
+import { TestGenerationModule } from '../test-generation/test-generation.module';
 import { ImportQuota } from './import-quota.service';
 import { ImportSourceChecks } from './import-source-checks';
 import { PandocService } from './pandoc.service';
@@ -16,12 +17,10 @@ import { PolygonImportService } from './polygon-import.service';
 import { PolygonSyncRunsRepository } from './polygon-sync-runs.repository';
 import { RunningContestsRepository } from './running-contests.repository';
 import { StandardPackageTests } from './standard-package-tests';
-import { TestGenerationRepository } from './test-generation.repository';
-import { TestGenerationService } from './test-generation.service';
 
 @Module({
   imports: [
-    JudgingModule,
+    TestGenerationModule,
     ProblemFilesModule,
     QuotaLedgerModule,
     DiscordWebhooksModule,
@@ -42,9 +41,6 @@ import { TestGenerationService } from './test-generation.service';
     RunningContestsRepository,
     PandocService,
     StandardPackageTests,
-    TestGenerationService,
-    TestGenerationRepository,
   ],
-  exports: [TestGenerationService, TestGenerationRepository],
 })
 export class PolygonImportModule {}

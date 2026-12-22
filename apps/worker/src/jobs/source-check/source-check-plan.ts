@@ -3,7 +3,7 @@ import { customCheckerHeadersOf } from '@libs/judging';
 import type { GenerationPlan, ProgramLimits } from '@libs/judging';
 import { CHECKER_LANGUAGE_BY_EXTENSION, extensionOf } from '@libs/problems';
 import type { SourceCheckJob } from '@libs/problems';
-import type { GenerationEnd } from '../polygon-import/test-generation.service';
+import type { GenerationEnd } from '../test-generation/test-generation.service';
 
 /** A compile check runs nothing, but the plan needs limits. */
 const UNUSED_LIMITS: ProgramLimits = {
