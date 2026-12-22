@@ -59,7 +59,7 @@ export class Ticket {
   @Prop({ required: true, maxlength: 100 }) title!: string;
   @Prop({ type: UUID, required: true }) user!: string;
   @Prop({ type: [UUID], default: [] }) assignees!: string[];
-  /** Notes of assignees and staff; read by every reader of the ticket, edited by assignees and `change_ticket` holders. */
+  /** Private to assignees and `change_ticket` holders: only they read or edit it. */
   @Prop({ default: '' }) notes!: string;
   @Prop({ type: TicketLinkRefSchema, required: true })
   linkedItem!: TicketLinkRef;

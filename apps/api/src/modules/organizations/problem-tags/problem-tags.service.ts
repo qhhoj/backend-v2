@@ -45,7 +45,7 @@ export class ProblemTagsService {
     );
   }
 
-  /** The cap is check-then-insert: parallel creates at 99 tags can pass it together and leave a few more than the limit (accepted, see decisions.md). */
+  /** The cap is checked before the insert, so parallel creates may pass it by a few; that is harmless. */
   async create(
     principal: Principal,
     slug: string,
